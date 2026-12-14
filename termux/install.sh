@@ -7,7 +7,13 @@ PROPS="$HOME/.termux/termux.properties"
 FEHLER=0
 
 command -v jq >/dev/null && echo "ok:     jq gefunden" || { echo "fehlt:  jq (pkg install jq)"; FEHLER=1; }
-command -v claude >/dev/null && echo "ok:     claude gefunden" || { echo "fehlt:  claude (Claude Code nicht im PATH)"; FEHLER=1; }
+# rootd-claude setzt /data/data/com.termux/files/usr/bin vorne in PATH (RUN_COMMAND bringt
+# nicht unbedingt den PATH der Shell mit); claude muss dort zu finden sein.
+TBIN=/data/data/com.termux/files/usr/bin
+if C=$(PATH="$TBIN:$PATH" command -v claude); then
+  echo "ok:     claude gefunden: $C -> $(readlink -f "$C")"
+  case $C in "$TBIN"/*) ;; *) echo "achtung: claude liegt nicht in $TBIN; unter RUN_COMMAND evtl. nicht auffindbar."; FEHLER=1 ;; esac
+else echo "fehlt:  claude (Claude Code nicht gefunden)"; FEHLER=1; fi
 
 if grep -Eq '^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$PROPS" 2>/dev/null; then
   echo "ok:     allow-external-apps = true"

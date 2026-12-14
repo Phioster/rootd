@@ -26,7 +26,10 @@ Kopiert das Skript nach `~/.local/bin/rootd-claude` (überschreibt nur ein früh
 
 - Die bestehenden Skripte (`~/.shortcuts/*`, `claude-titel`, `claude-projekt`) werden nur
   gelesen bzw. nachgebaut, nie geändert.
-- `~/.claude-sessions` wird nur von `new` beschrieben: eine angehängte Zeile, genau wie
-  „Neue Idee“.
-- Es startet nie einen zweiten Prozess auf eine laufende Sitzung und hält, stoppt oder
-  löscht keine Sitzung.
+- `~/.claude-sessions` wird nur von `new` beschrieben: eine angehängte Zeile im Format von
+  „Neue Idee“, in einem einzigen Schreibvorgang (fehlt am Dateiende der Zeilenumbruch, wird er
+  in demselben Schreibvorgang vorangestellt). Steuerzeichen im Namen werden vorher zu
+  Leerzeichen.
+- Es startet nie einen zweiten Prozess auf eine laufende Sitzung. Es stoppt oder löscht nur
+  eine einzige Art von Sitzung: eine Kopie, die Claude beim Fortsetzen gerade selbst angelegt
+  hat und die nachweislich vorher nicht da war. Andere Sitzungen fasst es nie an.

@@ -1,12 +1,14 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # rootd-claude: Claude sessions for the RootD launcher.
-#   list [<pinned-folder>...]   one JSON document {"v":1,"items":[...]}
+#   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
-#   new <name> <description>    folder + line in ~/.claude-sessions + background start
+#   new <name> <description>    folder + background start + line in ~/.claude-sessions
 # key = s:<session id> | p:<absolute folder>. stdout carries exactly one JSON document
 # (except `term`, which becomes claude); diagnostics go to stderr. JSON is built only with jq.
 set -u
+# RUN_COMMAND may start us without the interactive PATH; claude and jq live here.
+PATH=/data/data/com.termux/files/usr/bin:$PATH
 CLAUDE=${ROOTD_CLAUDE_BIN:-claude}
 TITLE=${ROOTD_TITLE_BIN:-$HOME/.local/bin/claude-titel}
 MAP="$HOME/.claude-sessions"
@@ -14,7 +16,8 @@ PROJECTS="$HOME/.claude/projects"
 LOCK_SECONDS=30
 
 fail() { jq -cn --arg e "$1" '{ok:false,error:$e}'; [ -n "${2:-}" ] && printf 'rootd-claude: %s\n' "$2" >&2; exit 1; }
-is_id() { [[ $1 =~ ^[0-9A-Fa-f-]+$ ]]; }
+# Session ids and short ids: hex and '-', never starting with '-' (they are passed as arguments).
+is_id() { [[ $1 =~ ^[0-9A-Fa-f][0-9A-Fa-f-]*$ ]]; }
 slug() { printf '%s' "$1" | sed 's#[/.]#-#g'; }
 mtime() { stat -c %Y "$1" 2>/dev/null || echo 0; }
 # Saved transcript of a session id (any project folder), as ~/.shortcuts/claude finds it.
@@ -23,19 +26,22 @@ transcript() { local f; for f in "$PROJECTS"/*/"$1.jsonl"; do [ -f "$f" ] && { p
 newest() { local f best="" bt=-1 t; for f in "$PROJECTS/$(slug "$1")"/*.jsonl; do
   [ -f "$f" ] || continue; t=$(mtime "$f"); [ "$t" -gt "$bt" ] && { bt=$t; best=$f; }; done
   [ -n "$best" ] && printf '%s' "$best"; }
-# Active sessions (interactive and background). Prints [] and fails if claude cannot tell.
-agents() { local a; a=$("$CLAUDE" agents --json 2>/dev/null </dev/null) && jq -e 'type == "array"' <<<"$a" >/dev/null 2>&1 \
+# `claude agents --json [--all]` reduced to its objects. Prints [] and fails if claude cannot tell.
+agents() { local a; a=$("$CLAUDE" agents --json "$@" 2>/dev/null </dev/null) \
+  && a=$(jq -c 'if type == "array" then map(objects) else error end' <<<"$a" 2>/dev/null) \
   && { printf '%s' "$a"; return 0; }; printf '[]'; return 1; }
 title_of() { local f t=""; f=$(transcript "$1") && t=$("$TITLE" "$f" --nur-eigener 2>/dev/null); printf '%s' "${t:-$2}"; }
-abs_dir() { (cd "$1" 2>/dev/null && pwd); }
+abs_dir() { [ -n "$1" ] && (cd -- "$1" 2>/dev/null && pwd); }
 claude_env() { env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" "$@"; }
 
-# Reads ~/.claude-sessions (Name|ID|Folder), skipping lines without a usable id.
-# Calls "$1" name id dir for each line.
-each_line() { local name id dir
+# Reads ~/.claude-sessions (Name|ID|Folder) from the right, so a name may contain '|'.
+# Skips lines without a usable id. Calls "$1" name id dir for each line.
+each_line() { local line name id dir rest
   [ -f "$MAP" ] || return 0
-  while IFS='|' read -r name id dir || [ -n "$name$id$dir" ]; do
-    [ -n "$id" ] && is_id "$id" || continue
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in *'|'*'|'*) ;; *) continue ;; esac
+    dir=${line##*|}; rest=${line%|*}; id=${rest##*|}; name=${rest%|*}
+    is_id "$id" || continue
     "$1" "$name" "$id" "${dir:-$HOME}"
   done < "$MAP"; }
 
@@ -49,8 +55,8 @@ resolve() { local key=$1 f
          [ -n "$R_TITLE" ] || R_TITLE=claude
          transcript "$R_ID" >/dev/null && R_SAVED=1 ;;
     p:*) R_KIND=project; R_DIR=$(abs_dir "${key#p:}") || fail dir "no folder ${key#p:}"
-         R_TITLE=$(basename "$R_DIR")
-         f=$(newest "$R_DIR") && { R_ID=$(basename "$f" .jsonl); R_SAVED=1; } ;;
+         R_TITLE=$(basename -- "$R_DIR")
+         f=$(newest "$R_DIR") && { R_ID=$(basename -- "$f" .jsonl); R_SAVED=1; } ;;
     *) fail usage "key must be s:<id> or p:<folder>" ;;
   esac; }
 
@@ -59,8 +65,8 @@ active_entry() { jq -c --arg id "$R_ID" --arg dir "$R_DIR" --arg kind "$R_KIND" 
   'map(select((.sessionId == $id and $id != "") or ($kind == "project" and .cwd == $dir))) | first // empty' <<<"$1"; }
 
 cmd_list() {
-  local items="" a d n f id seen=() s
-  a=$(agents) || echo "rootd-claude: claude agents --json failed; nothing marked running" >&2
+  local items="" a known=true d n f id seen=() s
+  a=$(agents) || { known=false; echo "rootd-claude: claude agents --json failed; running unknown" >&2; }
   row() { local t f last=0
     seen+=("$3"); t=$(title_of "$2" "$1"); f=$(transcript "$2") && last=$(mtime "$f")
     items+=$(jq -cn --arg id "$2" --arg t "$t" --arg d "$3" --argjson l "$last" \
@@ -69,23 +75,33 @@ cmd_list() {
   for d in "$@"; do
     d=$(abs_dir "$d") || continue
     for s in "${seen[@]}"; do [ "${s%/}" = "$d" ] && continue 2; done
-    id=""; n=0; f=$(newest "$d") && { id=$(basename "$f" .jsonl); n=$(mtime "$f"); }
+    id=""; n=0; f=$(newest "$d") && { id=$(basename -- "$f" .jsonl); n=$(mtime "$f"); }
     seen+=("$d")
-    items+=$(jq -cn --arg id "$id" --arg t "$(basename "$d")" --arg d "$d" --argjson l "$n" \
+    items+=$(jq -cn --arg id "$id" --arg t "$(basename -- "$d")" --arg d "$d" --argjson l "$n" \
       '{key:("p:"+$d),kind:"project",id:$id,title:$t,dir:$d,last:$l}')$'\n'
   done
-  printf '%s' "$items" | jq -cs --argjson a "$a" '{v:1,items:map(. as $i | . + {running:
+  printf '%s' "$items" | jq -cs --argjson a "$a" --argjson k "$known" '{v:1,agents:$k,items:map(. as $i | . + {running:
     (if $i.kind == "session" then any($a[]; .sessionId == $i.id) else any($a[]; .cwd == $i.dir) end)})}'
 }
+
+# Short id from claude's own line "backgrounded · <short>[ · <name>]" (anchored: a name that
+# follows on the same line cannot be mistaken for it).
+bg_short() { sed -n 's/^backgrounded · \([0-9A-Fa-f][0-9A-Fa-f-]*\)\( .*\)\{0,1\}$/\1/p' <<<"$1" | head -n 1; }
+# Short id of a copy claude reports on its own note line, anchored at the line start.
+copy_short() { sed -n 's/^note: background session [0-9A-Fa-f-]* keeps its own saved options, so the flags you passed started a copy as \([0-9A-Fa-f][0-9A-Fa-f-]*\)\..*$/\1/p' <<<"$1" | head -n 1; }
+# True if the id or short id ($2) matches an entry of the agents JSON ($1).
+listed() { jq -e --arg s "$2" 'any(.[]; .id == $s or ((.sessionId // "") | startswith($s)))' <<<"$1" >/dev/null 2>&1; }
 
 cmd_start() {
   [ $# = 1 ] || fail usage "start <key>"
   resolve "$1"
-  local lock out a
-  lock="${TMPDIR:-/tmp}/rootd-claude-$(printf '%s' "$1" | md5sum | cut -c1-16).lock"
+  local lock out a all copy short
+  # One lock per session (s: and p: of the same session share it), or per folder for a fresh start.
+  lock="${TMPDIR:-/tmp}/rootd-claude-$(printf '%s' "${R_ID:-p:$R_DIR}" | md5sum | cut -c1-16).lock"
   if ! mkdir "$lock" 2>/dev/null; then
     if [ $(( $(date +%s) - $(mtime "$lock") )) -lt $LOCK_SECONDS ]; then
-      jq -cn '{ok:true,state:"running"}'; return 0
+      a=$(agents) && [ -n "$(active_entry "$a")" ] && { jq -cn '{ok:true,state:"running"}'; return 0; }
+      jq -cn '{ok:true,state:"starting"}'; return 0
     fi
     rm -rf "$lock"; mkdir "$lock" 2>/dev/null || fail lock "cannot take $lock"
   fi
@@ -94,33 +110,31 @@ cmd_start() {
   # --bg ignores --session-id, so a session that was never saved cannot start in the background
   # under its own id; `term` can still open it.
   [ -n "$R_ID" ] && [ "$R_SAVED" = 0 ] && { rm -rf "$lock"; fail unsaved "$R_ID has no saved transcript; use term"; }
+  all=$(agents --all) || all='[]'
   cd "$R_DIR" 2>/dev/null || cd "$HOME"
   if [ -z "$R_ID" ]; then set -- --remote-control="$R_TITLE"
-  elif was_background "$R_ID"; then set -- --resume "$R_ID"   # keeps its own saved options; flags would start a copy
+  elif jq -e --arg id "$R_ID" 'any(.[]; .sessionId == $id and .kind == "background")' <<<"$all" >/dev/null; then
+    set -- --resume "$R_ID"   # it keeps its own saved options; flags would start a copy
   else set -- --remote-control="$R_TITLE" --resume "$R_ID"; fi
   if ! out=$(claude_env --bg "$@" 2>&1 </dev/null); then rm -rf "$lock"; fail start "$out"; fi
   printf '%s\n' "$out" >&2
-  local copy; copy=$(sed -n 's/.*started a copy as \([0-9A-Za-z-]*\).*/\1/p' <<<"$out" | head -n 1)
-  if [ -n "$copy" ]; then   # never leave a second session behind that we started by mistake
-    "$CLAUDE" stop "$copy" >&2 2>&1 </dev/null; "$CLAUDE" rm "$copy" >&2 2>&1 </dev/null
-    rm -rf "$lock"; fail copy "claude started a copy $copy instead of resuming; removed it"
+  [ -z "$R_ID" ] && { jq -cn '{ok:true,state:"started"}'; return 0; }
+  # A resume must come back under its own id. Anything else is a copy.
+  copy=$(copy_short "$out"); short=$(bg_short "$out")
+  [ -z "$copy" ] && [ -n "$short" ] && [ "${R_ID#"$short"}" = "$R_ID" ] && copy=$short
+  if [ -n "$copy" ]; then
+    rm -rf "$lock"
+    # Remove it only if it is certainly the one just made: a valid id, not the requested one,
+    # absent before the start, listed now.
+    if is_id "$copy" && [ "${R_ID#"$copy"}" = "$R_ID" ] && ! listed "$a" "$copy" && ! listed "$all" "$copy" \
+       && listed "$(agents)" "$copy"; then
+      "$CLAUDE" stop "$copy" >&2 2>&1 </dev/null; "$CLAUDE" rm "$copy" >&2 2>&1 </dev/null
+      fail copy "claude started a copy $copy instead of resuming; removed it"
+    fi
+    fail copy "claude reported a copy $copy that cannot be proven to be ours; left alone"
   fi
   jq -cn '{ok:true,state:"started"}'   # the lock stays: honoured for 30 s
 }
-
-# True if the id was started with --bg before (claude remembers its options).
-was_background() { "$CLAUDE" agents --json --all 2>/dev/null </dev/null \
-  | jq -e --arg id "$1" 'any(.[]; .sessionId == $id and .kind == "background")' >/dev/null 2>&1; }
-
-# Full session id for the short id `claude --bg` printed ("backgrounded · 1a2b3c4d").
-bg_session_id() { local short
-  short=$(sed -n 's/.*backgrounded · \([0-9A-Za-z-]*\).*/\1/p' <<<"$1" | head -n 1); [ -n "$short" ] || return 1
-  local try; for try in 1 2 3; do   # the list may lag behind --bg by a moment
-    "$CLAUDE" agents --json --all 2>/dev/null </dev/null \
-      | jq -er --arg s "$short" 'map(select(.id == $s or (.sessionId | startswith($s)))) | first | .sessionId' 2>/dev/null \
-      && return 0
-    [ $try = 3 ] || sleep 1
-  done; return 1; }
 
 cmd_term() {
   [ $# = 1 ] || fail usage "term <key>"
@@ -130,7 +144,8 @@ cmd_term() {
   e=$(active_entry "$a")
   if [ -n "$e" ]; then
     [ "$(jq -r '.kind' <<<"$e")" = background ] || fail running "session is open in another terminal"
-    exec "$CLAUDE" attach "$(jq -r '.id // .sessionId' <<<"$e")"
+    e=$(jq -r '.id // .sessionId // ""' <<<"$e"); is_id "$e" || fail unknown "bad id from claude agents"
+    exec "$CLAUDE" attach "$e"
   fi
   cd "$R_DIR" 2>/dev/null || cd "$HOME"
   if [ "$R_KIND" = project ]; then
@@ -143,29 +158,41 @@ cmd_term() {
 
 cmd_new() {
   [ $# = 2 ] || fail usage "new <name> <description>"
-  local NAME=$1 IDEE=$2 SLUG DIR ID out
-  # Name, slug and line exactly as ~/.shortcuts/Neue Idee.
+  local NAME=$1 IDEE=$2 SLUG DIR ID out short try nl=""
+  # Control characters would break the line-based map: fold them first.
+  NAME=${NAME//[$'\n\r\t']/ }; IDEE=${IDEE//[$'\n\r\t']/ }
+  # Name, slug and line as ~/.shortcuts/Neue Idee.
   NAME=${NAME//[|,]/ }
-  SLUG=$(echo "$NAME" | tr 'A-ZÄÖÜ' 'a-zäöü' | sed 's/ä/ae/g;s/ö/oe/g;s/ü/ue/g;s/ß/ss/g;s/[^a-z0-9]\+/-/g;s/^-//;s/-$//')
+  SLUG=$(printf '%s\n' "$NAME" | tr 'A-ZÄÖÜ' 'a-zäöü' | sed 's/ä/ae/g;s/ö/oe/g;s/ü/ue/g;s/ß/ss/g;s/[^a-z0-9]\+/-/g;s/^-//;s/-$//')
   [ -n "$SLUG" ] || fail name "name gives an empty folder name"
   DIR="$HOME/$SLUG"
-  [ -e "$DIR" ] && fail exists "$DIR exists"
-  mkdir -p "$DIR" || fail mkdir "cannot create $DIR"
-  cd "$DIR" || fail dir "cannot enter $DIR"
+  # Plain mkdir is exclusive: of two simultaneous calls only one gets the folder.
+  mkdir -- "$DIR" 2>/dev/null || { [ -e "$DIR" ] && fail exists "$DIR exists"; fail mkdir "cannot create $DIR"; }
+  cd -- "$DIR" || { rmdir -- "$DIR"; fail dir "cannot enter $DIR"; }
   # --bg hands out its own session id (it ignores --session-id), so the line is appended after
   # the start, with that id.
-  out=$(claude_env --bg --remote-control="$NAME" \
-    "Neue Projektidee „$NAME“ (Ordner $DIR). ${IDEE:-Ich erzähle dir gleich mehr.}" 2>&1 </dev/null) \
-    || fail start "$out"
+  if ! out=$(claude_env --bg --remote-control="$NAME" \
+      "Neue Projektidee „$NAME“ (Ordner $DIR). ${IDEE:-Ich erzähle dir gleich mehr.}" 2>&1 </dev/null); then
+    cd "$HOME"; rmdir -- "$DIR" 2>/dev/null; fail start "$out"
+  fi
   printf '%s\n' "$out" >&2
-  ID=$(bg_session_id "$out") || fail start "started, but no session id in: $out"
-  # Keep the map line-based even if its last line has no newline.
-  [ -s "$MAP" ] && [ "$(tail -c 1 "$MAP")" != "" ] && echo >> "$MAP"
-  echo "$NAME|$ID|$DIR" >> "$MAP"
+  ID=""; short=$(bg_short "$out")
+  if [ -n "$short" ]; then
+    for try in 1 2 3; do   # the list may lag behind --bg by a moment
+      ID=$(agents --all | jq -r --arg s "$short" \
+        'map(select(.id == $s or ((.sessionId // "") | startswith($s)))) | first | .sessionId // empty')
+      is_id "$ID" && break; ID=""; [ $try = 3 ] || sleep 1
+    done
+  fi
+  # Started, but the id is unknown: the folder stays (the session works in it), no line is written.
+  [ -n "$ID" ] || fail noid "started, but no session id in: $out"
+  # One write; a newline first if the map's last line lacks one.
+  [ -s "$MAP" ] && [ -n "$(tail -c 1 "$MAP")" ] && nl=$'\n'
+  printf '%s%s|%s|%s\n' "$nl" "$NAME" "$ID" "$DIR" >> "$MAP"
   jq -cn --arg id "$ID" --arg d "$DIR" '{ok:true,key:("s:"+$id),dir:$d}'
 }
 
-command -v jq >/dev/null || { echo '{"ok":false,"error":"jq missing"}'; exit 1; }
+command -v jq >/dev/null || { printf '%s\n' '{"ok":false,"error":"jq missing"}'; exit 1; }
 cmd=${1:-}; [ $# -gt 0 ] && shift
 case $cmd in
   list) cmd_list "$@" ;;
