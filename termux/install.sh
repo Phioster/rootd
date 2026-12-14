@@ -1,0 +1,29 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Installiert rootd-claude nach ~/.local/bin. Ändert sonst nichts.
+set -u
+SRC="$(cd "$(dirname "$0")" && pwd)/rootd-claude"
+DEST="$HOME/.local/bin/rootd-claude"
+PROPS="$HOME/.termux/termux.properties"
+FEHLER=0
+
+command -v jq >/dev/null && echo "ok:     jq gefunden" || { echo "fehlt:  jq (pkg install jq)"; FEHLER=1; }
+command -v claude >/dev/null && echo "ok:     claude gefunden" || { echo "fehlt:  claude (Claude Code nicht im PATH)"; FEHLER=1; }
+
+if grep -Eq '^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$PROPS" 2>/dev/null; then
+  echo "ok:     allow-external-apps = true"
+else
+  echo "fehlt:  in $PROPS die Zeile 'allow-external-apps = true' eintragen,"
+  echo "        danach 'termux-reload-settings' ausführen (wurde nicht geändert)."
+  FEHLER=1
+fi
+
+if [ -e "$DEST" ] && ! head -n 3 "$DEST" 2>/dev/null | grep -q '^# rootd-claude:'; then
+  echo "abbruch: $DEST gibt es schon und ist kein rootd-claude; nichts überschrieben."
+  exit 1
+fi
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$SRC" "$DEST" || { echo "abbruch: kopieren nach $DEST fehlgeschlagen."; exit 1; }
+echo "ok:     $DEST installiert"
+[ "$FEHLER" = 0 ] && echo "fertig: RootD kann Claude-Sitzungen anzeigen und starten." \
+  || echo "fertig, aber oben fehlt noch etwas."
+exit "$FEHLER"
