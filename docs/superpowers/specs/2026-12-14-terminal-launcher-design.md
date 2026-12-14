@@ -269,6 +269,53 @@ Philip hat das Aussehen der ersten Startseite verworfen und Entwurf A („Raster
 - Der Drawer deckt die Startseite fast ganz ab (Hintergrund 0.96), damit nichts durchscheint.
 - Terminal-Kennung bleibt: DejaVu Sans Mono, Akzentfarbe der Palette, alle neun Paletten.
 
+### 7.11 Seiten, Widgets und Apps auf der Fläche (Plan 2, entschieden 2026-12-14)
+
+Ersetzt die Skizze in 7.1 und ergänzt 7.3. Vorlage: `~/downloads/rootd/rootd-widgets-entwurf.png`.
+
+**Was Philip entschieden hat**
+- Seite 1 bleibt, wie sie ist: Statuskacheln oben, Dock und Befehlszeile unten, die Mitte frei. Dort liegt
+  nur etwas, wenn er es selbst hinlegt.
+- Auf die freie Fläche jeder Seite lassen sich Widgets **und einzelne Apps** legen (Apps außerhalb des Docks).
+- Weitere Seiten per seitlichem Wischen; dort gehört die ganze Fläche zwischen Statusleiste und Dock dem Raster.
+  Statuskacheln gibt es nur auf Seite 1. Dock und Befehlszeile stehen auf allen Seiten.
+- Keine Seitenpunkte. Der Pfeil unter der Befehlszeile entfällt; der Drawer öffnet nur noch durch Hochwischen.
+- Fremde Widgets behalten ihr Aussehen. Der Bearbeiten-Modus sieht aus wie im Entwurf.
+
+**Ansätze**
+1. *Androids Widget-Host (`AppWidgetHost`) in einem eigenen Raster* – gewählt. Der übliche Weg jedes
+   Launchers; Widgets laufen im Prozess der anbietenden App, RootD zeigt nur deren Ansicht.
+2. *Nur eigene, in RootD gebaute Kacheln* – verworfen: Philips Sanctumd-Widgets gäbe es dann nicht.
+3. *Widget-Fläche als scrollende Liste statt Raster* – verworfen: Widgets sähen anders aus als heute.
+
+**Verhalten**
+- Raster: 4 Spalten; Zeilenzahl ergibt sich aus der Höhe. Zellmaß so, dass ein Widget dieselbe sichtbare
+  Größe hat wie im Nothing-Launcher. Gemessen wird vor dem Bau an Philips Bildschirmfotos und an den Größen,
+  die Android für die dort liegenden Widgets meldet. Auf Seite 1 beginnt das Raster unter den Statuskacheln.
+- Eine App auf der Fläche belegt eine Zelle: Feld wie im Dock, eingefärbtes Symbol, Name darunter.
+- Hinzufügen: langer Druck auf eine freie Stelle → Menü `[+ widget] [+ app] [wallpaper] [settings]`.
+  `[+ widget]` zeigt alle Widgets nach App geordnet im RootD-Stil, mit Größe in Zellen; `[+ app]` die App-Liste.
+  Im Drawer kommt bei langem Druck `[to home]` dazu. Das neue Element landet auf der ersten freien Stelle der
+  aktuellen Seite; ist sie voll, auf einer neuen Seite.
+- Bearbeiten: langer Druck auf ein Element wählt es aus (Rahmen in Akzentfarbe, Griffe bei Widgets), es lässt
+  sich ziehen; über den Seitenrand ziehen wechselt die Seite. Unten erscheint statt Dock und Befehlszeile das
+  Feld `+ widget · remove · done`. Größe ändern nur in den Grenzen, die das Widget selbst angibt. Elemente
+  überlappen nie; ein Ziel, das belegt ist, wird nicht angenommen.
+- Seiten entstehen und verschwinden von selbst: Es gibt immer Seite 1; eine leere letzte Seite wird entfernt.
+- Widgets mit Einrichtungsbildschirm werden nach dem Platzieren eingerichtet; bricht man ab, wird es entfernt.
+- Gesten: seitlich = Seite wechseln, hoch = Drawer, runter = Benachrichtigungen, wie bisher. Ein Widget, das
+  selbst scrollt, behält seine senkrechte Geste; Hochwischen öffnet den Drawer dann nur von außerhalb.
+
+**Stabilität (wie 7.8)**
+- Ein Widget, das nicht lädt oder dessen App fehlt, zeigt ein Platzhalterfeld `widget unavailable` mit
+  `remove`; RootD läuft weiter. Wird die App deinstalliert, verschwindet das Element.
+- Das Layout liegt in einer eigenen Datei (`layout.json`), atomar geschrieben, tolerant gelesen wie die
+  Einstellungen. Beim Absturz-Rückfall wird kein Widget geladen.
+- Die Rasterlogik (freie Stelle finden, verschieben, Größe ändern, Seiten aufräumen) ist reines Kotlin mit Tests.
+
+**Nicht in Plan 2:** Ordner, Widgets aus dem Nothing-Launcher übernehmen (Android erlaubt das nicht – Philip
+platziert sie einmal neu), eigene RootD-Widgets, Claude-Bereich (Plan 3).
+
 ## 8. Technik – meine Festlegungen [V]
 
 - Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
