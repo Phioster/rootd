@@ -1,3 +1,4 @@
 core/AppSearch.kt
 core/PromptAction.kt
 core/Settings.kt
+core/CrashGuard.kt
