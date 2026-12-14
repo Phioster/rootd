@@ -79,8 +79,9 @@ class HomeLayoutTest {
         assertNull(l.move(2, 2, 0, 0, rows5))
     }
 
-    @Test fun movingTheOnlyItemOfTheLastPageToANewPageIsRefused() {
-        assertNull(apps(1).move(1, 1, 0, 0, rows5))
+    @Test fun movingTheOnlyItemOfALaterLastPageToANewPageIsRefused() {
+        // Not on page 0: page 0 always stays, so its only item going to page 1 is a real move.
+        assertEquals(2, apps(1).move(1, 1, 0, 0, rows5)?.pageCount)
         val l = apps(4) { 1 }.addApp("z/.M", 0) { 1 }
         assertEquals(1, l.items.last().page)
         assertNull(l.move(5, 2, 0, 0, rows5))
@@ -289,5 +290,14 @@ class HomeLayoutTest {
     @Test fun nothingIsFreeOnAPageWithoutRows() {
         assertTrue(!HomeLayout().isFree(0, 0, 0, 1, 1, { 0 }))
         assertTrue(!HomeLayout().isFree(0, 0, 0, 1, 1, { -1 }))
+    }
+
+    @Test fun anEmptyPageZeroWithItemsOnPageOneSurvivesRepairAndDecode() {
+        val l = HomeLayout(listOf(WidgetItem(1, 0, 0, 0, 2, 2, 7, "x/.W")), 2).move(1, 1, 0, 0, rows5)!!
+        assertEquals(listOf(1), l.items.map { it.page })
+        assertEquals(l, l.repaired(rows5))
+        assertEquals(l, decodeLayout(encodeLayout(l)))
+        // Moved back, page 1 is empty again and goes.
+        assertEquals(1, l.move(1, 0, 0, 0, rows5)?.pageCount)
     }
 }

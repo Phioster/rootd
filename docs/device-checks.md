@@ -199,6 +199,7 @@ Sanctumd-Kachel ohne Auswahl). Die Widgets aus dem Nothing-Launcher müssen einm
 - [ ] Verschieben auf freie Zellen: es liegt dort; auf belegte: rot, springt zurück. Der Bearbeiten-Modus bleibt danach an.
 - [ ] Größe ändern: ein Quadrat ziehen: die Zellen der neuen Größe leuchten in Akzentfarbe, nur diese Kante bewegt sich; loslassen: neue Größe, der Inhalt wird passend neu gezeichnet. Nie kleiner oder größer als das Widget erlaubt; in ein anderes Element hinein oder über den Rasterrand: rot, nichts ändert sich.
 - [ ] Kleines 1×1-Widget: aus der Mitte ziehen verschiebt, an einem Quadrat ziehen ändert die Größe.
+- [ ] Einziges Element auf Seite 1 an den rechten Rand ziehen und halten: Seite 2 erscheint, loslassen legt es dort ab; Seite 1 bleibt leer erhalten (zurückwischen geht, Home führt nach Ende des Bearbeiten-Modus auf die leere Seite 1). Ebenso mit einem Widget über alle vier Spalten: Finger an den Rand, Seite 2 erscheint.
 - [ ] `+ widget` im Bearbeiten-Modus öffnet dieselbe Liste; ein gewähltes Widget landet auf der bearbeiteten Seite (bzw. einer neuen, die Ansicht springt hin) und ist danach ausgewählt. Zurück in der Liste führt zurück in den Bearbeiten-Modus. Dort im Systemdialog abgelehnt bzw. in der Einrichtung abgebrochen: Bearbeiten-Modus wieder an, nichts ausgewählt.
 - [ ] Widget auswählen, `remove`: es ist weg, der Bearbeiten-Modus schließt sich von selbst. Danach dasselbe Widget neu hinzufügen: kommt sauber wieder.
 

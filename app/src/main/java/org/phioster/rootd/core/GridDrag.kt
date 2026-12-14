@@ -35,11 +35,12 @@ fun HomeLayout.itemAt(page: Int, col: Int, row: Int): GridItem? = items.firstOrN
 
 /**
  * Whether dragging item [id] may open a new page (index [pageCount]): not when it is the only item on the
- * last page (that [move] refuses, it would change nothing but the number), nor for an unknown id.
+ * last page after page 0 (that [move] refuses, it would change nothing but the number), nor for an unknown
+ * id. The only item on page 0 may: page 0 always stays, so it then is an empty page before the item's.
  */
 fun HomeLayout.canOpenPageWith(id: Long): Boolean {
     val item = items.firstOrNull { it.id == id } ?: return false
-    return !(item.page == pageCount - 1 && itemsOn(item.page).size == 1)
+    return !isAloneOnLastLaterPage(item)
 }
 
 /** -1 when [x] is within [edgePx] of the left edge, 1 within it of the right edge ([widthPx]), else 0. */

@@ -110,11 +110,17 @@ fun HomeLayout.addWidget(
     return copy(items = items + item, nextId = nextId + 1)
 }
 
+/**
+ * [item] is the only item of the last page and that page is not page 0: moving it to a "new" page would
+ * change nothing but the number. (Page 0 always stays, so its only item may go to a new page 1.)
+ */
+internal fun HomeLayout.isAloneOnLastLaterPage(item: GridItem): Boolean =
+    item.page > 0 && item.page == pageCount - 1 && itemsOn(item.page).size == 1
+
 fun HomeLayout.move(id: Long, page: Int, col: Int, row: Int, rows: Rows): HomeLayout? {
     val item = items.firstOrNull { it.id == id } ?: return null
     if (page < 0 || page > pageCount) return null
-    // Moving the only item of the last page to a "new" page changes nothing but the number.
-    if (page == pageCount && item.page == pageCount - 1 && itemsOn(item.page).size == 1) return null
+    if (page == pageCount && isAloneOnLastLaterPage(item)) return null
     if (!isFree(page, col, row, item.spanX, item.spanY, rows, ignoreId = id)) return null
     return copy(items = items.map { if (it.id == id) it.withPlace(page, col, row) else it }).compact()
 }

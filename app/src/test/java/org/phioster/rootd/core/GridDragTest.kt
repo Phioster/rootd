@@ -117,4 +117,29 @@ class GridDragTest {
             assertEquals("$id $page $col $row", l.move(id, page, col, row, rows) != null, l.acceptsDrop(id, page, col, row, rows))
         }
     }
+
+    @Test fun theOnlyItemOnPageZeroMayOpenPageOne() {
+        val l = HomeLayout(listOf(WidgetItem(1, 0, 0, 0, 2, 2, 7, "x/.W")), 2)
+        assertTrue(l.canOpenPageWith(1))
+        assertTrue(l.acceptsDrop(1, 1, 0, 0) { 5 })
+        val moved = l.move(1, 1, 0, 0) { 5 }
+        assertEquals(2, moved?.pageCount)
+        assertEquals(1, moved?.items?.single()?.page)
+        assertEquals(0, moved!!.itemsOn(0).size) // page 0 stays, empty
+        // From there it is alone on the last page after page 0: no further new page.
+        assertFalse(moved.canOpenPageWith(1))
+        assertNull(moved.move(1, 2, 0, 0) { 5 })
+    }
+
+    @Test fun acceptsDropAgreesWithMoveForALoneItemOnPageZero() {
+        val rows: Rows = { if (it == 0) 3 else 4 }
+        val layouts = listOf(
+            HomeLayout(listOf(AppItem(1, 0, 1, 1, "a/.M")), 2),
+            HomeLayout(listOf(WidgetItem(1, 0, 0, 0, 4, 2, 7, "x/.W")), 2),
+            HomeLayout(listOf(AppItem(1, 1, 0, 0, "a/.M")), 2), // empty page 0, alone on page 1
+        )
+        for (l in layouts) for (page in -1..3) for (col in -1..4) for (row in -1..4) {
+            assertEquals("$l $page $col $row", l.move(1, page, col, row, rows) != null, l.acceptsDrop(1, page, col, row, rows))
+        }
+    }
 }
