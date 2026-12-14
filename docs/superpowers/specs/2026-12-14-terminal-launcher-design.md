@@ -1,0 +1,282 @@
+# RootD – Entwurf
+
+Stand: 14. Dezember 2026 · Name: **RootD** [P], Paket `org.phioster.rootd`
+
+Markierung: **[P]** = von Philip so gesagt oder entschieden · **[V]** = mein Vorschlag, noch
+nicht ausdrücklich bestätigt.
+
+## 1. Worum es geht und warum
+
+Ein eigener Android-Startbildschirm (Launcher) für Philips Nothing Phone (3) (Modell A024,
+Android 17, SDK 37). Er ersetzt den Nothing-Launcher im Alltag. [P]
+
+Warum: Sanctumd, Glyphsmith, Zeichenlicht und die anderen Apps teilen einen Terminal-Look
+(Monospace, eckige `[buttons]`, dünne Rahmen, Farbschemas). Der Startbildschirm ist die
+einzige Oberfläche, die noch nicht dazu passt. Dazu kommt Philips Alltag: sehr viel Claude
+Code, das er in Termux startet und dann in der Claude-App weiterführt. Das soll direkt vom
+Startbildschirm gehen. [P]
+
+RootD ist mehr als ein Launcher mit schöner Oberfläche: Es soll mit der Zeit Dinge können,
+die ein normaler Startbildschirm nicht kann (Sprünge direkt in App-Bereiche, später
+vielleicht Jarvis als Assistent). Version 1 ist der stabile Kern, danach wird
+weiterentwickelt. [P]
+
+Es ist ein Werkzeug für ein Gerät und eine Person. Keine Veröffentlichung geplant. [V]
+
+## 2. Ziele
+
+1. **Startseite mit Statuskacheln** [P]: Uhr, Datum, Wetter, Akku, Arbeitsspeicher,
+   Speicherplatz als eigene Kacheln des Launchers. Sanctumd-Zahlen kommen über die schon
+   vorhandenen Sanctumd-Widgets, die auf derselben Seite liegen können [V].
+2. **Fremde Android-Widgets** [P] auf der Startseite und auf weiteren Seiten (seitlich
+   wischen). Hinzufügen, verschieben, Größe ändern, entfernen.
+3. **App-Drawer von unten** [P], komplett im Terminal-Stil: alle Apps als Liste, sofort
+   filterbar.
+4. **Claude-Bereich** [P bestätigt]: Liste der Claude-Sitzungen/Projekte. Ein Tipp startet
+   `claude` in Termux im passenden Ordner und springt danach in die Claude-App
+   (`com.anthropic.claude`). Dazu ein Feld „neues Projekt“.
+5. **Befehlszeile** [V, Skizze von Philip abgenickt]: Eingabe unten. Tippen filtert Apps
+   (`spo` → Spotify), Enter ohne Treffer öffnet eine Websuche.
+6. **Dock** [P, aus dem jetzigen Aufbau]: vier bis fünf feste Apps unten (heute Spotify,
+   Brave, WhatsApp, eine weitere).
+7. **Farbschemas wie in Sanctumd** [P]: gleiche Voreinstellungen, umschaltbar.
+8. **Hintergrundbild bleibt sichtbar** [V]: Das System-Hintergrundbild (Philips ASCII-Bild)
+   scheint durch, Kacheln liegen halbtransparent darüber.
+
+## 3. Nicht-Ziele (erste Version)
+
+- Kein KI-Widget-Baukasten (die ursprüngliche Idee, verworfen zugunsten des Launchers). [P]
+- Keine Ordner, keine Icon-Packs, keine Benachrichtigungspunkte, kein Arbeitsprofil,
+  keine Sicherung/Wiederherstellung des Layouts, kein Tablet-/Querformat-Layout. [V]
+- Später, nicht jetzt [P]: Sprünge in einzelne App-Bereiche (Deeplinks), Jarvis als
+  Assistent. Der Aufbau soll das nicht verbauen, aber nichts dafür vorbereiten.
+- Keine Play-Store- oder F-Droid-Veröffentlichung. [V]
+- Kein eigener Abruf von Sanctumd-Daten; das machen die Sanctumd-Widgets. [V]
+
+## 4. Anti-Ziele – daran würde es scheitern
+
+- **Abstürze oder Hänger.** Ein Launcher, der abstürzt, lässt das Handy unbenutzbar wirken.
+  Stabilität geht vor Funktionsumfang.
+- **Träges Öffnen.** Druck auf Home und Hochwischen des Drawers müssen sich sofort anfühlen.
+- **Material-Design-Optik**, die durchscheint: runde Kacheln, Standard-Dialoge, bunte
+  Schaltflächen. Der Terminal-Look ist der Sinn des Projekts.
+
+## 5. Randbedingungen
+
+- **Gebaut wird nicht auf dem Handy.** APK über GitHub Actions wie bei `~/sakura-widgets`
+  (`build.yml`, signiertes Release aus Repo-Secrets). Auf dem Handy nur leichte Tests.
+  Philips Regel: schwere lokale Jobs vorher ansagen, einzeln, mit `nice -n 19`.
+- **Termux-Schnittstelle:** Der Launcher kann Termux-Dateien nicht lesen. Alles läuft über
+  den Termux-`RUN_COMMAND`-Intent. Dafür nötig: `allow-external-apps = true` in
+  `~/.termux/termux.properties` (heute auskommentiert, Zeile 21) und die Berechtigung
+  `com.termux.permission.RUN_COMMAND` für den Launcher. Einmalige Einrichtung.
+- **Termux ist F-Droid-signiert** (0.119.0-beta.3); Termux:API und Termux:Widget sind da.
+- **Nothing-Launcher bleibt installiert** als Rückfallebene. Wechsel über die
+  System-Einstellung „Standard-Start-App“.
+- **Systemgesten:** Die Übersicht der letzten Apps bleibt beim System. Bei fremden Launchern
+  kann die Rückkehr-Animation einfacher ausfallen als beim Nothing-Launcher. Hinnehmen.
+- **Nothing-Launcher-Maße** für Widgets sind in `~/sakura-widgets/README.md` notiert
+  (1×1 zeigt ~170 px sichtbar bei 220 px gemeldet). Widgets, die darauf abgestimmt sind,
+  sollen im neuen Launcher gleich groß erscheinen.
+
+## 6. Wege, die zur Wahl standen
+
+| Weg | Was es heißt | Abwägung |
+| --- | --- | --- |
+| **A) Eigener Launcher in Kotlin + Compose** | Gleicher Aufbau wie Sanctumd, eigene Grundfunktionen | Volle Kontrolle über die Optik, überschaubarer Code; App-Liste, Widget-Einbindung und Gesten müssen selbst gebaut und stabil gemacht werden |
+| B) Bestehenden Launcher umbauen (Lawnchair, KISS) | Fremde Codebasis umfärben | Widgets/Drawer sofort ausgereift; riesiger fremder Code, Kampf gegen dessen Optik, Lizenzpflichten |
+| C) Webseite in App-Hülle | wie `~/terminal-homepage` | Verworfen: keine fremden Widgets, träge |
+
+**Gewählt: A.** Philip: „A ist ja eigentlich die einzig richtige Lösung.“ [P]
+
+Zusatz von Philip [P]: Offene Launcher dürfen als **Ideenquelle** dienen – nachschauen, wie
+sie Widgets einbinden, die App-Liste laden, Gesten lösen. Geeignete Vorbilder: Lawnchair,
+KISS, Olauncher, Kvaesitso. **Ideen und Vorgehen übernehmen, keinen Code kopieren** [V];
+so bleibt das Projekt frei von deren Lizenzen, wie es Glyphsmith gegenüber Dither Boy hält.
+
+## 7. Der Aufbau
+
+### 7.1 Seiten
+
+Waagerechtes Wischen zwischen Seiten. [V]
+
+**Seite 1 (Start)**, von oben nach unten:
+
+```
+┌────────────┐┌──────┐┌──────┐
+│ 10:34  7°☁ ││RAM 4G││SD 61%│    eigene Statuskacheln
+└────────────┘└──────┘└──────┘
+ ┌ widget-fläche ────────────┐
+ │ (z. B. Sanctumd-Kacheln)  │    fremde Widgets, frei belegbar
+ └───────────────────────────┘
+ ── CLAUDE ──────────────────
+ > glyphsmith       [resume]
+ > sakura-widgets   [resume]     die letzten paar Sitzungen
+ > [+ neues projekt]  [alle]
+
+ [spotify] [youtube] [brave] [wa]  dock
+ > _                               befehlszeile
+        ︿ apps
+```
+
+**Seite 2 und weitere:** reine Widget-Flächen (dort liegen heute Philips Sanctumd-Widgets
+„services“ und „upcoming“). Dock und Befehlszeile bleiben auf allen Seiten sichtbar. [V]
+
+### 7.2 Statuskacheln
+
+Eigene Kacheln, vom Launcher gezeichnet: Uhr, Datum, Wetter (Open-Meteo wie in
+Sakura-Widgets), Akku, Arbeitsspeicher (frei/gesamt), Speicherplatz (belegt in %). [P für
+RAM und Speicher, Rest V] Aktualisierung nur solange der Launcher sichtbar ist; Wetter
+höchstens alle 30 Minuten. Welche Kacheln sichtbar sind und in welcher Reihenfolge, ist
+einstellbar. [V]
+
+### 7.3 Fremde Widgets
+
+Standardweg über Androids Widget-Host. Bearbeiten-Modus per langem Druck auf eine freie
+Stelle: `[+ widget]` öffnet eine Auswahlliste im Terminal-Stil, vorhandene Widgets lassen
+sich verschieben, in der Größe ändern und entfernen. Raster 4 Spalten. [V] Widgets mit
+Einrichtungsbildschirm (z. B. Sanctumds Verknüpfungs-Widget) müssen funktionieren.
+
+**Rastermaß [V]:** Vier Spalten, Zellen so bemessen, dass ein Widget dieselbe *sichtbare*
+Größe hat wie im Nothing-Launcher (nicht die gemeldete). Die genauen Maße werden vor dem
+Bau am Gerät ausgemessen (Bildschirmfoto der jetzigen Startseite mit einem bekannten
+Widget). Das Maß steht fest, bevor Philip den Launcher täglich nutzt, weil das gespeicherte
+Layout daran hängt.
+
+**Platz auf Seite 1 [V]:** Die Seite scrollt nicht. Rangfolge, wenn es eng wird: Statuszeile,
+Dock und Befehlszeile sind fest; der Claude-Bereich zeigt drei Zeilen; die Widget-Fläche
+bekommt den Rest, mindestens eine Reihe (reicht für die vier kleinen Sanctumd-Kacheln).
+Große Widgets wie „services“ und „upcoming“ gehören auf Seite 2.
+
+Ein Widget, das beim Laden einen Fehler wirft, zeigt eine Platzhalter-Kachel
+`[widget error]` und reißt den Launcher nicht mit.
+
+### 7.4 App-Drawer
+
+Hochwischen irgendwo auf dem Startbildschirm. Alphabetische Liste `> appname`, oben ein
+Suchfeld, das sofort filtert. Kleine App-Symbole neben dem Namen, abschaltbar. [V]
+Langer Druck auf eine App: `[info] [deinstallieren] [ans dock] [verstecken]`.
+Neu installierte und entfernte Apps erscheinen bzw. verschwinden ohne Neustart.
+
+### 7.5 Befehlszeile
+
+Ein Eingabefeld über dem unteren Rand. Tippen zeigt passende Apps direkt darüber, Enter
+startet den obersten Treffer. Kein Treffer: Enter öffnet die Websuche im Standardbrowser.
+Keine eigene Befehlssprache in Version 1. [V]
+
+### 7.6 Claude-Bereich
+
+Philips heutiger Ablauf steht in Skripten, die weiter die Quelle der Wahrheit bleiben:
+
+- `~/.claude-sessions` – Zeilen `Name|Sitzungs-ID|Ordner`
+- `~/.shortcuts/claude` – Sitzungswähler (fortsetzen per `--resume <id>`, sonst
+  `--session-id <id>`)
+- `~/.local/bin/claude-titel` – liest den in der App vergebenen Titel einer Sitzung
+- `~/.local/bin/claude-projekt <ordner>` – `claude --continue` im Projektordner
+- `~/.shortcuts/Neue Idee` – legt Ordner + Sitzung an und startet Claude mit der Idee
+- `~/.shortcuts/tasks/Auftrag` – Vorbild für den Start ohne Termux-Fenster
+  (`claude --bg --remote-control …`)
+
+`~/.local/bin` steht nicht im PATH; immer volle Pfade.
+
+So arbeitet der Launcher damit [V]:
+
+0. **Inhalt der Liste [P bestätigt]:** benannte Sitzungen aus `~/.claude-sessions` *und*
+   Projektordner in einer Liste, zuletzt benutzt zuerst. Angeheftete Projektordner
+   (anfangs Sanctumd, Glyphsmith, Flaresmith) stehen immer oben. Sitzungen werden per ID
+   fortgesetzt, Projektordner per `claude-projekt <ordner>`.
+1. **Liste holen:** Ein neues kleines Skript gibt die Sitzungen als JSON aus (Titel über
+   `claude-titel`, ID, Ordner, zuletzt benutzt). Der Launcher ruft es per `RUN_COMMAND` im
+   Hintergrund auf und liest die Ausgabe. Ergebnis wird zwischengespeichert, damit die
+   Liste beim Öffnen sofort da ist; aktualisiert wird beim Zurückkehren auf den
+   Startbildschirm.
+2. **Fortsetzen:** Tipp auf eine Zeile ruft ein Skript mit der Sitzungs-ID auf, das
+   dieselbe Logik wie `~/.shortcuts/claude` benutzt, und öffnet danach die Claude-App.
+3. **Neues Projekt:** Der Launcher fragt Name und Beschreibung in einem eigenen
+   Terminal-Dialog ab und übergibt beides an eine Variante von „Neue Idee“, die Argumente
+   statt `termux-dialog` nimmt.
+4. Startseite zeigt die letzten drei bis fünf Sitzungen; `[alle]` öffnet die ganze Liste
+   mit Suchfeld.
+
+Die neuen Skripte liegen im Repo unter `termux/` mit einem Einrichtungsskript, das sie nach
+`~/.local/bin` kopiert. Bestehende Skripte werden nicht verändert.
+
+**Ziel nach dem Tipp [V]:** Es reicht, die Claude-App in den Vordergrund zu holen; Philip
+wählt die Sitzung dort selbst. Kein Sprung in eine bestimmte Sitzung, kein Warten.
+
+**Läuft die Sitzung schon [V]:** Das Listen-Skript erkennt laufende Sitzungen. Die Zeile
+zeigt dann `[läuft]` statt `[resume]`, und ein Tipp öffnet nur die Claude-App. Es wird nie
+ein zweiter Prozess auf dieselbe Sitzung gestartet.
+
+Ist Termux nicht eingerichtet (Berechtigung fehlt, `allow-external-apps` aus), zeigt der
+Bereich eine Zeile mit dem Hinweis, was fehlt, und der Rest des Launchers läuft normal.
+
+### 7.7 Aussehen
+
+- **Farben:** das Palettenmodell aus
+  `~/sanctumd/app/src/main/java/org/phioster/sanctumd/ui/theme/Theme.kt` (eine Akzentfarbe,
+  drei Flächentöne) samt den Voreinstellungen (Matrix, AE86, Amber CRT, Ice, Synthwave,
+  Japan Neon, Tron, Toxic, Solarpunk). Kein Theme-Editor in Version 1. [V]
+- **Bausteine:** eckige Rahmen 1 dp, `[label]`-Schaltflächen, `── TITEL ──`-Abschnittslinien
+  wie in `~/glyphsmith/app/src/main/java/org/phioster/glyphsmith/ui/TerminalWidgets.kt`.
+- **Schrift:** DejaVu Sans Mono wie in Glyphsmith (Lizenzhinweis mit übernehmen).
+- **Code wird kopiert und angepasst**, keine gemeinsame Bibliothek zwischen den Apps. [V]
+- Kacheln und Listen halbtransparent über dem Hintergrundbild; Deckkraft einstellbar. [V]
+- Fremde Widgets behalten ihr eigenes Aussehen; der Launcher färbt sie nicht um.
+
+### 7.8 Stabilität
+
+- Alles Langsame (App-Liste laden, Symbole, Termux-Aufrufe, Wetter) läuft abseits der
+  Oberfläche; die Startseite zeigt sofort den zuletzt gespeicherten Stand.
+- **Bei einem Absturz öffnet sich der Nothing-Launcher** (`com.nothing.launcher`). [P]
+  RootD fängt den Fehler ab, merkt sich Zeitpunkt und Fehlertext und startet den
+  Nothing-Launcher. Der nächste Druck auf Home startet RootD frisch. Stürzt RootD kurz
+  nach dem Start erneut ab (Absturzschleife), leitet es bei den folgenden Starts sofort an
+  den Nothing-Launcher weiter und zeigt eine Benachrichtigung mit `[rootd erneut
+  versuchen]`, bis Philip das antippt. Der Fehlertext ist in den Einstellungen nachlesbar.
+  [Ablauf der Schleifenerkennung: V]
+- Kein Bereich darf einen anderen mitreißen (Widget-Fehler, Termux-Fehler, kein Netz).
+
+### 7.9 Einstellungen
+
+Ein Bildschirm im Terminal-Stil, erreichbar über langen Druck auf eine freie Stelle:
+Farbschema, sichtbare Statuskacheln, Dock-Apps, versteckte Apps, Deckkraft, Symbole im
+Drawer an/aus, Termux-Einrichtung prüfen. [V]
+
+## 8. Technik – meine Festlegungen [V]
+
+- Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
+  wie Sanctumd. `minSdk 31`, weil nur dieses eine Gerät zählt.
+- GitHub-Repo `Phioster/rootd`, eigener neuer Signierschlüssel [P einverstanden], Bau und
+  Release nach dem Muster von `~/sakura-widgets/.github/workflows`.
+- **Actions-Minuten sind knapp:** im Dezember 2026 noch rund 90 Freiminuten für private
+  Repos. Ein Bau dauert erfahrungsgemäß 2–4 Minuten (Sakura-Widgets). Deshalb: Logik-Tests
+  auf dem Gerät, Bau nur bei fertigen Abschnitten, kein Bau bei jedem Push, Gradle-Cache
+  an. Das Repo ist öffentlich, damit zählen die Minuten nicht (siehe Entschieden).
+- Tests für die reine Logik (Suche/Rangfolge, Rasterbelegung, Auswertung der
+  Sitzungsliste), schnell auf dem Gerät lauffähig wie `tools/ktest.sh` in Sakura-Widgets.
+- Einstellungen und Layout in einer lokalen Datei (DataStore oder JSON), keine Datenbank.
+
+## 9. Dem Bauenden überlassen
+
+- Innerer Aufbau des Codes, Zustandsverwaltung, Wahl der Speicherform.
+- Genaue Umsetzung des Widget-Rasters (Ziehen, Größe ändern) und der Gesten.
+- Ob Fortsetzen mit oder ohne sichtbares Termux-Fenster läuft – am echten Gerät prüfen,
+  was mit Philips Ablauf (Start in Termux, Weiterarbeit in der Claude-App) zuverlässig
+  funktioniert; `tasks/Auftrag` ist das Vorbild für den fensterlosen Weg.
+- Rangfolge der Treffer in der Befehlszeile.
+- Reihenfolge der Bauabschnitte. Empfehlung: erst ein stabiler Kern (Startseite, Drawer,
+  Dock, Absturz-Rückfall auf den Nothing-Launcher) als täglich nutzbare Version, dann Widgets, dann Claude-Bereich.
+- Herunterwischen für die Benachrichtigungsleiste: einbauen, wenn es ohne
+  Bedienungshilfen-Dienst geht, sonst weglassen.
+
+## 10. Entschieden
+
+- Repo `Phioster/rootd` ist **öffentlich** [P], damit die Actions-Minuten nicht zählen.
+  Sparsam bauen bleibt trotzdem die Regel.
+- Entwurf von Philip freigegeben am 14. Dezember 2026.
+- **Beschriftungen in der App sind englisch** [P], wie in Sanctumd und den Glyph-Apps. Die
+  deutschen Beispiele in diesem Entwurf (`[deinstallieren]`, `[ans dock]` …) sind nur
+  Beschreibung; die genauen englischen Texte stehen im Bauplan.
+- **Befehlszeile wächst später** [P]: weitere Befehle, kleine Spielereien und Easter Eggs,
+  auch wichtige Funktionen. Version 1 bringt nur das Gerüst dafür (eine Befehlstabelle).
