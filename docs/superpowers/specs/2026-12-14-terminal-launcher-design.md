@@ -122,6 +122,10 @@ Waagerechtes Wischen zwischen Seiten. [V]
 **Seite 2 und weitere:** reine Widget-Flächen (dort liegen heute Philips Sanctumd-Widgets
 „services“ und „upcoming“). Dock und Befehlszeile bleiben auf allen Seiten sichtbar. [V]
 
+Nachtrag 0.1.1 (Besitzer, 2026-12-14): Das Dock wird direkt auf der Startseite umsortiert: langer Druck
+hebt ein Feld an, seitliches Ziehen schiebt es, die anderen rücken nach, Loslassen speichert die Reihenfolge.
+Langer Druck ohne Ziehen zeigt wie bisher `[from dock]`; ein Tipp irgendwo sonst schließt dieses Feld.
+
 ### 7.2 Statuskacheln
 
 Eigene Kacheln, vom Launcher gezeichnet: Uhr, Datum, Wetter (Open-Meteo wie in
@@ -163,6 +167,9 @@ Spalten (gefüllte quadratische Felder wie im Dock, Name darunter), das Suchfeld
 die Befehlszeile. Die Aktionen nach langem Druck erscheinen als Feld über dem Suchfeld. App-Symbole
 mit einfarbiger Ebene werden in der Akzentfarbe gezeichnet, die übrigen bleiben bunt (abschaltbar).
 Nachtrag (Besitzer, 2026-12-14): Auch Apps ohne einfarbige Ebene werden getönt (aus dem bunten Symbol abgeleitete Maske), und ganz oben schließt Ziehen nach unten den Drawer.
+Nachtrag 0.1.1 (Besitzer, 2026-12-14): Der Drawer folgt beim Hochwischen dem Finger vom ersten Pixel an
+und läuft nach dem Loslassen von dort aus fertig auf oder zurück (höchstens 120 ms); Öffnen, Schließen und
+Ziehen bewegen dieselbe Position. Die Symbole werden nach dem Start im Hintergrund vorgeladen.
 
 ### 7.5 Befehlszeile
 

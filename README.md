@@ -6,17 +6,18 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
-## Stand 0.1.0
+## Stand 0.1.1
 
-Version 0.1.0 ist im Code vollständig, aber noch nicht am Gerät abgenommen. Die offenen Prüfpunkte
-stehen in `docs/device-checks.md`.
+Version 0.1.0 ist der tägliche Startbildschirm; 0.1.1 setzt die Wünsche nach dem ersten Tag damit um
+(Drawer folgt dem Finger, Dock direkt umsortieren, bessere abgeleitete Symbole, Hintergrundbild direkt,
+Felder schließen sich von selbst). Die offenen Prüfpunkte stehen in `docs/device-checks.md`.
 
 - Statuskacheln im Raster mit drei Spalten: Uhr, Datum (Tipp öffnet den Kalender), Wetter (Open-Meteo, grober Standort), Akku, RAM, Speicher; Reihenfolge und Deckkraft einstellbar
-- Dock mit bis zu fünf Apps; leeres Dock wird nicht angezeigt
+- Dock mit bis zu fünf Apps; leeres Dock wird nicht angezeigt; langer Druck und seitlich ziehen sortiert um
 - Befehlszeile: App-Suche, sonst Websuche; dazu `:settings`, `:crash` und `:crashloop` (die beiden letzten nur zum Testen des Absturzschutzes)
-- App-Drawer: Wischen nach oben oder Tipp auf den Pfeil ganz unten; Raster mit vier Spalten, Suchfeld unten; je App (langer Druck) Info, Deinstallieren, Dock, Verbergen
+- App-Drawer: Wischen nach oben (er folgt dem Finger) oder Tipp auf den Pfeil ganz unten; Raster mit vier Spalten, Suchfeld unten; je App (langer Druck) Info, Deinstallieren, Dock, Verbergen
 - App-Symbole in Drawer und Dock einfarbig in der Akzentfarbe: das einfarbige Symbol der App (Android 13+), sonst ein aus dem bunten Symbol abgeleiteter Umriss; abschaltbar
-- Homemenü per langem Druck: Einstellungen und Hintergrundbild
+- Homemenü per langem Druck: Einstellungen und Hintergrundbild (direkt Nothings eigene Auswahl)
 - Neun Farbschemas
 - Einstellungen: Schema, Kacheln, Dock, Drawer-Symbole und Einfärbung, verborgene Apps, Standard-Start-App, letzter Absturz
 - Hinweiskarte, solange RootD nicht Start-App ist (`set as home` / `later`)

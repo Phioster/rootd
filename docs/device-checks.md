@@ -150,3 +150,13 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Befehl `:crash` in der Befehlszeile: die Tastatur geht zu, dann stürzt RootD ab; über dem Ersatz-Launcher bzw. nach dem Neustart ist keine Tastatur offen.
 - [ ] Ebenso `:crashloop` (danach wie bisher den Absturz-Schutz prüfen): nirgends bleibt eine Tastatur offen.
 - [ ] RootD starten, aus einer anderen App zurückkehren, Home drücken: die Tastatur öffnet sich nie von selbst, nur nach Tipp in die Befehlszeile oder ins Suchfeld.
+
+## 0.1.1
+
+- [ ] Drawer: auf dem Startbildschirm langsam nach oben wischen: der Drawer kommt vom unteren Rand und folgt dem Finger ab den ersten Millimetern; die Startseite blendet im selben Maß aus. Nach mehr als etwa 7 mm loslassen: er läuft von dort aus ganz auf; nach weniger: er fällt zurück. Kurz und schnell nach oben schnippen öffnet ihn ebenfalls. Hochziehen und am Ende schnell nach unten zurückwischen: er fällt zurück.
+- [ ] Drawer: Tipp auf den Pfeil öffnet ihn spürbar schneller als in 0.1.0; Zurück, Home, Start einer App und Ziehen nach unten schließen ihn ebenso schnell, ohne Sprung. Beim ersten Öffnen nach einem Neustart sind die Symbole sofort da (ICONS an). Nach unten wischen öffnet weiter die Benachrichtigungen, langer Druck weiter das Homemenü; Hochwischen, das auf einem Dock-Feld, einer Statuskachel oder der Befehlszeile beginnt, öffnet weiter den Drawer. Tastatur offen, dann hochwischen: die Tastatur geht zu.
+- [ ] Homemenü, `[wallpaper]`: öffnet direkt Nothings Hintergrundbild-Auswahl, ohne vorherige Auswahlliste.
+- [ ] Symbole: TeleClinic zeigt im Drawer die Scheibe schwach und das Zeichen darin deutlich; das PewDiePie-Symbol zeigt Gesicht und Haare statt einer vollen Fläche. Einfarbige Symbole (z. B. weiße Logos) sehen aus wie vorher.
+- [ ] Dock: langer Druck auf ein Feld, ohne loszulassen seitlich ziehen: das Feld wird etwas größer, folgt dem Finger, das Gerät vibriert beim Anheben, die anderen Felder rücken zur Seite, sobald es ihre Mitte überquert; Loslassen legt es dort ab, die Reihenfolge bleibt nach einem Neustart und steht so auch in den Einstellungen. Dabei öffnen sich weder Drawer noch Benachrichtigungen noch Homemenü. Langer Druck ohne Ziehen zeigt wie bisher `[from dock]`.
+- [ ] Dock: `[from dock]` offen, dann irgendwo anders tippen (freie Fläche, Statuskachel, Befehlszeile, anderes Dock-Feld) oder wischen, Zurück oder Home drücken: das Feld schließt sich. Ein Tipp auf ein anderes Dock-Feld startet diese App dabei normal. Tipp auf `[from dock]` selbst entfernt die App wie bisher.
+- [ ] Drawer, langer Druck auf eine App, `[to dock]` bzw. `[from dock]`, `[hide]` bzw. `[show]`: das Aktionsfeld schließt sich danach, der Drawer bleibt offen.
