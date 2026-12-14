@@ -1,12 +1,13 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # rootd-claude: Claude sessions for the RootD launcher.
 #   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
-#                               {key,kind,id,title,dir,last,running,wait}
+#                               {key,kind,id,title,dir,last,running,wait[,alias]}
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions
 # key = s:<session id> | p:<absolute folder>. stdout carries exactly one JSON document
 # (except `term`, which becomes claude); diagnostics go to stderr. JSON is built only with jq.
+# A missing jq or claude is answered as {"ok":false,"error":"jq missing"|"claude missing"}, exit 1.
 set -u
 # RUN_COMMAND may start us without the interactive PATH; claude and jq live here.
 PATH=/data/data/com.termux/files/usr/bin:$PATH
@@ -70,8 +71,8 @@ cmd_list() {
   a=$(agents) || { known=false; echo "rootd-claude: claude agents --json failed; running unknown" >&2; }
   row() { local t f last=0
     seen+=("$3"); t=$(title_of "$2" "$1"); f=$(transcript "$2") && last=$(mtime "$f")
-    items+=$(jq -cn --arg id "$2" --arg t "$t" --arg d "$3" --argjson l "$last" \
-      '{key:("s:"+$id),kind:"session",id:$id,title:$t,dir:$d,last:$l}')$'\n'; }
+    items+=$(jq -cn --arg id "$2" --arg t "$t" --arg d "$3" --argjson l "$last" --arg m "$1" \
+      '{key:("s:"+$id),kind:"session",id:$id,title:$t,dir:$d,last:$l,map:$m}')$'\n'; }
   each_line row
   for d in "$@"; do
     d=$(abs_dir "$d") || continue
@@ -81,13 +82,35 @@ cmd_list() {
     items+=$(jq -cn --arg id "$id" --arg t "$(basename -- "$d")" --arg d "$d" --argjson l "$n" \
       '{key:("p:"+$d),kind:"project",id:$id,title:$t,dir:$d,last:$l}')$'\n'
   done
-  # The active entry of an item: by session id, or by cwd for a project. A session's live name (as the
-  # Claude app shows it) replaces the map's; `wait`: it waits for the owner (state/status "blocked").
+  # The active entries of an item: by session id, or every one whose cwd is a project's folder. `running`:
+  # any is active; `wait`: any waits for the owner (state/status "blocked"). A session's live name (as the
+  # Claude app shows it) replaces the title unless it is blank; `alias`: the map's name where it differs
+  # from the title shown (so a filter still finds it).
   printf '%s' "$items" | jq -cs --argjson a "$a" --argjson k "$known" '{v:1,agents:$k,items:map(. as $i
-    | ((if $i.kind == "session" then first($a[] | select(.sessionId == $i.id)) else first($a[] | select(.cwd == $i.dir)) end) // null) as $e
-    | . + {running: ($e != null), wait: ($e != null and ($e.state == "blocked" or $e.status == "blocked"))}
-    | if $i.kind == "session" and (($e.name? // "") | type == "string" and length > 0) then .title = $e.name else . end)}'
+    | [$a[] | select(if $i.kind == "session" then .sessionId == $i.id else .cwd == $i.dir end)] as $es
+    | . + {running: ($es | length > 0), wait: any($es[]; .state == "blocked" or .status == "blocked")}
+    | (if $i.kind == "session" then ($es[0].name? // "") else "" end) as $live
+    | if ($live | type) == "string" and ($live | test("\\S")) then .title = $live else . end
+    | ((.map? // "") | if type == "string" then . else "" end) as $m | del(.map)
+    | if $m != "" and $m != .title then . + {alias: $m} else . end)}'
 }
+
+# Takes the lock directory $1: 0 = ours now, 1 = another caller holds it. A lock older than LOCK_SECONDS is
+# taken over atomically: it is renamed to a name of our own (only one caller's rename can succeed) and kept
+# only if it is still the very lock judged stale (same inode and mtime); a fresh lock taken in between by
+# another caller is put back (never over a newer one).
+take_lock() { local lock=$1 seen mine
+  mkdir "$lock" 2>/dev/null && return 0
+  seen=$(stat -c '%i %Y' "$lock" 2>/dev/null) || { mkdir "$lock" 2>/dev/null; return; }
+  [ $(( $(date +%s) - ${seen#* } )) -lt $LOCK_SECONDS ] && return 1
+  [ -n "${ROOTD_CLAUDE_LOCK_PAUSE:-}" ] && sleep "$ROOTD_CLAUDE_LOCK_PAUSE"   # tests: lose the race on purpose
+  mine="$lock.$$.$RANDOM"
+  mv -T -- "$lock" "$mine" 2>/dev/null || return 1
+  if [ "$(stat -c '%i %Y' "$mine" 2>/dev/null)" != "$seen" ]; then
+    mv -n -T -- "$mine" "$lock" 2>/dev/null; rm -rf -- "$mine"; return 1
+  fi
+  rm -rf -- "$mine"
+  mkdir "$lock" 2>/dev/null; }
 
 # Short id from claude's own line "backgrounded · <short>[ · <name>]" (anchored: a name that
 # follows on the same line cannot be mistaken for it).
@@ -103,12 +126,9 @@ cmd_start() {
   local lock out a all copy short
   # One lock per session (s: and p: of the same session share it), or per folder for a fresh start.
   lock="${TMPDIR:-/tmp}/rootd-claude-$(printf '%s' "${R_ID:-p:$R_DIR}" | md5sum | cut -c1-16).lock"
-  if ! mkdir "$lock" 2>/dev/null; then
-    if [ $(( $(date +%s) - $(mtime "$lock") )) -lt $LOCK_SECONDS ]; then
-      a=$(agents) && [ -n "$(active_entry "$a")" ] && { jq -cn '{ok:true,state:"running"}'; return 0; }
-      jq -cn '{ok:true,state:"starting"}'; return 0
-    fi
-    rm -rf "$lock"; mkdir "$lock" 2>/dev/null || fail lock "cannot take $lock"
+  if ! take_lock "$lock"; then
+    a=$(agents) && [ -n "$(active_entry "$a")" ] && { jq -cn '{ok:true,state:"running"}'; return 0; }
+    jq -cn '{ok:true,state:"starting"}'; return 0
   fi
   a=$(agents) || { rm -rf "$lock"; fail agents "claude agents --json failed"; }
   if [ -n "$(active_entry "$a")" ]; then rm -rf "$lock"; jq -cn '{ok:true,state:"running"}'; return 0; fi
@@ -199,6 +219,7 @@ cmd_new() {
 
 command -v jq >/dev/null || { printf '%s\n' '{"ok":false,"error":"jq missing"}'; exit 1; }
 cmd=${1:-}; [ $# -gt 0 ] && shift
+case $cmd in list|start|term|new) command -v "$CLAUDE" >/dev/null || fail "claude missing" "no $CLAUDE in PATH" ;; esac
 case $cmd in
   list) cmd_list "$@" ;;
   start) cmd_start "$@" ;;

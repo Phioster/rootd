@@ -128,7 +128,22 @@ check "project running by cwd" "$L" --arg d "$HOME/proj" '.items[] | select(.key
 check "folder with named session: no project row" "$L" --arg d "$HOME/named" '[.items[] | select(.key == "p:"+$d)] | length == 0'
 check "pinned folder without history" "$L" --arg d "$HOME/empty" '.items[] | select(.key == "p:"+$d) | .id == "" and .last == 0 and .running == false'
 check "missing pinned folder skipped" "$L" --arg d "$HOME/missing" '[.items[] | select(.dir == $d)] | length == 0'
-check "every item has all fields" "$L" '[.items[] | (keys == ["dir","id","key","kind","last","running","title","wait"])] | all'
+check "every item has all fields (alias optional)" "$L" '[.items[] | (keys - ["alias"] == ["dir","id","key","kind","last","running","title","wait"])] | all'
+# alias: the name from ~/.claude-sessions, only where it differs from the title shown
+check "alias: map name under a live name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .alias == "Comma, name"'
+check "alias: map name under a claude-titel title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Alpha fallback"'
+check "alias: none where the title is the map name" "$L" --arg id "$ID2" '.items[] | select(.id == $id) | has("alias") | not'
+check "alias: none on project rows" "$L" '[.items[] | select(.kind == "project") | has("alias")] | any | not'
+
+# A live name of only whitespace keeps the title; a project with several active sessions in its folder
+# runs if any does and waits if any waits (not only the first match).
+jq --arg id "$ID1" --arg d "$HOME/proj" '. + [{"sessionId":$id,"id":"00000001","kind":"background","state":"working","name":" \t "},
+  {"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background","state":"blocked"}]' \
+  "$T/agents.orig" > "$HOME/agents.json"
+L=$(run list "$HOME/proj")
+check "whitespace-only live name keeps the title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Title From App" and .running == true'
+check "project: waits if any session in its folder waits" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .running == true and .wait == true'
+cp "$T/agents.orig" "$HOME/agents.json"
 
 touch "$HOME/agents-fail"; L=$(run list "$HOME/proj"); rc=$?; rm "$HOME/agents-fail"
 check "agents failing: list still printed, agents false, nothing running" "$L" '.agents == false and (.items | length) > 0 and ([.items[].running, .items[].wait] | any | not)'
@@ -189,6 +204,25 @@ grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "title phrase: no stop/rm" "$(cat
 check "claimed copy is an active session: error copy" "$S" '. == {"ok":false,"error":"copy"}'
 grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "active session never stopped" "$(cat "$HOME/stub.log")" || ok "active session never stopped"
 
+# Stale lock (> 30 s), two callers: the slow one judged it stale, then the fast one took it over and
+# started. The slow one must not take the fast one's fresh lock: one start, and the lock stays held.
+IDC=$(id c); echo '{}' > "$P_ALPHA/$IDC.jsonl"
+printf 'Race|%s|%s\n' "$IDC" "$HOME/alpha" >> "$HOME/.claude-sessions"
+LOCK="$TMPDIR/rootd-claude-$(printf '%s' "$IDC" | md5sum | cut -c1-16).lock"
+mkdir "$LOCK"; touch -d @1700000000 "$LOCK"
+: > "$HOME/stub.log"
+ROOTD_CLAUDE_LOCK_PAUSE=3 "$SCRIPT" start "s:$IDC" > "$T/slow.out" 2>>"$T/stderr" &
+sleep 1.5
+S=$(run start "s:$IDC"); wait
+check "stale lock: the fast caller takes it over and starts" "$S" '. == {"ok":true,"state":"started"}'
+check "stale lock: the slow caller only says starting" "$(cat "$T/slow.out")" '. == {"ok":true,"state":"starting"}'
+[ "$(starts)" = 1 ] && ok "stale lock race: one start" || bad "stale lock race: one start" "$(cat "$HOME/stub.log")"
+[ -d "$LOCK" ] && ok "stale lock race: the fresh lock is still held" || bad "stale lock race: the fresh lock is still held"
+S=$(run start "s:$IDC"); check "stale lock race: a third call within 30 s says starting" "$S" '. == {"ok":true,"state":"starting"}'
+mkdir -p "$LOCK"; touch -d @1700000000 "$LOCK"; rm -f "$HOME/stub.log"
+S=$(run start "s:$IDC"); check "a stale lock alone is taken over" "$S" '. == {"ok":true,"state":"started"}'
+ls -d "$LOCK".* >/dev/null 2>&1 && bad "takeover leaves no renamed lock behind" "$(ls -d "$LOCK".*)" || ok "takeover leaves no renamed lock behind"
+
 S=$(run start "s:aaaaaaaa-0000-0000-0000-00000000dead"); rc=$?
 check "unknown key: error" "$S" '. == {"ok":false,"error":"unknown"}'
 [ $rc != 0 ] && ok "unknown key: non-zero exit" || bad "unknown key: non-zero exit"
@@ -243,6 +277,19 @@ yes_ 'new "-n": name kept in the line' grep -qxF -- "-n|$NEWID|$HOME/n" "$HOME/.
 N=$(run new '$(touch pwned)' "x"); check 'new "$(touch pwned)": ok' "$N" --arg d "$HOME/touch-pwned" '.ok == true and .dir == $d'
 yes_ 'new "$(touch pwned)": name verbatim' grep -qxF -- "\$(touch pwned)|$NEWID|$HOME/touch-pwned" "$HOME/.claude-sessions"
 [ -e "$HOME/pwned" ] || [ -e "$HOME/touch-pwned/pwned" ] && bad "new: no command substitution" || ok "new: no command substitution"
+
+# --- missing tools: the script says so itself (never a bare exit 127) ---
+before=$(md5sum < "$HOME/.claude-sessions")
+for c in "list" "start s:$ID1" "new Gone x"; do
+  O=$(ROOTD_CLAUDE_BIN="$T/bin/no-claude" "$SCRIPT" $c 2>>"$T/stderr"); rc=$?
+  check "claude missing: $c answers claude missing" "$O" '. == {"ok":false,"error":"claude missing"}'
+  [ $rc = 1 ] && ok "claude missing: $c exits 1" || bad "claude missing: $c exits 1" "rc=$rc"
+done
+[ ! -e "$HOME/gone" ] && [ "$(md5sum < "$HOME/.claude-sessions")" = "$before" ] && ok "claude missing: nothing created" || bad "claude missing: nothing created"
+sed 's#^PATH=.*#PATH=/nonexistent#' "$SCRIPT" > "$T/nojq"
+O=$(PATH=/nonexistent /data/data/com.termux/files/usr/bin/bash "$T/nojq" list 2>/dev/null); rc=$?
+check "jq missing: answers jq missing" "$O" '. == {"ok":false,"error":"jq missing"}'
+[ $rc = 1 ] && ok "jq missing: exits 1" || bad "jq missing: exits 1" "rc=$rc"
 
 echo "--- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
