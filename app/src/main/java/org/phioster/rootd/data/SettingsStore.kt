@@ -1,0 +1,40 @@
+package org.phioster.rootd.data
+
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.phioster.rootd.core.RootdSettings
+import org.phioster.rootd.core.decodeSettings
+import org.phioster.rootd.core.encodeSettings
+
+class SettingsStore(private val file: File, private val scope: CoroutineScope) {
+    private val state = MutableStateFlow(
+        decodeSettings(runCatching { file.readText() }.getOrNull())
+    )
+    val settings: StateFlow<RootdSettings> = state.asStateFlow()
+    private val writeLock = Mutex()
+
+    fun update(change: (RootdSettings) -> RootdSettings) {
+        state.update(change)
+        scope.launch(Dispatchers.IO) {
+            writeLock.withLock {
+                val json = encodeSettings(state.value)
+                runCatching {
+                    val tmp = File(file.parentFile, file.name + ".tmp")
+                    tmp.writeText(json)
+                    if (!tmp.renameTo(file)) {
+                        file.delete()
+                        tmp.renameTo(file)
+                    }
+                }
+            }
+        }
+    }
+}

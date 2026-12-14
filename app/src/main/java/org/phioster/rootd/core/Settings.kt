@@ -1,0 +1,58 @@
+package org.phioster.rootd.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class TileId { CLOCK, DATE, WEATHER, BATTERY, RAM, STORAGE }
+
+const val MAX_DOCK = 5
+
+data class RootdSettings(
+    val paletteId: String = "matrix",
+    val dock: List<String> = emptyList(),
+    val hidden: Set<String> = emptySet(),
+    val tiles: List<TileId> = listOf(TileId.CLOCK, TileId.WEATHER, TileId.BATTERY, TileId.RAM, TileId.STORAGE),
+    val tileAlpha: Float = 0.72f,
+    val drawerIcons: Boolean = true,
+)
+
+fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
+    put("paletteId", s.paletteId)
+    put("dock", JSONArray(s.dock))
+    put("hidden", JSONArray(s.hidden.toList()))
+    put("tiles", JSONArray(s.tiles.map { it.name }))
+    put("tileAlpha", s.tileAlpha.toDouble())
+    put("drawerIcons", s.drawerIcons)
+}.toString()
+
+private fun JSONObject.strings(name: String): List<String>? {
+    val arr = opt(name) as? JSONArray ?: return null
+    return (0 until arr.length()).mapNotNull { arr.opt(it) as? String }
+}
+
+fun decodeSettings(text: String?): RootdSettings {
+    val d = RootdSettings()
+    if (text.isNullOrBlank()) return d
+    val o = runCatching { JSONObject(text) }.getOrNull() ?: return d
+    return RootdSettings(
+        paletteId = runCatching { (o.opt("paletteId") as? String)?.takeIf { it.isNotBlank() } }.getOrNull() ?: d.paletteId,
+        dock = runCatching { o.strings("dock")?.distinct()?.take(MAX_DOCK) }.getOrNull() ?: d.dock,
+        hidden = runCatching { o.strings("hidden")?.toSet() }.getOrNull() ?: d.hidden,
+        tiles = runCatching {
+            o.strings("tiles")?.mapNotNull { n -> TileId.values().firstOrNull { it.name == n } }?.distinct()
+        }.getOrNull() ?: d.tiles,
+        tileAlpha = runCatching {
+            (o.opt("tileAlpha") as? Number)?.toFloat()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
+        }.getOrNull() ?: d.tileAlpha,
+        drawerIcons = runCatching { o.opt("drawerIcons") as? Boolean }.getOrNull() ?: d.drawerIcons,
+    )
+}
+
+fun RootdSettings.withDockPruned(installed: Set<String>): RootdSettings =
+    copy(dock = dock.filter { it in installed }, hidden = hidden.filter { it in installed }.toSet())
+
+fun RootdSettings.toggleDock(key: String): RootdSettings = when {
+    key in dock -> copy(dock = dock - key)
+    dock.size < MAX_DOCK -> copy(dock = dock + key)
+    else -> this
+}
