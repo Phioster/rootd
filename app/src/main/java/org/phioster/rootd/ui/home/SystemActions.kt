@@ -26,3 +26,14 @@ internal fun webSearch(context: Context, query: String) {
             .onFailure { Log.w("HomeScreen", "no app for web search", it) }
     }
 }
+
+private const val CLAUDE_APP_PACKAGE = "com.anthropic.claude"
+
+/** Brings the Claude app to the front through its launch intent; false when it is not installed or will not start. */
+internal fun openClaudeApp(context: Context): Boolean {
+    val launch = runCatching { context.packageManager.getLaunchIntentForPackage(CLAUDE_APP_PACKAGE) }.getOrNull()
+        ?: return false
+    return runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { Log.w("HomeScreen", "could not open the claude app", it) }
+        .isSuccess
+}

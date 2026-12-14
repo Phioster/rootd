@@ -32,6 +32,7 @@ import org.phioster.rootd.core.claudeNewMessage
 import org.phioster.rootd.core.claudeProblem
 import org.phioster.rootd.core.claudeRefreshDecision
 import org.phioster.rootd.core.claudeStartMessage
+import org.phioster.rootd.core.claudeThrottleMark
 import org.phioster.rootd.core.decodeClaudeAck
 import org.phioster.rootd.core.decodeClaudeList
 import org.phioster.rootd.core.mayStartClaude
@@ -100,12 +101,17 @@ class ClaudeRepository(
 
     private fun runList() {
         inFlight = true
-        lastRunMs = SystemClock.elapsedRealtime()
+        val before = lastRunMs
+        val startedMs = SystemClock.elapsedRealtime()
+        lastRunMs = startedMs
         mutable.update { it.copy(loading = true) }
         scope.launch {
+            var good = false
             try {
-                take(bridge.run(listOf("list") + settingsStore.settings.value.pinnedFolders(), LIST_TIMEOUT_MS))
+                good = take(bridge.run(listOf("list") + settingsStore.settings.value.pinnedFolders(), LIST_TIMEOUT_MS))
             } finally {
+                // A run without a good answer does not hold the next unforced one back.
+                lastRunMs = claudeThrottleMark(startedMs, before, good)
                 inFlight = false
                 if (queued) {
                     queued = false
@@ -117,7 +123,8 @@ class ClaudeRepository(
         }
     }
 
-    private fun take(outcome: TermuxOutcome) {
+    /** True for a good list. */
+    private fun take(outcome: TermuxOutcome): Boolean {
         val doc = if (outcome.exitCode == 0) decodeClaudeList(outcome.stdout) else null
         if (doc != null) {
             mutable.update { it.copy(entries = doc.entries, fresh = true, problem = null, agentsKnown = doc.agentsKnown) }
@@ -126,12 +133,14 @@ class ClaudeRepository(
             val problem = claudeProblem(bridge.installed, bridge.permissionGranted, outcome) ?: ClaudeProblem.FAILED
             mutable.update { it.copy(problem = problem) }
         }
+        return doc != null
     }
 
     /**
      * Starts [entry] in the background: false when ignored (a start of it is under way, the fresh list says it
-     * runs, or it was never saved — then with its message). A failed start sends its message; a successful
-     * one keeps the key in `starting` until the list forced 2 s later has answered.
+     * runs, or it was never saved — then with its message). A failed start sends its message. Either way the
+     * key stays in `starting` until a forced list has answered (2 s after a successful start, at once after a
+     * failed one), so a row never looks startable before the list knows what runs.
      */
     fun start(entry: ClaudeEntry): Boolean {
         if (!entry.canStartInBackground()) {
@@ -145,14 +154,9 @@ class ClaudeRepository(
         scope.launch {
             try {
                 val message = claudeStartMessage(decodeClaudeAck(bridge.run(listOf("start", entry.key), START_TIMEOUT_MS).stdout))
-                if (message != null) {
-                    messageFlow.tryEmit(message)
-                    refresh(force = true)
-                } else {
-                    delay(START_REFRESH_DELAY_MS)
-                    refresh(force = true)
-                    withTimeoutOrNull(2 * LIST_TIMEOUT_MS + 1_000) { mutable.first { !it.loading } }
-                }
+                if (message != null) messageFlow.tryEmit(message) else delay(START_REFRESH_DELAY_MS)
+                refresh(force = true)
+                withTimeoutOrNull(2 * LIST_TIMEOUT_MS + 1_000) { mutable.first { !it.loading } }
             } finally {
                 mutable.update { it.copy(starting = it.starting - entry.key) }
             }
@@ -168,8 +172,9 @@ class ClaudeRepository(
      * for it changes nothing; a failure also goes to [messages]. A refresh is forced afterwards.
      */
     suspend fun newProject(name: String, description: String): ClaudeAck = scope.async {
-        val ack = decodeClaudeAck(bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS).stdout)
-        claudeNewMessage(ack)?.let(messageFlow::tryEmit)
+        val outcome = bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS)
+        val ack = decodeClaudeAck(outcome.stdout)
+        claudeNewMessage(ack, outcome.timedOut)?.let(messageFlow::tryEmit)
         refresh(force = true)
         ack
     }.await()

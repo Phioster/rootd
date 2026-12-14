@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private var pickerOpen by mutableStateOf(false)
     private var widgetPickerOpen by mutableStateOf(false)
     private var editOpen by mutableStateOf(false)
+    private var claudeOpen by mutableStateOf(false)
     private var promptResetTick by mutableIntStateOf(0)
     private var pageResetTick by mutableIntStateOf(0)
 
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
         onBackPressedDispatcher.addCallback(this) {
             menuOpen = false; pickerOpen = false; widgetPickerOpen = false; settingsOpen = false; drawerOpen = false
-            editOpen = false
+            editOpen = false; claudeOpen = false
         }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
@@ -89,14 +90,17 @@ class MainActivity : ComponentActivity() {
                     drawerOpen = drawerOpen,
                     onDrawerOpenChange = {
                         drawerOpen = it
-                        if (it) { menuOpen = false; pickerOpen = false; widgetPickerOpen = false; editOpen = false }
+                        if (it) {
+                            menuOpen = false; pickerOpen = false; widgetPickerOpen = false; editOpen = false
+                            claudeOpen = false
+                        }
                     },
                     settingsOpen = settingsOpen,
                     onSettingsOpenChange = { open ->
                         settingsOpen = open
                         if (open) {
                             drawerOpen = false; menuOpen = false; pickerOpen = false; widgetPickerOpen = false
-                            editOpen = false
+                            editOpen = false; claudeOpen = false
                         }
                     },
                     menuOpen = menuOpen,
@@ -108,6 +112,8 @@ class MainActivity : ComponentActivity() {
                     widgetAdd = widgetAdd,
                     editOpen = editOpen,
                     onEditOpenChange = { editOpen = it },
+                    claudeOpen = claudeOpen,
+                    onClaudeOpenChange = { claudeOpen = it },
                     promptResetTick = promptResetTick,
                     pageResetTick = pageResetTick,
                 )
@@ -149,8 +155,10 @@ class MainActivity : ComponentActivity() {
         // Home pressed while RootD is in front: back to the bare home screen with an empty prompt. With
         // nothing open over it (the edit mode counts as open), also back to page 0. Coming back from another
         // app keeps the page.
-        val toFirstPage = inFront && !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen)
+        val toFirstPage = inFront &&
+            !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen || claudeOpen)
         editOpen = false
+        claudeOpen = false
         drawerOpen = false
         settingsOpen = false
         menuOpen = false
@@ -182,8 +190,10 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         inFront = false
-        // Leaving the app ends the edit mode (a move already dropped is written; one mid-drag goes back).
+        // Leaving the app ends the edit mode (a move already dropped is written; one mid-drag goes back) and
+        // closes the claude panel.
         editOpen = false
+        claudeOpen = false
         // Not while an add flow's bind or configure screen is in front (WidgetHost.keepListening).
         if (guardPassed) (application as RootdApp).widgetHost.stopListening()
     }

@@ -151,7 +151,10 @@ fun claudeStartMessage(ack: ClaudeAck): String? = if (ack.ok) null else when (ac
     else -> "claude not started"
 }
 
-fun claudeNewMessage(ack: ClaudeAck): String? = if (ack.ok) null else when (ack.error) {
+/** [timedOut]: no answer in time, but the script may still be creating it. */
+fun claudeNewMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (ack.ok) null else if (timedOut) {
+    "still creating, check the list"
+} else when (ack.error) {
     "exists" -> "a folder with that name exists"
     "name" -> "name needs letters or digits"
     "noid" -> "started, but not listed yet"

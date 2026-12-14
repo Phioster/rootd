@@ -174,6 +174,22 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Erster Start von 0.3.0 (Update über 0.2.0 oder frische Installation, Termux installiert): die Berechtigungsabfrage „Befehle in Termux ausführen“ erscheint, bei einer frischen Installation zusammen mit den anderen Abfragen. Bei späteren Starts kommt sie nicht wieder von selbst.
 - [ ] Die Abfrage verweigern: RootD läuft normal weiter (Seiten, Widgets, Drawer, Dock, Befehlszeile, Einstellungen), kein Absturz, auch nicht beim Zurückkehren auf den Startbildschirm.
 
+### Task 4
+
+- [ ] Kachel `claude` zeigt `idle`, mit einer laufenden Sitzung `1 run`; ohne Termux-Berechtigung `setup`.
+- [ ] Tipp auf die Kachel klappt die Liste über dem Dock auf (so breit wie das Dock, Dock und Befehlszeile bleiben frei, der Rest ist abgedunkelt); oben `> claude` und `close`, darunter bis zu sechs Zeilen, dann `[+ new project]` `[all N]`. Die Tastatur geht dabei nicht auf.
+- [ ] Tipp auf eine Zeile → die Claude-App kommt sofort nach vorne, die Sitzung erscheint dort nach ein paar Sekunden, die Liste ist zu, wenn man zurückkommt.
+- [ ] Laufende Zeile zeigt `running` (in der Akzentfarbe) und startet nichts Zweites: zweimal schnell auf eine nicht laufende Zeile tippen → nur ein Start (die Zeile zeigt kurz `starting`), in Termux nur eine Sitzung.
+- [ ] Langer Druck auf eine Zeile → statt der Zeit stehen `[terminal]` `[pin]` in der Zeile; beim Loslassen startet nichts. `[terminal]` öffnet Termux mit der Sitzung, die Liste ist zu.
+- [ ] `[pin]` schiebt die Zeile nach oben (unter die laufenden), die Liste bleibt offen, die Zeile zeigt jetzt `[unpin]`; Tipp irgendwo in die Liste setzt die Zeit/`pinned` wieder ein, ohne etwas zu starten.
+- [ ] `:c` und `:claude` in der Befehlszeile öffnen dieselbe Liste, die Befehlszeile ist danach leer.
+- [ ] Tipp daneben (auch auf Dock oder Befehlszeile), `close`, Zurück und Home schließen die Liste; Home schließt sie, ohne die Seite zu wechseln. In einer anderen App und zurück: die Liste ist zu.
+- [ ] Bei offener Liste: kein Seitenwechsel, kein Drawer-Wischen, kein Homemenü durch Wischen oder langen Druck neben der Liste.
+- [ ] Ohne Termux-Berechtigung: erste Zeile `! termux permission missing` mit `[grant]`; `[grant]` fragt die Berechtigung ab, danach lädt die Liste. Termux gestoppt / keine Antwort: `! termux did not answer` mit `[retry]`; die alten Zeilen stehen darunter und sind benutzbar.
+- [ ] Eine Sitzung, die noch nie benutzt wurde (Zeile `new`): Tipp lässt die Liste offen und zeigt in der Befehlszeile `never used: long press, terminal`.
+- [ ] Claude-App deinstalliert (nur wenn ohnehin zur Hand): Tipp auf eine Zeile zeigt `claude app not found`, die Sitzung startet trotzdem.
+- [ ] Start schlägt fehl (z. B. Ordner gelöscht): ein paar Sekunden später, auch wenn schon die Claude-App vorne ist, steht beim Zurückkommen in der Befehlszeile die Meldung (z. B. `folder is gone`).
+
 ## 0.2.0
 
 Ein Durchgang von oben nach unten, etwa zehn Minuten. Widgets zuerst, weil davon auf dem Gerät noch nichts

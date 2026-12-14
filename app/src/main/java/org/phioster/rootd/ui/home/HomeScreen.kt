@@ -55,6 +55,17 @@ import org.phioster.rootd.core.moveDockTo
 import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.remove
 import org.phioster.rootd.core.toggleDock
+import org.phioster.rootd.core.ClaudeEntry
+import org.phioster.rootd.core.ClaudeFix
+import org.phioster.rootd.core.ClaudeTap
+import org.phioster.rootd.core.TileId
+import org.phioster.rootd.core.claudeTileValue
+import org.phioster.rootd.core.toggleClaudePin
+import org.phioster.rootd.data.TermuxBridge
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -89,6 +100,8 @@ fun HomeScreen(
     widgetAdd: WidgetAddFlow,
     editOpen: Boolean,
     onEditOpenChange: (Boolean) -> Unit,
+    claudeOpen: Boolean,
+    onClaudeOpenChange: (Boolean) -> Unit,
     promptResetTick: Int = 0,
     pageResetTick: Int = 0,
 ) {
@@ -118,6 +131,51 @@ fun HomeScreen(
     }
     val say = { text: String -> messageText = text; messageTick++ }
     LaunchedEffect(widgetAdd.failures) { if (widgetAdd.failures > 0) say("widget not added") }
+
+    // The claude area (ClaudePanel.kt). The repository is touched only once the tile is on or the panel was
+    // opened (`:c`), then for the rest of this composition: its messages (a start that failed seconds after
+    // the panel closed) are collected all along and shown in the prompt panel once RootD is in front again.
+    val setClaudeOpen by rememberUpdatedState(onClaudeOpenChange)
+    var claudeUsed by remember { mutableStateOf(TileId.CLAUDE in settings.tiles) }
+    LaunchedEffect(settings.tiles, claudeOpen) { if (TileId.CLAUDE in settings.tiles || claudeOpen) claudeUsed = true }
+    val claudeState = if (claudeUsed) app.claudeRepository.state.collectAsState().value else null
+    var claudeMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(claudeUsed) { if (claudeUsed) app.claudeRepository.messages.collect { claudeMessage = it } }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(claudeMessage, resumed) {
+        val text = claudeMessage ?: return@LaunchedEffect
+        if (resumed) { say(text); claudeMessage = null }
+    }
+    var claudeMode by remember { mutableStateOf(ClaudePanelMode.LIST) }
+    LaunchedEffect(claudeOpen) {
+        if (claudeOpen) { claudeMode = ClaudePanelMode.LIST; app.claudeRepository.refresh(force = true) }
+    }
+    // The panel's `[grant]`; the answer, either way, asks for the list again.
+    val termuxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        app.claudeRepository.refresh(force = true)
+    }
+    // Distance from the window's bottom to the top of the dock (or the prompt): the panel's anchor.
+    var claudeBottom by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    val claudeTap: (ClaudeEntry, ClaudeTap) -> Unit = { entry, tap ->
+        val claude = app.claudeRepository
+        when (tap) {
+            // The app comes to the front at once; the session shows up there a few seconds later.
+            ClaudeTap.START_AND_OPEN -> {
+                claude.start(entry)
+                if (!openClaudeApp(context)) say("claude app not found")
+                setClaudeOpen(false)
+            }
+            ClaudeTap.OPEN_ONLY -> {
+                if (!openClaudeApp(context)) say("claude app not found")
+                setClaudeOpen(false)
+            }
+            // Never saved: the repository says `never used: long press, terminal`; stays open for that.
+            ClaudeTap.STAY_WITH_MESSAGE -> claude.start(entry)
+            ClaudeTap.IGNORE, ClaudeTap.CLOSE_ACTIONS -> Unit
+        }
+    }
 
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) say("app not found") }
     // One slot per dock key; null while the app list is still loading, so the dock keeps its size.
@@ -150,7 +208,7 @@ fun HomeScreen(
     val setPickerOpen by rememberUpdatedState(onPickerOpenChange)
     val setEditOpen by rememberUpdatedState(onEditOpenChange)
     val setWidgetPickerOpen by rememberUpdatedState(onWidgetPickerOpenChange)
-    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen || widgetPickerOpen)
+    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen || widgetPickerOpen || claudeOpen)
     val latestDrawerOpen by rememberUpdatedState(drawerOpen)
     val homeRole = rememberHomeRole()
 
@@ -171,7 +229,7 @@ fun HomeScreen(
         dockConfirm = null
         if (!latestDrawerOpen) motion.settle(false)
     }
-    val covered = drawerOpen || drawerShown || menuOpen || settingsOpen || pickerOpen
+    val covered = drawerOpen || drawerShown || menuOpen || settingsOpen || pickerOpen || claudeOpen
     LaunchedEffect(covered) { if (covered) { dockConfirm = null; setEditOpen(false) } }
 
     // The pages: the pager, the grid's metrics and adding apps (HomeGrid.kt).
@@ -380,6 +438,10 @@ fun HomeScreen(
                             tiles = settings.tiles,
                             modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = StatusTopMargin),
                             onWeatherTap = onWeatherTap,
+                            claudeValue = claudeState?.let {
+                                claudeTileValue(it.entries, it.fresh, it.problem, it.agentsKnown)
+                            } ?: "",
+                            onClaudeTap = { setClaudeOpen(true) },
                             // In the edit mode they look the same but do not react: a tap is one on free space.
                             enabled = !edit.active,
                         )
@@ -413,7 +475,13 @@ fun HomeScreen(
                         canRemove = edit.selectedId != null && !edit.dragging,
                         dockShown = settings.dock.isNotEmpty(),
                     )
-                } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                } else Column(
+                    Modifier.onGloballyPositioned { c ->
+                        val rootHeight = c.findRootCoordinates().size.height
+                        claudeBottom = with(density) { (rootHeight - c.positionInRoot().y).coerceAtLeast(0f).toDp() }
+                    },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Dock(
                         apps = dockApps,
                         icons = app.iconCache,
@@ -430,7 +498,7 @@ fun HomeScreen(
                         hidden = settings.hidden,
                         // Inactive from the first pixel the drawer shows, so the keyboard goes with the swipe.
                         active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen && !pickerOpen &&
-                            !widgetPickerOpen,
+                            !widgetPickerOpen && !claudeOpen,
                         onAction = { action ->
                             when (action) {
                                 is PromptAction.Launch -> launchApp(action.app)
@@ -438,13 +506,43 @@ fun HomeScreen(
                                 PromptAction.None -> Unit
                             }
                         },
-                        onCommand = { name -> runPromptCommand(name) { setSettingsOpen(true) } },
+                        onCommand = { name ->
+                            runPromptCommand(name, openSettings = { setSettingsOpen(true) }, openClaude = { setClaudeOpen(true) })
+                        },
                         resetKey = promptResetTick,
                         message = if (showMessage) messageText else null,
                     )
                 }
             }
             EditDragOverlay(edit, pages.metrics, { appsByKey[it] }, app.iconCache, settings.tintIcons, widget)
+        }
+
+        // Over the home content, under nothing else: it takes every touch, so the pages, the drawer swipe, the
+        // home menu's long press, the dock and the prompt get none while it is open.
+        if (claudeOpen && claudeState != null && !drawerOpen && !settingsOpen) {
+            ClaudePanelLayer(bottom = claudeBottom, onClose = { setClaudeOpen(false) }) {
+                ClaudePanel(
+                    state = claudeState,
+                    pins = settings.claudePins,
+                    mode = claudeMode,
+                    onMode = { claudeMode = it },
+                    onStart = claudeTap,
+                    onTerminal = { entry ->
+                        if (!app.claudeRepository.terminal(entry)) say("termux not reachable")
+                        setClaudeOpen(false)
+                    },
+                    // Arranging, not an action done: the panel stays open (the owner may pin several).
+                    onPin = { entry -> store.update { it.toggleClaudePin(entry.key) } },
+                    // The panel stays open: what the fix brings is the list it is waiting for.
+                    onFix = { fix ->
+                        when (fix) {
+                            ClaudeFix.GRANT -> termuxPermission.launch(TermuxBridge.PERMISSION)
+                            ClaudeFix.RETRY -> app.claudeRepository.refresh(force = true)
+                        }
+                    },
+                    onClose = { setClaudeOpen(false) },
+                )
+            }
         }
 
         // Composed while it is open or any part of it shows (rising with a swipe, settling, closing).

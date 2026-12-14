@@ -13,3 +13,4 @@ core/WidgetSpan.kt
 core/SettingsSummary.kt
 core/ClaudeList.kt
 core/ClaudeGate.kt
+core/ClaudePanelLogic.kt

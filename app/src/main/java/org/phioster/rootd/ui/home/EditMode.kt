@@ -79,7 +79,8 @@ private const val EDGE_HOLD_MS = 600L
 private const val SPRING_BACK_MS = 150
 private const val LINE_ALPHA = 0.18f
 private const val TARGET_ALPHA = 0.30f
-private const val DIM_ALPHA = 0.25f
+/** The dim over the home content behind the edit mode and the claude panel. */
+internal const val DIM_ALPHA = 0.25f
 
 /** Where a dragged item would land: its span at [col], [row] of [page]; [free] = the drop is accepted. */
 data class DropTarget(val page: Int, val col: Int, val row: Int, val spanX: Int, val spanY: Int, val free: Boolean)

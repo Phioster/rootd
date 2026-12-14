@@ -50,8 +50,8 @@ internal fun statusRowHeight(tileCount: Int): Dp {
 
 /**
  * The status tiles in the order of [tiles], as a grid of three equal columns; a short last row stays
- * left-aligned. [onWeatherTap] handles the weather tile (permission request or refresh); the other
- * tiles open system screens. With [enabled] false (the edit mode) they look the same but take no touch, so a
+ * left-aligned. [onWeatherTap] handles the weather tile (permission request or refresh); [claudeValue] and
+ * [onClaudeTap] are the claude tile's value and its panel; the other tiles open system screens. With [enabled] false (the edit mode) they look the same but take no touch, so a
  * tap on them is a tap on the free space behind.
  */
 @Composable
@@ -60,6 +60,8 @@ fun StatusRow(
     tiles: List<TileId>,
     modifier: Modifier = Modifier,
     onWeatherTap: () -> Unit = {},
+    claudeValue: String = "",
+    onClaudeTap: () -> Unit = {},
     enabled: Boolean = true,
 ) {
     val context = LocalContext.current
@@ -74,7 +76,7 @@ fun StatusRow(
                         TileId.WEATHER -> Tile(id, snapshot.weather, cell, enabled, onClick = onWeatherTap)
                         TileId.BATTERY -> Tile(id, snapshot.battery, cell, enabled) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
                         TileId.RAM -> Tile(id, snapshot.ram, cell, enabled, onClick = null)
-                        TileId.CLAUDE -> Tile(id, "idle", cell, enabled, onClick = null)
+                        TileId.CLAUDE -> Tile(id, claudeValue, cell, enabled, onClick = onClaudeTap)
                         TileId.STORAGE -> Tile(id, snapshot.storage, cell, enabled) {
                             open(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
                         }
