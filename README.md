@@ -6,26 +6,36 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
-## Stand 0.1.1
+## Stand 0.2.0
 
-Version 0.1.0 ist der tägliche Startbildschirm; 0.1.1 setzt die Wünsche nach dem ersten Tag damit um
-(Drawer folgt dem Finger, Dock direkt umsortieren, bessere abgeleitete Symbole, Hintergrundbild direkt,
-Felder schließen sich von selbst). Die offenen Prüfpunkte stehen in `docs/device-checks.md`.
+0.2.0 bringt Seiten zum seitlichen Wischen mit einem Raster aus vier Spalten, auf das Widgets anderer
+Apps und einzelne Apps gelegt werden. Die Widgets aus dem Nothing-Launcher müssen einmal neu platziert
+werden: Android lässt keinen Launcher das Layout eines anderen übernehmen. Die offenen Prüfpunkte stehen
+in `docs/device-checks.md`.
+
+- Seiten: seitlich wischen; Seite 1 behält oben die Statuskacheln, Dock und Befehlszeile stehen auf allen Seiten; Seiten entstehen und verschwinden von selbst
+- Widgets: `[+ widget]` im Homemenü zeigt je App eine aufklappbare Zeile mit ihren Widgets und deren Größe in Zellen; das Widget landet auf der ersten freien Stelle der Seite, Einrichtungsbildschirme laufen mit, Abbrechen fügt nichts hinzu; ein Widget, das nicht lädt, zeigt `widget unavailable` mit `remove`
+- Apps auf der Fläche: `[+ app]` im Homemenü oder `[to home]` im Drawer
+- Bearbeiten-Modus: langer Druck auf ein Element; ziehen (auch über den Seitenrand), Widgets an den Kanten in der Größe ändern, `+ widget`, `remove`, `done`; das ganze Raster ist dabei als Felder zu sehen
+- Einstellungen, Bereich `home`: Seiten und Elemente zählen, `[reset home layout]`
+- Der Drawer öffnet nur noch durch Hochwischen (der Pfeil entfällt)
+
+Aus 0.1.1 bleibt:
 
 - Statuskacheln im Raster mit drei Spalten: Uhr, Datum (Tipp öffnet den Kalender), Wetter (Open-Meteo, grober Standort), Akku, RAM, Speicher; Reihenfolge und Deckkraft einstellbar
 - Dock mit bis zu fünf Apps; leeres Dock wird nicht angezeigt; langer Druck und seitlich ziehen sortiert um
 - Befehlszeile: App-Suche, sonst Websuche; dazu `:settings`, `:crash` und `:crashloop` (die beiden letzten nur zum Testen des Absturzschutzes)
-- App-Drawer: Wischen nach oben (er folgt dem Finger) oder Tipp auf den Pfeil ganz unten; Raster mit vier Spalten, Suchfeld unten; je App (langer Druck) Info, Deinstallieren, Dock, Verbergen
+- App-Drawer: Raster mit vier Spalten, Suchfeld unten; je App (langer Druck) Info, Deinstallieren, Dock, Startseite, Verbergen
 - App-Symbole in Drawer und Dock einfarbig in der Akzentfarbe: das einfarbige Symbol der App (Android 13+), sonst ein aus dem bunten Symbol abgeleiteter Umriss; abschaltbar
-- Homemenü per langem Druck: Einstellungen und Hintergrundbild (direkt Nothings eigene Auswahl)
+- Homemenü per langem Druck: Widget, App, Hintergrundbild (direkt Nothings eigene Auswahl), Einstellungen
 - Neun Farbschemas
-- Einstellungen: Schema, Kacheln, Dock, Drawer-Symbole und Einfärbung, verborgene Apps, Standard-Start-App, letzter Absturz
+- Einstellungen: Schema, Kacheln, Dock, Drawer-Symbole und Einfärbung, verborgene Apps, Startseite, Standard-Start-App, letzter Absturz
 - Hinweiskarte, solange RootD nicht Start-App ist (`set as home` / `later`)
 - Alle Berechtigungen werden beim ersten Start einmalig abgefragt (Android fragt zuerst nach dem Standort, dann nach Benachrichtigungen)
 
 ## Was folgt
 
-- Plan 2: Widgets (Seiten zum Wischen, Widget-Host, Raster mit vier Spalten, Bearbeiten-Modus)
+- Einstellungen in aufklappbaren Bereichen
 - Plan 3: Claude-Bereich (Termux-Freischaltung, Liste aus Sitzungen und Projektordnern, neues Projekt)
 
 ## Bauen
@@ -40,7 +50,7 @@ mehrfach hintereinander ab, leitet jeder Home-Druck dorthin um. Dann steht die B
 `rootd crashed` mit `[retry rootd]` da; Antippen öffnet RootD wieder. Das RootD-Symbol im
 Nothing-Launcher anzutippen versucht es ebenfalls erneut. Die Benachrichtigung gibt es nur, wenn die
 Benachrichtigungs-Berechtigung erteilt wurde; sonst ist das Antippen des RootD-Symbols der Weg zurück.
-Der Stacktrace liegt in `files/last-crash.txt`; in den Einstellungen zeigt „last crash“ die ersten
+Beim Absturz-Rückfall wird kein Widget geladen. Der Stacktrace liegt in `files/last-crash.txt`; in den Einstellungen zeigt „last crash“ die ersten
 4000 Zeichen davon.
 
 Standard-Start-App zurückstellen: Systemeinstellungen, Apps, Standard-Apps, Start-App, dort wieder den

@@ -163,87 +163,79 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 
 ## 0.2.0
 
-### Task 2
+Ein Durchgang von oben nach unten, etwa zehn Minuten. Widgets zuerst, weil davon auf dem Gerät noch nichts
+gesehen wurde. Ein „einfaches“ Widget ist eins ohne Einrichtungsbildschirm (z. B. eine Uhr oder eine
+Sanctumd-Kachel ohne Auswahl). Die Widgets aus dem Nothing-Launcher müssen einmal neu platziert werden
+(Android lässt keinen Launcher das Layout eines anderen übernehmen).
 
-- [ ] Seiten: Auf der Startseite seitlich wischen: es gibt nur Seite 1, solange nirgends etwas liegt; der Pfeil unter der Befehlszeile ist weg, die Befehlszeile sitzt etwas tiefer. Liegt etwas auf Seite 2, wechselt seitliches Wischen dorthin und zurück; die Seite folgt dem Finger, kurzes Schnippen wechselt ebenfalls, halbes Ziehen ohne Schwung springt zur näheren Seite zurück. Statuskacheln gibt es nur auf Seite 1 (sie wandern mit ihr weg), Dock und Befehlszeile bleiben stehen.
-- [ ] App über das Homemenü: langer Druck auf eine freie Stelle zeigt `[+ app]`, `[wallpaper]`, `[settings]` (in dieser Reihenfolge). `[+ app]` öffnet die App-Liste im Drawer-Look mit Suche unten; Tipp auf eine App legt sie auf die erste freie Zelle der aktuellen Seite und schließt die Liste. Zurück oder Home schließen die Liste ohne etwas hinzuzufügen.
-- [ ] App über den Drawer: langer Druck auf eine App, `[to home]`: Aktionsfeld und Drawer schließen sich, die App liegt auf der Seite, auf der man vorher war (bzw. auf der Seite, auf der sie gelandet ist, wird angezeigt).
-- [ ] Aussehen: eine App auf der Fläche hat dasselbe gefüllte Feld wie im Dock, eingefärbtes Symbol, Namen darunter (eine Zeile, zu lange Namen enden mit …), mittig in ihrer Zelle; vier Spalten mit gleichem Rand links und rechts.
-- [ ] Tipp auf eine App auf der Fläche startet sie. Langer Druck auf sie (Finger 1–2 s halten, dann loslassen) tut (noch) nichts: keine Vibration, die App startet beim Loslassen nicht, das Homemenü öffnet sich nicht.
-- [ ] Seite voll: so lange Apps hinzufügen, bis die aktuelle Seite voll ist; die nächste landet auf einer neuen Seite, und diese wird angezeigt.
-- [ ] Auf jeder Seite (auch Seite 2 und 3): Hochwischen öffnet den Drawer und folgt dem Finger, Runterwischen öffnet die Benachrichtigungen, langer Druck auf eine freie Stelle öffnet das Homemenü. Schräg wischen: es passiert nur eines (Seite wechseln oder Drawer/Benachrichtigungen), je nachdem welche Richtung am Anfang überwog.
-- [ ] Home auf Seite 2 (RootD im Vordergrund, nichts offen): zurück auf Seite 1. Home bei offenem Drawer/Menü/Einstellungen/App-Liste: schließt nur, die Seite bleibt.
-- [ ] Auf Seite 2 eine App starten, dann Home drücken: RootD zeigt wieder Seite 2 (nicht Seite 1).
-- [ ] Startkarte (nur sichtbar, solange RootD nicht Standard-Startbildschirm ist, z. B. kurz in den Einstellungen einen anderen Launcher wählen): sie liegt über dem Raster und bleibt antippbar; beim Erscheinen und Verschwinden der Karte verrutscht keine App auf der Fläche.
-- [ ] Statuskacheln in den Einstellungen ab- oder zuschalten (eine Reihe mehr/weniger): das Raster auf Seite 1 beginnt direkt darunter; Apps, die keinen Platz mehr haben, wandern auf die nächste freie Stelle, nichts überlappt die Kacheln oder das Dock.
-- [ ] Dock: langer Druck auf ein Feld und seitlich ziehen sortiert wie bisher um; dabei wechselt die Seite nicht. Tipp startet, `[from dock]` funktioniert wie bisher.
-- [ ] Tastatur: nach Neustart von RootD, nach Rückkehr aus einer App, nach Home und nach dem Schließen der App-Liste öffnet sich die Tastatur nie von selbst.
-- [ ] Eine App, die auf der Fläche liegt, deinstallieren: sie verschwindet von der Fläche; war sie das Einzige auf der letzten Seite, verschwindet auch die Seite. RootD neu starten: die übrigen Apps liegen an derselben Stelle wie vorher.
+### Widget-Liste
 
-### Task 3
+- [ ] Langer Druck auf eine freie Stelle: das Homemenü zeigt `[+ widget] [+ app] [wallpaper] [settings]` in dieser Reihenfolge.
+- [ ] `[+ widget]`: über den ganzen Bildschirm oben `widgets`, darunter je App **eine** gefüllte Zeile (etwa so hoch wie ein Dock-Feld, kleine Abstände dazwischen), alphabetisch nach App-Namen (Groß-/Kleinschreibung egal): links ein gezeichneter Pfeil nach rechts, das eingefärbte Symbol (wenn die App im Drawer ist), der Name, rechts blass die Anzahl (`3 widgets`). Beim Öffnen ist alles zu; die Liste ist kurz.
+- [ ] Tipp auf eine App-Zeile: sie klappt in etwa 150 ms ohne Nachfedern auf (Pfeil zeigt nach unten), darunter je Widget ein gefülltes Feld mit Namen und rechts der Größe in Zellen (z. B. `2×2`), alphabetisch; die Zeile rollt nach oben, ihre Widgets sind zu sehen (auch bei einer App ganz unten in der Liste). Tipp auf eine andere App: die erste klappt zu, die neue auf. Tipp auf die offene Zeile: sie klappt zu.
+- [ ] Eine App mit nur **einem** Widget hat keinen Pfeil: ihre Zeile zeigt nach dem App-Namen blass den Namen des Widgets und rechts seine Größe; ein Tipp fügt es direkt hinzu (kein zweiter Tipp).
+- [ ] Zurück oder Home schließen die Liste in einem Schritt, egal was aufgeklappt ist; nichts wird hinzugefügt.
+- [ ] Zweimal schnell hintereinander auf Widgets tippen: es kommt nur ein Dialog bzw. ein Widget.
 
-- [ ] Bearbeiten starten: langer Druck auf eine App (oder einen `widget`-Platzhalter) auf der Fläche: das Gerät vibriert einmal, das Element hat einen Rahmen in Akzentfarbe, das Hintergrundbild wird etwas dunkler. Statt Dock und Befehlszeile steht unten das Feld `edit page N` mit `+ widget` (seit Task 5 aktiv, öffnet die Widget-Liste), `remove` und `done` (gefüllt); die Apps auf der Fläche verrutschen dabei nicht. Die Tastatur ist zu.
-- [ ] Raster: im Bearbeiten-Modus ist das ganze Raster als einzelne Felder zu sehen, waagerechte und senkrechte Linien (jede Zelle ein eigenes Quadrat), schwach in Akzentfarbe, auf Seite 1 erst unterhalb der Statuskacheln, unten bis über das Feld.
-- [ ] Ziehen ohne Loslassen: langer Druck auf eine App und gleich weiterziehen: sie folgt dem Finger genau, ihr alter Platz ist leer, die Zelle(n) unter ihr leuchten in Akzentfarbe. Loslassen über einer freien Zelle: sie liegt dort, auch nach einem Neustart von RootD.
-- [ ] Im Bearbeiten-Modus eine App ohne langen Druck anfassen und ziehen: sie folgt sofort; Tipp auf eine andere App wählt diese aus (Rahmen wechselt), startet sie aber nicht. Tipp auf eine freie Stelle hebt die Auswahl auf, `remove` wird blass, das Feld bleibt.
-- [ ] Auf eine belegte Zelle ziehen: die Zelle(n) darunter leuchten rot; Loslassen: die App springt kurz (schnell, ohne Ruckeln) an ihren alten Platz zurück, nichts überlappt.
-- [ ] Andere Seite: eine App an den rechten Bildschirmrand ziehen und dort halten: nach etwa einer halben Sekunde wechselt die Seite, weiter halten wechselt eine weitere Seite; hinter der letzten Seite kommt genau eine neue leere Seite (`edit page N` zählt mit). Dort ablegen: die Seite bleibt. Nicht dort ablegen: die leere Seite ist danach wieder weg. Liegt die App allein auf der letzten Seite, gibt es keine neue leere Seite dahinter. Ohne Halten am Rand wechselt die Seite beim Ziehen nie von selbst.
-- [ ] Auf einer anderen Seite auf eine belegte Zelle ablegen: die App fliegt zurück, die Ansicht geht zurück auf ihre Seite.
-- [ ] `remove`: das gewählte Element verschwindet und der Bearbeiten-Modus schließt sich (Dock und Befehlszeile sind wieder da); war es das letzte auf der letzten Seite, verschwindet auch die Seite. Ohne Auswahl bleibt `remove` blass.
-- [ ] Beenden: `done`, Zurück, Home (die Seite bleibt dabei, kein Sprung auf Seite 1) und Wechsel in eine andere App beenden den Bearbeiten-Modus; Dock und Befehlszeile sind wieder da. Abgelegte Verschiebungen bleiben erhalten.
-- [ ] Im Bearbeiten-Modus: seitliches Wischen auf freier Fläche wechselt die Seite; Hochwischen öffnet den Drawer nicht; Runterwischen öffnet weiter die Benachrichtigungen; langer Druck auf eine freie Stelle öffnet das Homemenü nicht.
-- [ ] Nach dem Beenden funktioniert alles wie in 0.1.1 und Task 2: Tipp startet Apps (Fläche und Dock), Dock-Umsortieren, `[from dock]`, Befehlszeile, Hochwischen für den Drawer, Runterwischen, langer Druck auf freie Stelle öffnet das Homemenü, Einstellungen.
-- [ ] Langer Druck auf eine App im Drawer: alle fünf Aktionen sind ohne Wischen sichtbar (`[info]`, `[uninstall]`, `[to dock]` bzw. `[from dock]`, `[to home]`, `[hide]` bzw. `[show]`, in dieser Reihenfolge, bei Bedarf in zwei Zeilen linksbündig unter dem App-Namen); jede lässt sich bequem antippen, das Suchfeld darunter bleibt an seinem Platz.
+### Widget hinzufügen
 
-#### Task 3, Korrekturrunde 1
+- [ ] Einfaches Widget antippen: die Liste schließt sich sofort. Beim allerersten Mal fragt Android, ob RootD Widgets anlegen darf. **Erlauben** (am besten „immer erlauben“): das Widget erscheint auf der aktuellen Seite an der ersten freien Stelle, in der Größe, die die Liste angezeigt hat; ist die Seite voll, auf einer neuen Seite, und die Ansicht springt dorthin. Kein Bearbeiten-Modus danach.
+- [ ] Größe: ein 1×1-Widget ist so groß wie im Nothing-Launcher (etwa so breit wie ein Dock-Feld plus Rand, nicht deutlich kleiner). Ebenso ein 2×3-Widget: gleiche Breite und Höhe wie im Nothing-Launcher. Der Inhalt füllt das Widget bis an seinen Rand (kein zusätzlicher innerer Rand) und passt zur Größe (nichts abgeschnitten oder winzig).
+- [ ] Systemdialog **ablehnen** (anderes Widget wählen, im Dialog abbrechen bzw. Zurück): nichts wird hinzugefügt, die Ansicht bleibt auf der Seite; kein leeres Feld, kein `widget unavailable`. Erneut versuchen und erlauben: klappt.
+- [ ] Widget mit Einrichtungsbildschirm (Sanctumd-Verknüpfungs-Widget): der Einrichtungsbildschirm öffnet sich. **Abschließen**: das Widget erscheint mit der gewählten Verknüpfung. Nochmal, aber mit **Zurück abbrechen**: nichts wird hinzugefügt, RootD steht auf der Seite von vorher.
+- [ ] Home während des Systemdialogs bzw. des Einrichtungsbildschirms: beides verschwindet, nichts wird hinzugefügt; ein neuer Versuch klappt gleich danach.
+- [ ] Wenn erreichbar: während Dialog oder Einrichtung offen sind, den Dunkelmodus umschalten; danach erlauben bzw. abschließen: das Widget wird trotzdem hinzugefügt; abbrechen: nichts.
 
-- [ ] Eine App auf eine andere Seite ziehen (am Rand halten) und dort auf eine belegte Zelle fallen lassen: die App springt zurück, die Ansicht steht danach genau auf ihrer Seite (nicht halb zwischen zwei Seiten). Gleich danach lässt sich jede App antippen (Auswahl wechselt) und wieder ziehen.
-- [ ] Dasselbe, aber direkt nach dem Loslassen Home drücken: der Bearbeiten-Modus endet, die Ansicht steht auf einer ganzen Seite.
-- [ ] Während des Ziehens (Finger noch auf dem Glas) die Home-Geste bzw. Home drücken: die App liegt danach wieder auf ihrem alten Platz, nicht auf der Zelle, über der sie gerade war.
-- [ ] Dock leer (alle Apps aus dem Dock nehmen), Bearbeiten-Modus: unten steht nur eine Zeile mit `+ widget`, `remove`, `done` in der Höhe der Befehlszeile (ohne `edit page N`); die unterste Rasterzeile ist ganz sichtbar, ihre Apps lassen sich antippen und ziehen. Mit Dock: das Feld nimmt genau den Platz von Dock und Befehlszeile ein, keine Rasterzelle liegt darunter.
-- [ ] Nach dem Beenden des Bearbeiten-Modus (done, Zurück, Home) ist die Tastatur zu und öffnet sich nicht von selbst; erst ein Tipp in die Befehlszeile öffnet sie.
+### Widgets benutzen
 
-### Task 4
+- [ ] Knöpfe im Widget lösen genau einmal pro Tipp aus. Eine Liste im Widget (Kalender-Agenda, Aufgaben) scrollt hoch und runter, ohne dass Drawer, Benachrichtigungen oder Seitenwechsel kommen.
+- [ ] Auf einem Widget ohne Liste: seitlich wischen wechselt die Seite (nach einem kurzen Stück Weg folgt sie dem Finger), hoch öffnet den Drawer, runter die Benachrichtigungen. Auf einem Listen-Widget wechselt seitliches Wischen ebenfalls die Seite.
+- [ ] App-Update eines Widgets (Play Store): das Widget zeigt danach wieder seinen Inhalt, ohne Neustart von RootD.
 
-**Erst prüfbar, wenn Task 5 installiert ist** (vorher gibt es keinen Weg, ein Widget hinzuzufügen). Bis dahin nur: RootD startet und verhält sich wie nach Task 3.
+### Bearbeiten: Widgets
 
-- [ ] Widget zeigt sich: ein Widget hinzufügen (z. B. eine Sanctumd-Kachel, ein Kalender- oder Uhr-Widget): es erscheint mit seinem eigenen Aussehen in seinen Zellen, rundum mit dem gleichen Abstand zum Zellrand wie ein Widget im Nothing-Launcher; sein Inhalt passt zur Größe (keine abgeschnittene oder winzige Darstellung).
-- [ ] Tippen: Knöpfe im Widget funktionieren (öffnen ihre App bzw. lösen ihre Aktion aus), genau einmal pro Tipp.
-- [ ] Liste: in einem Widget mit Liste (z. B. Kalender-Agenda, Aufgabenliste) lässt sich die Liste hoch und runter scrollen; dabei öffnet sich weder der Drawer noch die Benachrichtigungsleiste, und die Seite wechselt nicht.
-- [ ] Langer Druck auf ein Widget (auch mitten auf eine Liste oder einen Knopf, Finger still halten): das Gerät vibriert, der Bearbeiten-Modus beginnt mit diesem Widget ausgewählt; der Knopf darunter löst beim Loslassen nicht aus. Gleich weiterziehen: das Widget folgt dem Finger und sieht dabei aus wie es selbst (kein grauer Platzhalter), ablegen funktioniert wie bei Apps.
-- [ ] Im Bearbeiten-Modus reagiert kein Widget auf Tipps oder Wischen (Tipp wählt es nur aus); nach `done` funktionieren seine Knöpfe wieder.
-- [ ] Seite wechseln vom Widget aus: auf einem Widget ohne Liste seitlich wischen: die Seite wechselt (nach einem kurzen Stück Weg folgt sie dem Finger). Auf einem Listen-Widget seitlich wischen wechselt ebenfalls die Seite.
-- [ ] Auf einem Widget ohne Liste hochwischen öffnet den Drawer, runterwischen die Benachrichtigungen. Auf einem Listen-Widget scrollt dabei die Liste (Drawer nur von außerhalb des Widgets).
-- [ ] Deinstallieren: die App eines Widgets deinstallieren: das Widget verschwindet von der Fläche (war es das Einzige auf der letzten Seite, auch die Seite). RootD läuft weiter.
-- [ ] Neustart: RootD in den App-Einstellungen beenden („Beenden erzwingen“), dann Home drücken: alle Widgets sind an derselben Stelle und zeigen ihren Inhalt.
-- [ ] App-Update: die App eines Widgets aktualisieren (Play Store): das Widget zeigt danach wieder seinen Inhalt, ohne dass RootD neu gestartet werden muss.
-- [ ] Kaputtes Widget: zeigt ein Widget statt seines Inhalts das Feld `widget unavailable` mit `remove`, läuft RootD weiter; `remove` entfernt es (auch ohne Bearbeiten-Modus), langer Druck darauf startet den Bearbeiten-Modus.
-- [ ] Absturz-Rückfall: `:crash` in der Befehlszeile: der Nothing-Launcher öffnet sich wie in 0.1.1; danach Home: RootD startet frisch und zeigt die Widgets.
+- [ ] Langer Druck auf ein Widget (auch auf eine Liste oder einen Knopf, Finger still): Vibration, Bearbeiten-Modus mit diesem Widget ausgewählt (Akzentrahmen genau am sichtbaren Rand des Widgets), der Knopf darunter löst nicht aus. Lässt es seine Größe ändern, sitzen kleine Akzent-Quadrate mittig auf den Kanten (nur in den erlaubten Richtungen). Gleich weiterziehen: das Widget folgt dem Finger als es selbst (kein Platzhalter).
+- [ ] Im Bearbeiten-Modus reagiert kein Widget auf Tipps oder Wischen (Tipp wählt nur aus); nach `done` funktionieren die Knöpfe wieder.
+- [ ] Verschieben auf freie Zellen: es liegt dort; auf belegte: rot, springt zurück. Der Bearbeiten-Modus bleibt danach an.
+- [ ] Größe ändern: ein Quadrat ziehen: die Zellen der neuen Größe leuchten in Akzentfarbe, nur diese Kante bewegt sich; loslassen: neue Größe, der Inhalt wird passend neu gezeichnet. Nie kleiner oder größer als das Widget erlaubt; in ein anderes Element hinein oder über den Rasterrand: rot, nichts ändert sich.
+- [ ] Kleines 1×1-Widget: aus der Mitte ziehen verschiebt, an einem Quadrat ziehen ändert die Größe.
+- [ ] `+ widget` im Bearbeiten-Modus öffnet dieselbe Liste; ein gewähltes Widget landet auf der bearbeiteten Seite (bzw. einer neuen, die Ansicht springt hin) und ist danach ausgewählt. Zurück in der Liste führt zurück in den Bearbeiten-Modus. Dort im Systemdialog abgelehnt bzw. in der Einrichtung abgebrochen: Bearbeiten-Modus wieder an, nichts ausgewählt.
+- [ ] Widget auswählen, `remove`: es ist weg, der Bearbeiten-Modus schließt sich von selbst. Danach dasselbe Widget neu hinzufügen: kommt sauber wieder.
 
-### Task 5
+### Neustart, Deinstallieren, Absturz
 
-Reihenfolge zum Durchgehen von oben nach unten. Ein „einfaches“ Widget ist eins ohne Einrichtungsbildschirm (z. B. eine Uhr oder eine Sanctumd-Kachel ohne Auswahl).
+- [ ] RootD in den App-Einstellungen beenden („Beenden erzwingen“), dann Home: alle Widgets und Apps stehen an derselben Stelle in derselben Größe und zeigen ihren Inhalt.
+- [ ] Die App eines Widgets deinstallieren, während RootD läuft: das Widget verschwindet (war es das Einzige auf der letzten Seite, auch die Seite).
+- [ ] RootD beenden („Beenden erzwingen“), dann die App eines Widgets deinstallieren, dann Home: das Widget ist weg, kein `widget unavailable`-Feld bleibt stehen.
+- [ ] Zeigt ein Widget `widget unavailable` mit `remove`: RootD läuft weiter; `remove` entfernt es (auch ohne Bearbeiten-Modus), langer Druck darauf startet den Bearbeiten-Modus.
+- [ ] `:crash` in der Befehlszeile: der Nothing-Launcher öffnet sich wie in 0.1.1; danach Home: RootD startet frisch und zeigt die Widgets.
 
-- [ ] Homemenü: langer Druck auf eine freie Stelle zeigt `[+ widget] [+ app] [wallpaper] [settings]` in dieser Reihenfolge.
-- [ ] Widget-Liste: `[+ widget]` öffnet über den ganzen Bildschirm eine Liste im Drawer-Stil: oben `widgets`, darunter je App eine Zeile mit ihrem eingefärbten Symbol (wenn die App im Drawer ist) und ihrem Namen, alphabetisch; darunter je Widget ein gefülltes Feld mit dem Namen und rechts der Größe in Zellen (z. B. `2×2`). Die Liste lässt sich scrollen. Zurück und Home schließen sie, ohne etwas hinzuzufügen.
-- [ ] Einfaches Widget hinzufügen: in der Liste antippen: die Liste schließt sich sofort. Beim allerersten Mal fragt Android, ob RootD Widgets anlegen darf (Systemdialog). **Erlauben** (am besten mit „immer erlauben“ für diese App): das Widget erscheint auf der aktuellen Seite an der ersten freien Stelle, in der Größe, die die Liste angezeigt hat; ist die Seite voll, auf einer neuen Seite, und die Ansicht springt dorthin.
-- [ ] Systemdialog **ablehnen** (anderes Widget derselben oder einer anderen App wählen, im Dialog abbrechen bzw. Zurück): nichts wird hinzugefügt, die Ansicht bleibt auf der Seite, auf der du warst; kein leeres Feld, kein `widget unavailable`. Danach erneut versuchen und erlauben: klappt.
-- [ ] Widget mit Einrichtungsbildschirm (Sanctumd-Verknüpfungs-Widget): antippen, ggf. erlauben, der Einrichtungsbildschirm von Sanctumd öffnet sich. Einrichtung **abschließen**: das Widget erscheint mit der gewählten Verknüpfung.
-- [ ] Dasselbe, aber im Einrichtungsbildschirm mit **Zurück abbrechen**: nichts wird hinzugefügt, keine leere Stelle, kein `widget unavailable`; RootD steht wieder auf der Seite von vorher.
-- [ ] Zweimal schnell hintereinander auf Widgets in der Liste tippen: es kommt nur ein Dialog bzw. ein Widget.
-- [ ] Größe: die Widgets, die auch im Nothing-Launcher liegen, haben in RootD dieselbe sichtbare Größe (Breite und Höhe, Abstand zum Rand) wie dort; die Größe in der Liste passt zu der, die danach auf der Fläche belegt wird.
-- [ ] Tippen und Scrollen im neuen Widget: Knöpfe lösen genau einmal aus; eine Liste im Widget scrollt, ohne dass Drawer, Benachrichtigungen oder Seitenwechsel kommen.
-- [ ] Langer Druck auf das Widget: Bearbeiten-Modus, das Widget hat den Akzentrahmen und – wenn es seine Größe ändern lässt – kleine Akzent-Quadrate in der Mitte der Kanten (nur an den Kanten, in deren Richtung es sich ändern lässt; ein Widget mit fester Größe hat keine).
-- [ ] Verschieben: das Widget ziehen und auf freien Zellen ablegen: es liegt dort; auf belegte Zellen: rot, springt zurück.
-- [ ] Größe ändern, größer: ein Quadrat (z. B. rechts) ziehen: die Zellen der neuen Größe leuchten in Akzentfarbe, nur diese Kante bewegt sich (die gegenüberliegende bleibt stehen); loslassen: das Widget hat die neue Größe und zeichnet seinen Inhalt passend dazu neu. Mit dem linken bzw. oberen Quadrat wächst es nach links bzw. oben.
-- [ ] Größe ändern, kleiner: ein Quadrat nach innen ziehen: das Widget wird kleiner, aber nie kleiner, als das Widget selbst erlaubt (und nie größer als erlaubt).
-- [ ] Größe ändern, blockiert: in Richtung eines anderen Elements ziehen, bis die neue Größe es überdecken würde: die Zellen leuchten rot; loslassen: nichts ändert sich. Über den Rasterrand hinaus geht es nicht.
-- [ ] `+ widget` im Bearbeiten-Modus ist jetzt aktiv (nicht mehr blass) und öffnet dieselbe Liste; ein dort gewähltes Widget landet auf der gerade bearbeiteten Seite (bzw. einer neuen, die Ansicht springt hin) und ist danach im Bearbeiten-Modus ausgewählt. Zurück in der Liste führt zurück in den Bearbeiten-Modus.
-- [ ] Element auswählen, `remove`: das Element ist weg und der Bearbeiten-Modus schließt sich von selbst
-- [ ] Kleines Widget (1×1, in der Größe änderbar): im Bearbeiten-Modus aus der Mitte ziehen verschiebt es; an einem Kanten-Quadrat ziehen ändert seine Größe.
-- [ ] `+ widget` im Bearbeiten-Modus, dann im Systemdialog ablehnen bzw. im Einrichtungsbildschirm mit Zurück abbrechen: der Bearbeiten-Modus ist danach wieder an, auf der bearbeiteten Seite, nichts ausgewählt. Aus dem Homemenü abgebrochen: kein Bearbeiten-Modus.
-- [ ] Entfernen eines Widgets: danach `[+ widget]` mit demselben Widget: kommt sauber wieder (keine Reste).
-- [ ] Neustart: RootD in den App-Einstellungen beenden („Beenden erzwingen“), dann Home: alle hinzugefügten Widgets stehen an derselben Stelle in derselben Größe und zeigen ihren Inhalt.
-- [ ] Wenn erreichbar: während der Systemdialog oder der Einrichtungsbildschirm offen ist, das Design wechseln (Schnelleinstellungen: Dunkelmodus an/aus). Danach erlauben bzw. abschließen: das Widget wird trotzdem hinzugefügt; abbrechen: nichts wird hinzugefügt.
-- [ ] Home während des Systemdialogs bzw. des Einrichtungsbildschirms: Dialog/Einrichtung verschwinden, nichts wird hinzugefügt; danach klappt ein neuer Versuch.
-- [ ] Absturz-Rückfall: `:crash` in der Befehlszeile: der Nothing-Launcher öffnet sich wie in 0.1.1; danach Home: RootD startet frisch und zeigt die Widgets.
+### Seiten und Apps
+
+- [ ] Seitlich wischen: ohne Elemente gibt es nur Seite 1; liegt etwas auf Seite 2, folgt die Seite dem Finger, Schnippen wechselt, halbes Ziehen springt zur näheren Seite zurück. Statuskacheln nur auf Seite 1 (wandern mit weg), Dock und Befehlszeile bleiben stehen. Kein Pfeil unter der Befehlszeile.
+- [ ] Auf jeder Seite: hoch = Drawer (folgt dem Finger), runter = Benachrichtigungen, langer Druck auf freie Stelle = Homemenü. Schräg wischen: nur eines passiert, je nach anfangs überwiegender Richtung.
+- [ ] `[+ app]` im Homemenü: App-Liste im Drawer-Look, Suche unten; Tipp legt die App auf die erste freie Zelle der aktuellen Seite und schließt die Liste. Zurück oder Home schließen ohne Hinzufügen.
+- [ ] Drawer, langer Druck auf eine App: alle fünf Aktionen ohne Wischen sichtbar (`[info]`, `[uninstall]`, `[to dock]`/`[from dock]`, `[to home]`, `[hide]`/`[show]`, bei Bedarf zwei Zeilen). `[to home]`: Aktionsfeld und Drawer schließen sich, die Seite, auf der die App gelandet ist, wird angezeigt. `[to dock]`/`[hide]`: nur das Aktionsfeld schließt sich.
+- [ ] Aussehen: eine App auf der Fläche hat das gefüllte Feld wie im Dock, eingefärbtes Symbol, Namen darunter (zu lange enden mit …), mittig in ihrer Zelle; vier Spalten mit gleichem Rand links und rechts. Tipp startet sie.
+- [ ] Seite voll: weiter Apps hinzufügen: die nächste landet auf einer neuen Seite, die angezeigt wird.
+- [ ] Home auf Seite 2 (nichts offen): zurück auf Seite 1. Home bei offenem Drawer/Menü/Einstellungen/Liste/Bearbeiten-Modus: schließt nur, die Seite bleibt. Auf Seite 2 eine App starten, dann Home: Seite 2 bleibt.
+- [ ] Statuskacheln in den Einstellungen ab- oder zuschalten: das Raster auf Seite 1 beginnt direkt darunter; was keinen Platz mehr hat, wandert auf die nächste freie Stelle, nichts überlappt Kacheln oder Dock.
+- [ ] Startkarte (nur solange RootD nicht Standard-Startbildschirm ist): liegt über dem Raster, bleibt antippbar; beim Erscheinen/Verschwinden verrutscht nichts.
+- [ ] Eine App auf der Fläche deinstallieren: sie verschwindet; war sie das Einzige auf der letzten Seite, auch die Seite.
+
+### Bearbeiten: Apps
+
+- [ ] Langer Druck auf eine App auf der Fläche: Vibration, Akzentrahmen, Hintergrund etwas dunkler, das ganze Raster als einzelne Felder (waagerechte und senkrechte Linien, auf Seite 1 erst unter den Kacheln). Statt Dock und Befehlszeile das Feld `edit page N` mit `+ widget`, `remove`, `done` (gefüllt), genau an deren Platz; nichts verrutscht, die Tastatur ist zu. Die App startet beim Loslassen nicht.
+- [ ] Gleich weiterziehen: die App folgt dem Finger genau, die Zelle darunter leuchtet; Loslassen auf freier Zelle: sie liegt dort (auch nach Neustart). Auf belegter Zelle: rot, springt schnell zurück.
+- [ ] Im Bearbeiten-Modus: eine App ohne langen Druck ziehen: folgt sofort; Tipp auf eine andere wählt sie aus (startet nicht); Tipp auf freie Stelle hebt die Auswahl auf, `remove` wird blass, das Feld bleibt.
+- [ ] Am rechten Rand halten: nach etwa einer halben Sekunde nächste Seite, hinter der letzten genau eine neue leere (`edit page N` zählt mit). Dort ablegen: die Seite bleibt; sonst ist sie danach weg. Auf einer anderen Seite auf belegte Zelle fallen lassen: die App fliegt zurück, die Ansicht steht danach genau auf ihrer Seite (nicht halb zwischen zwei), gleich danach lässt sich wieder antippen und ziehen.
+- [ ] Während des Ziehens Home drücken: die App liegt wieder auf ihrem alten Platz; die Ansicht steht auf einer ganzen Seite.
+- [ ] Beenden: `done`, Zurück, Home (Seite bleibt) und Wechsel in eine andere App. Danach funktioniert alles wie vorher (Apps starten, Dock, `[from dock]`, Befehlszeile, Drawer, Homemenü); die Tastatur öffnet sich nicht von selbst. Im Bearbeiten-Modus öffnet Hochwischen den Drawer nicht, langer Druck auf freie Stelle nicht das Homemenü; seitlich wischen wechselt die Seite.
+- [ ] Dock leer: im Bearbeiten-Modus nur eine Zeile `+ widget`, `remove`, `done` in Höhe der Befehlszeile (ohne `edit page N`); die unterste Rasterzeile ist ganz sichtbar und bedienbar.
+- [ ] Dock: langer Druck und seitlich ziehen sortiert wie bisher um, die Seite wechselt dabei nicht; `[from dock]` wie bisher.
+
+### Einstellungen
+
+- [ ] Einstellungen: zwischen DRAWER und SYSTEM der Bereich HOME mit `pages: N · items: M` (stimmt mit der Fläche überein).
+- [ ] `[reset home layout]` antippen: der Knopf wird rot zu `[really reset?]`, sonst passiert nichts. Nochmal antippen: die Zeile zeigt `pages: 1 · items: 0`, die Einstellungen bleiben offen. Zurück (ein Tipp): die Fläche ist leer, nur Seite 1. Danach ein Widget neu hinzufügen: klappt.
+- [ ] Tastatur: nach Neustart, Rückkehr aus einer App, Home und dem Schließen der App- oder Widget-Liste öffnet sie sich nie von selbst.
