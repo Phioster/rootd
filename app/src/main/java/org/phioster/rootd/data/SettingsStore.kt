@@ -1,6 +1,9 @@
 package org.phioster.rootd.data
 
+import android.util.Log
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,11 +32,11 @@ class SettingsStore(private val file: File, private val scope: CoroutineScope) {
                 runCatching {
                     val tmp = File(file.parentFile, file.name + ".tmp")
                     tmp.writeText(json)
-                    if (!tmp.renameTo(file)) {
-                        file.delete()
-                        tmp.renameTo(file)
-                    }
-                }
+                    Files.move(
+                        tmp.toPath(), file.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
+                    )
+                }.onFailure { Log.e("SettingsStore", "failed to persist settings", it) }
             }
         }
     }
