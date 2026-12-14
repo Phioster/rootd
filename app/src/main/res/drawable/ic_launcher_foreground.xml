@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The prompt ">_", centred in the 66 dp safe zone of the 108 dp adaptive icon (glyph spans 33..75 x 39..69). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- ">" -->
+    <path
+        android:fillColor="#00FF41"
+        android:pathData="M33,39 L53,54 L33,69 L33,62 L44,54 L33,46 Z" />
+    <!-- "_" -->
+    <path
+        android:fillColor="#00FF41"
+        android:pathData="M57,64 L75,64 L75,69 L57,69 Z" />
+</vector>

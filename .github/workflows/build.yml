@@ -47,10 +47,13 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          # Without the keystore secret the build falls back to debug signing.
+          # Without the keystore secret the build falls back to debug signing, but never for a release tag.
           if [ -n "$RELEASE_KEYSTORE_B64" ]; then
             echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             export RELEASE_STORE_FILE="$RUNNER_TEMP/release.jks"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::RELEASE_KEYSTORE_B64 is empty; refusing to build a debug-signed release"
+            exit 1
           fi
           gradle assembleRelease --no-daemon --stacktrace
 
@@ -65,5 +68,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "rootd-${{ github.ref_name }}.apk"
-          gh release create "$GITHUB_REF_NAME" "rootd-${{ github.ref_name }}.apk" --generate-notes
+          cp app/build/outputs/apk/release/app-release.apk "rootd-$GITHUB_REF_NAME.apk"
+          gh release create "$GITHUB_REF_NAME" "rootd-$GITHUB_REF_NAME.apk" --generate-notes
