@@ -10,11 +10,14 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.focusable
@@ -41,8 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +59,7 @@ import kotlinx.coroutines.delay
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.PromptAction
+import org.phioster.rootd.core.moveDockTo
 import org.phioster.rootd.core.toggleDock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -137,6 +144,15 @@ fun HomeScreen(
     val openDrawer: (Boolean) -> Unit = remember(motion) { { open -> motion.settle(open); setDrawerOpen(open) } }
     LaunchedEffect(drawerOpen) { motion.settle(drawerOpen) }
 
+    // The dock's `[from dock]` panel (the app key), here so that anything else closes it: a tap or swipe
+    // anywhere outside it, Back, Home, the drawer, the menu, the settings.
+    var dockConfirm by remember { mutableStateOf<String?>(null) }
+    val geometry = remember { HomeGeometry() }
+    BackHandler(enabled = dockConfirm != null) { dockConfirm = null }
+    LaunchedEffect(promptResetTick) { dockConfirm = null } // Home pressed
+    val covered = drawerOpen || drawerShown || menuOpen || settingsOpen
+    LaunchedEffect(covered) { if (covered) dockConfirm = null }
+
     // Under the drawer and the settings only the wallpaper may show. Under the drawer the home content fades
     // with the drawer's position (half up, half faded), so it never lags behind the finger; under the settings
     // it fades on its own. It stays composed, so the prompt keeps its state.
@@ -149,7 +165,31 @@ fun HomeScreen(
     // The root takes the window's initial focus. Without it Android hands the focus to the first focusable
     // child, the prompt's text field, whenever the window is focused outside touch mode (after a restart, a
     // key press), and the keyboard opens by itself.
-    Box(Modifier.fillMaxSize().focusable().onSizeChanged { motion.heightPx = it.height.toFloat() }) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .focusable()
+            .onSizeChanged { motion.heightPx = it.height.toFloat() }
+            .onGloballyPositioned { geometry.root = it }
+            // Watches every gesture first (nothing is consumed here): one that starts outside the dock's panel
+            // closes it once it ends as a tap or moves past the touch slop. Not at the down: the panel's going
+            // shifts the dock, which would cancel a tap on a dock tile. A long press that opened another
+            // app's panel meanwhile keeps that one.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val atDown = dockConfirm ?: return@awaitEachGesture
+                    if (geometry.panelContains(down.position)) return@awaitEachGesture
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    }
+                    if (dockConfirm == atDown) dockConfirm = null
+                }
+            }
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -235,8 +275,12 @@ fun HomeScreen(
                     apps = dockApps,
                     icons = app.iconCache,
                     tintIcons = settings.tintIcons,
+                    confirmKey = dockConfirm,
+                    onConfirmChange = { dockConfirm = it },
                     onLaunch = launchApp,
-                    onLongPress = { a -> store.update { it.toggleDock(a.key) } },
+                    onRemove = { a -> store.update { it.toggleDock(a.key) } },
+                    onMove = { key, to -> store.update { it.moveDockTo(key, to) } },
+                    onPanelPositioned = { geometry.panel = it },
                 )
                 PromptLine(
                     apps = apps,
@@ -293,6 +337,18 @@ fun HomeScreen(
                 onClose = { setSettingsOpen(false) },
             )
         }
+    }
+}
+
+/** Where the home root and the dock's panel are, for the gesture that closes the panel (not read by composition). */
+private class HomeGeometry {
+    var root: LayoutCoordinates? = null
+    var panel: LayoutCoordinates? = null
+
+    fun panelContains(position: Offset): Boolean {
+        val r = root ?: return false
+        val p = panel ?: return false
+        return r.isAttached && p.isAttached && r.localBoundingBoxOf(p).contains(position)
     }
 }
 

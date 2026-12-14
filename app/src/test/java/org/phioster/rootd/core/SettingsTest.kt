@@ -65,6 +65,21 @@ class SettingsTest {
         assertEquals(s, s.moveDock("a", -1)); assertEquals(s, s.moveDock("c", 1)); assertEquals(s, s.moveDock("x", 1))
     }
 
+    @Test fun moveDockToInsertsAtTheDropPlace() {
+        val s = RootdSettings(dock = listOf("a", "b", "c", "d", "e"))
+        assertEquals(listOf("b", "c", "d", "a", "e"), s.moveDockTo("a", 3).dock)
+        assertEquals(listOf("e", "a", "b", "c", "d"), s.moveDockTo("e", 0).dock)
+        assertEquals(listOf("a", "c", "b", "d", "e"), s.moveDockTo("c", 1).dock)
+        assertEquals(s, s.moveDockTo("b", 1))
+    }
+
+    @Test fun moveDockToClampsAndIgnoresUnknownKeys() {
+        val s = RootdSettings(dock = listOf("a", "b", "c"))
+        assertEquals(listOf("b", "c", "a"), s.moveDockTo("a", 9).dock)
+        assertEquals(listOf("c", "a", "b"), s.moveDockTo("c", -2).dock)
+        assertEquals(s, s.moveDockTo("x", 0))
+    }
+
     @Test fun moveTileSwapsAndClampsAtEnds() {
         val s = RootdSettings(tiles = listOf(TileId.CLOCK, TileId.RAM, TileId.DATE))
         assertEquals(listOf(TileId.RAM, TileId.CLOCK, TileId.DATE), s.moveTile(TileId.RAM, -1).tiles)

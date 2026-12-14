@@ -75,6 +75,14 @@ private fun <T> List<T>.moved(item: T, delta: Int): List<T> {
 /** Moves a dock entry by [delta] places (-1 = up); stays put at either end or when [key] is not in the dock. */
 fun RootdSettings.moveDock(key: String, delta: Int): RootdSettings = copy(dock = dock.moved(key, delta))
 
+/** Takes the dock entry [key] out and puts it back at [index] (clamped), as dropped there by a drag. */
+fun RootdSettings.moveDockTo(key: String, index: Int): RootdSettings {
+    if (key !in dock) return this
+    val rest = dock - key
+    val at = index.coerceIn(0, rest.size)
+    return copy(dock = rest.subList(0, at) + key + rest.subList(at, rest.size))
+}
+
 fun RootdSettings.moveTile(tile: TileId, delta: Int): RootdSettings = copy(tiles = tiles.moved(tile, delta))
 
 /** Shown tiles lose [tile]; a hidden one is appended at the end. */
