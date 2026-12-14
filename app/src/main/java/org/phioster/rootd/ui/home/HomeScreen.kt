@@ -71,7 +71,6 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
     }
 
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) notFoundTick++ }
-    val visibleApps = remember(apps, settings.hidden) { apps.filter { it.key !in settings.hidden } }
     val dockApps = remember(apps, settings.dock) { settings.dock.mapNotNull { k -> apps.firstOrNull { it.key == k } } }
 
     val thresholdPx = with(LocalDensity.current) { SwipeThreshold.toPx() }
@@ -118,11 +117,13 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                     apps = dockApps,
                     icons = app.iconCache,
                     onLaunch = launchApp,
-                    onLongPress = { a -> store.update { it.copy(dock = it.dock - a.key) } },
+                    onLongPress = { a -> store.update { it.toggleDock(a.key) } },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
                 PromptLine(
-                    apps = visibleApps,
+                    apps = apps,
+                    hidden = settings.hidden,
+                    active = !drawerOpen,
                     onAction = { action ->
                         when (action) {
                             is PromptAction.Launch -> launchApp(action.app)

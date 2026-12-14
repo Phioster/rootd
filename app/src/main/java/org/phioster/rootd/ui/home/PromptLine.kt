@@ -1,6 +1,7 @@
 package org.phioster.rootd.ui.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +27,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.parseCommand
@@ -51,9 +57,11 @@ fun PromptLine(
     onAction: (PromptAction) -> Unit,
     onCommand: (String) -> Boolean,
     modifier: Modifier = Modifier,
+    hidden: Set<String> = emptySet(),
+    active: Boolean = true,
 ) {
     var query by remember { mutableStateOf("") }
-    val ranked = remember(query, apps) { rankApps(query, apps) }
+    val ranked = remember(query, apps, hidden) { rankApps(query, apps, hidden) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
 
@@ -68,11 +76,33 @@ fun PromptLine(
         finish()
     }
 
+    // Focus goes away when something covers the line (drawer) and the text goes when leaving the foreground.
+    LaunchedEffect(active) {
+        if (!active) {
+            keyboard?.hide()
+            focus.clearFocus()
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                query = ""
+                keyboard?.hide()
+                focus.clearFocus()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     fun submit() {
         val command = parseCommand(query)
         if (command != null) {
             onCommand(command) // unknown commands do nothing but clear the field
             finish()
+        } else if (query.trim().startsWith(":")) {
+            finish() // a bare ":" is no search
         } else {
             act(resolvePrompt(query, ranked))
         }
@@ -115,10 +145,12 @@ fun PromptLine(
                     ),
                     keyboardActions = KeyboardActions(onGo = { submit() }),
                     decorationBox = { inner ->
-                        if (query.isEmpty()) {
-                            Text("_", color = Term.InkDim, style = MaterialTheme.typography.bodyLarge)
+                        Box {
+                            if (query.isEmpty()) {
+                                Text("_", color = Term.InkDim, style = MaterialTheme.typography.bodyLarge)
+                            }
+                            inner()
                         }
-                        inner()
                     },
                 )
             }

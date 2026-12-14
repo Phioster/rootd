@@ -47,3 +47,5 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] Die Tastatur verdeckt die Befehlszeile nicht; ohne Eingabe zeigt das Feld `_`.
 - [ ] Ein nicht startbarer Dock- oder Prompt-Treffer zeigt kurz `> app not found`.
 - [ ] `:crash` öffnet den Nothing-Launcher; RootD danach erneut öffnen startet normal. `:crashloop` siehe Task 4 (Rückfall-Prüfungen sind jetzt prüfbar). `:xyz` und `:settings` leeren nur das Feld.
+- [ ] Eine versteckte App (`[hide]` im Drawer) lässt sich über die Befehlszeile finden: Name tippen zeigt sie als Treffer, Enter startet sie.
+- [ ] Tastatur offen in der Befehlszeile, dann nach oben wischen: der Drawer öffnet sich ohne offene Tastatur. Text in der Befehlszeile tippen, Home drücken und zurückkehren: Feld leer, keine Tastatur. Ein einzelnes `:` + Enter leert nur das Feld.
