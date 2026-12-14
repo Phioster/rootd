@@ -10,6 +10,8 @@ import java.io.File
 import org.phioster.rootd.data.AppRepository
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.SettingsStore
+import org.phioster.rootd.data.StatusSource
+import org.phioster.rootd.data.WeatherRepository
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
 import org.phioster.rootd.crash.CrashHandler
@@ -24,6 +26,10 @@ class RootdApp : Application() {
         private set
     lateinit var iconCache: IconCache
         private set
+    lateinit var weatherRepository: WeatherRepository
+        private set
+    lateinit var statusSource: StatusSource
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +38,8 @@ class RootdApp : Application() {
         settingsStore = SettingsStore(File(filesDir, "settings.json"), appScope)
         appRepository = AppRepository(this, appScope)
         iconCache = IconCache(this)
+        weatherRepository = WeatherRepository(this, appScope)
+        statusSource = StatusSource(this, weatherRepository)
         Handler(mainLooper).postDelayed({
             runCatching {
                 val state = readCrashState(this)

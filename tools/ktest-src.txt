@@ -2,3 +2,5 @@ core/AppSearch.kt
 core/PromptAction.kt
 core/Settings.kt
 core/CrashGuard.kt
+core/Format.kt
+core/Weather.kt

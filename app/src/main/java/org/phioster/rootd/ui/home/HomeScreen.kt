@@ -3,7 +3,9 @@ package org.phioster.rootd.ui.home
 import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +14,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -43,6 +47,10 @@ import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.toggleDock
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import org.phioster.rootd.data.StatusSnapshot
 import org.phioster.rootd.ui.drawer.AppDrawer
 import org.phioster.rootd.ui.theme.Term
 
@@ -73,6 +81,24 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) notFoundTick++ }
     val dockApps = remember(apps, settings.dock) { settings.dock.mapNotNull { k -> apps.firstOrNull { it.key == k } } }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var snapshot by remember { mutableStateOf<StatusSnapshot?>(null) }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            app.statusSource.snapshots().collect { snapshot = it }
+        }
+    }
+    // Asked only when the weather tile is tapped; a fresh grant refreshes once, ignoring the throttle.
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) app.weatherRepository.refreshIfStale(force = true)
+    }
+    val onWeatherTap = {
+        val granted = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) app.weatherRepository.refreshIfStale()
+        else locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
     val thresholdPx = with(LocalDensity.current) { SwipeThreshold.toPx() }
     val setDrawerOpen by rememberUpdatedState(onDrawerOpenChange)
 
@@ -100,6 +126,15 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                 }
                 .systemBarsPadding()
         ) {
+            snapshot?.let { snap ->
+                StatusRow(
+                    snapshot = snap,
+                    tiles = settings.tiles,
+                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    onWeatherTap = onWeatherTap,
+                )
+            }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()
                     .padding(horizontal = 16.dp).padding(bottom = 12.dp),

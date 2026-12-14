@@ -49,3 +49,15 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] `:crash` öffnet den Nothing-Launcher; RootD danach erneut öffnen startet normal. `:crashloop` siehe Task 4 (Rückfall-Prüfungen sind jetzt prüfbar). `:xyz` und `:settings` leeren nur das Feld.
 - [ ] Eine versteckte App (`[hide]` im Drawer) lässt sich über die Befehlszeile finden: Name tippen zeigt sie als Treffer, Enter startet sie.
 - [ ] Tastatur offen in der Befehlszeile, dann nach oben wischen: der Drawer öffnet sich ohne offene Tastatur. Text in der Befehlszeile tippen, Home drücken und zurückkehren: Feld leer, keine Tastatur. Ein einzelnes `:` + Enter leert nur das Feld.
+
+## Task 8
+
+- [ ] Oben unter der Statusleiste stehen die Kacheln `10:34`, `mon 14.12.`, Wetter, `BAT 76%`, `RAM 4.1G`, `SD 61%` in der Reihenfolge der Einstellungen, umbrechend, mit 1-dp-Rahmen und durchscheinender Füllung.
+- [ ] Werte gegen die Systemeinstellungen prüfen: Akku, freier RAM, belegter Speicher; `BAT 76%+` beim Laden.
+- [ ] Die Uhr springt genau zur vollen Minute; nach Home-Drücken und Zurückkehren stimmt sie sofort.
+- [ ] Tipp auf Uhr oder Datum öffnet die Uhr-App, auf Akku die Akkunutzung, auf Speicher die Speichereinstellungen; die RAM-Kachel tut nichts.
+- [ ] Wischen nach oben und unten, die an einer Kachel beginnen, öffnet weiter Drawer und Benachrichtigungen.
+- [ ] Wetterkachel antippen ohne Standort-Berechtigung: Systemdialog erscheint (nicht schon beim Start); nach Erlauben erscheint bald `<temp>° <wort>`.
+- [ ] Standort verweigern: Kachel zeigt `--°`, nichts hängt, nächster Tipp fragt erneut.
+- [ ] Flugmodus an und Wetterkachel antippen: `--°` oder der alte Wert, nichts hängt, kein Absturz.
+- [ ] Wetterwert bleibt nach App-Neustart erhalten (gespeicherter Wert) und wird frühestens nach 30 Minuten automatisch erneuert.
