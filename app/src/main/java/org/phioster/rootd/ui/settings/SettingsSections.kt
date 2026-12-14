@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,10 +35,13 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.BackgroundMode
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.TileId
+import org.phioster.rootd.core.claudePinRows
+import org.phioster.rootd.core.claudeTermuxLine
 import org.phioster.rootd.core.moveDock
 import org.phioster.rootd.core.moveTile
 import org.phioster.rootd.core.pageCount
@@ -170,6 +174,44 @@ internal fun DrawerSection(settings: RootdSettings, nameOf: (String) -> String, 
             Spacer(Modifier.width(8.dp))
             TerminalButton("show", { onChange { it.unhide(key) } })
         }
+    }
+}
+
+/**
+ * The pinned claude entries, each with `[unpin]` (at once, no question), then the Termux state with `[check]`
+ * (asks for the list again, the one Termux call here). Composed only while the section is open, so merely
+ * opening settings reads nothing. The tile itself is switched and sorted in `tiles`.
+ */
+@Composable
+internal fun ClaudeSection(settings: RootdSettings, onChange: SettingsChange) {
+    val repository = (LocalContext.current.applicationContext as RootdApp).claudeRepository
+    val state by repository.state.collectAsState()
+    val rows = claudePinRows(settings.claudePins, state.entries)
+    if (rows.isEmpty()) {
+        Text("none pinned", color = Term.InkDim, style = MaterialTheme.typography.bodyMedium)
+    }
+    rows.forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppName(row.label, Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            TerminalButton(
+                "unpin",
+                { onChange { s -> s.copy(claudePins = s.claudePins - row.key) } },
+                Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            claudeTermuxLine(state.problem, state.loading),
+            color = if (state.problem != null && !state.loading) Term.Danger else Term.InkDim,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        TerminalButton("check", { repository.refresh(force = true) }, Modifier.heightIn(min = 48.dp))
     }
 }
 

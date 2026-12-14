@@ -23,12 +23,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.phioster.rootd.core.ClaudeAck
 import org.phioster.rootd.core.ClaudeEntry
+import org.phioster.rootd.core.ClaudeNewStep
 import org.phioster.rootd.core.ClaudeProblem
 import org.phioster.rootd.core.RefreshDecision
 import org.phioster.rootd.core.TermuxOutcome
 import org.phioster.rootd.core.asCached
 import org.phioster.rootd.core.canStartInBackground
-import org.phioster.rootd.core.claudeNewMessage
+import org.phioster.rootd.core.claudeNewPromptMessage
+import org.phioster.rootd.core.claudeNewStep
 import org.phioster.rootd.core.claudeProblem
 import org.phioster.rootd.core.claudeRefreshDecision
 import org.phioster.rootd.core.claudeStartMessage
@@ -168,15 +170,16 @@ class ClaudeRepository(
     fun terminal(entry: ClaudeEntry): Boolean = bridge.openTerminal(listOf("term", entry.key))
 
     /**
-     * Creates a project folder and starts claude in it. Runs on the app scope, so closing the form that waits
-     * for it changes nothing; a failure also goes to [messages]. A refresh is forced afterwards.
+     * Creates a project folder and starts claude in it; returns what the form does next. Runs on the app
+     * scope, so closing the form that waits for it changes nothing; a failure the form does not show itself
+     * (`exists`, `name`) goes to [messages]. A refresh is forced afterwards.
      */
-    suspend fun newProject(name: String, description: String): ClaudeAck = scope.async {
+    suspend fun newProject(name: String, description: String): ClaudeNewStep = scope.async {
         val outcome = bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS)
         val ack = decodeClaudeAck(outcome.stdout)
-        claudeNewMessage(ack, outcome.timedOut)?.let(messageFlow::tryEmit)
+        claudeNewPromptMessage(ack, outcome.timedOut)?.let(messageFlow::tryEmit)
         refresh(force = true)
-        ack
+        claudeNewStep(ack, outcome.timedOut)
     }.await()
 
     private fun readCache() {

@@ -56,3 +56,79 @@ fun claudeTileValue(entries: List<ClaudeEntry>, fresh: Boolean, problem: ClaudeP
 
 /** The throttle's last run after a list run that started at [runStartMs]: only a good answer counts. */
 fun claudeThrottleMark(runStartMs: Long, before: Long?, good: Boolean): Long? = if (good) runStartMs else before
+
+/** The claude panel's modes: the short list, the whole list with a filter line, the new-project form. */
+enum class ClaudePanelMode { LIST, ALL, NEW }
+
+/** Where Back (and the header's `back`) goes from [mode]: the list first; null closes the panel. */
+fun claudeBackTarget(mode: ClaudePanelMode): ClaudePanelMode? = if (mode == ClaudePanelMode.LIST) null else ClaudePanelMode.LIST
+
+/** The header's right-hand action. */
+fun claudeHeaderAction(mode: ClaudePanelMode): String = if (mode == ClaudePanelMode.LIST) "close" else "back"
+
+/** The rows of the panel's ALL mode: the whole ordered list, filtered by [query]. */
+fun claudeAllList(entries: List<ClaudeEntry>, pins: List<String>, query: String): List<ClaudeEntry> =
+    claudeFilter(orderClaude(entries, pins), query)
+
+private val SLUG_FOLD = Regex("[\n\r\t|,]")
+private val SLUG_OTHER = Regex("[^a-z0-9]+")
+
+/**
+ * The folder name `rootd-claude new` makes of [name] (as `~/.shortcuts/Neue Idee`): `|` `,` and control
+ * characters become spaces, A–Z and ÄÖÜ go lowercase, äöüß become ae/oe/ue/ss, every other run of characters
+ * becomes one `-`, and a `-` at either end goes.
+ */
+fun claudeSlug(name: String): String {
+    val lower = name.replace(SLUG_FOLD, " ")
+        .map { c -> if (c in 'A'..'Z' || c == 'Ä' || c == 'Ö' || c == 'Ü') c.lowercaseChar() else c }
+        .joinToString("")
+    return lower.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+        .replace(SLUG_OTHER, "-").trim('-')
+}
+
+/** A name the script accepts: its folder name is not empty. */
+fun claudeNameValid(name: String): Boolean = claudeSlug(name).isNotEmpty()
+
+/** What `[create]` does. */
+enum class ClaudeCreatePress {
+    /** A create is under way: a second tap does nothing. */
+    IGNORE,
+    /** No letters or digits: only the name field is marked, no Termux call. */
+    BAD_NAME,
+    /** Ask the script. */
+    RUN,
+}
+
+fun claudeCreatePress(name: String, creating: Boolean): ClaudeCreatePress = when {
+    creating -> ClaudeCreatePress.IGNORE
+    !claudeNameValid(name) -> ClaudeCreatePress.BAD_NAME
+    else -> ClaudeCreatePress.RUN
+}
+
+/** What the new-project form does with the script's answer. */
+enum class ClaudeNewStep {
+    /** Created: open the Claude app, close the panel. */
+    OPEN_AND_CLOSE,
+    /** `a folder with that name exists` under the name field; the form stays. */
+    EXISTS,
+    /** The name field marked, `name needs letters or digits`; the form stays. */
+    BAD_NAME,
+    /** No answer in time (it may still be creating): back to the list, which is asked again; the panel stays. */
+    BACK_TO_LIST,
+    /** Any other failure: the form stays with its text; the message goes to the prompt panel. */
+    STAY,
+}
+
+fun claudeNewStep(ack: ClaudeAck, timedOut: Boolean): ClaudeNewStep = when {
+    timedOut -> ClaudeNewStep.BACK_TO_LIST
+    ack.ok -> ClaudeNewStep.OPEN_AND_CLOSE
+    ack.error == "exists" -> ClaudeNewStep.EXISTS
+    ack.error == "name" -> ClaudeNewStep.BAD_NAME
+    else -> ClaudeNewStep.STAY
+}
+
+/** The prompt panel's text for a new-project answer: none for what the form shows itself (or for success). */
+fun claudeNewPromptMessage(ack: ClaudeAck, timedOut: Boolean): String? = when (claudeNewStep(ack, timedOut)) {
+    ClaudeNewStep.OPEN_AND_CLOSE, ClaudeNewStep.EXISTS, ClaudeNewStep.BAD_NAME -> null
+    ClaudeNewStep.BACK_TO_LIST, ClaudeNewStep.STAY -> claudeNewMessage(ack, timedOut)
+}

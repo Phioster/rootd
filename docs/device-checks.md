@@ -190,6 +190,17 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Claude-App deinstalliert (nur wenn ohnehin zur Hand): Tipp auf eine Zeile zeigt `claude app not found`, die Sitzung startet trotzdem.
 - [ ] Start schlägt fehl (z. B. Ordner gelöscht): ein paar Sekunden später, auch wenn schon die Claude-App vorne ist, steht beim Zurückkommen in der Befehlszeile die Meldung (z. B. `folder is gone`).
 
+### Task 5
+
+- [ ] `[all N]` zeigt alle Sitzungen (die Zahl N stimmt), das Feld reicht bis unter die Statusleiste, die Liste scrollt; oben steht `back` statt `close`. Unten die Zeile `> filter`; die Tastatur geht erst beim Antippen der Zeile auf. Mit offener Tastatur liegt die Filterzeile direkt über der Tastatur, die ganze Liste darüber bleibt sichtbar. Filter findet per Teilwort (Groß/Klein egal, auch über den Ordnernamen); nichts gefunden → `no match`.
+- [ ] In `[all N]` und im Formular: Zurück bzw. `back` führt zur kurzen Liste, ein zweites Zurück schließt sie; Home schließt sofort, auch bei offener Tastatur (Tastatur und Liste sind weg, die Seite bleibt).
+- [ ] In `[all N]` verhalten sich die Zeilen wie in der kurzen Liste (Tipp startet und öffnet die Claude-App, langer Druck `[terminal]` `[pin]`). Mit dem Finger auf einer Zeile seitlich wischen startet nichts; nach oben/unten wischen scrollt nur.
+- [ ] `[+ new project]`: Felder `name` und `what is it about`, darunter `[create]` `[cancel]`; die Tastatur geht erst beim Antippen eines Feldes auf, und dann sind beide Felder und die Knöpfe über der Tastatur zu sehen. `[create]` mit leerem Namen oder nur `///`: das Namensfeld wird rot mit `name needs letters or digits`, sonst passiert nichts.
+- [ ] Neues Projekt mit Namen `Test "x" | y` und einer Beschreibung anlegen: der Knopf zeigt `creating…` (ein zweiter Tipp tut nichts), dann kommt die Claude-App nach vorne, die Liste ist zu. Ordner `~/test-x-y` existiert, `~/.claude-sessions` hat eine neue Zeile dafür, in der Claude-App läuft die Sitzung mit der Beschreibung in der ersten Nachricht.
+- [ ] Gleicher Name noch einmal: unter dem Namensfeld steht `a folder with that name exists`, das Formular bleibt mit dem Text stehen, nichts wird doppelt angelegt (kein zweiter Ordner, keine zweite Zeile in `~/.claude-sessions`); in der Befehlszeile erscheint dazu nichts.
+- [ ] Einstellungen → `claude`: die angehefteten Einträge stehen mit Namen und `[unpin]` da; `unpin` wirkt sofort (Zeile weg, Zusammenfassung `N pinned` stimmt, in der Claude-Liste nicht mehr oben). Darunter `ready` (bzw. die fehlende Sache in Rot) mit `[check]`; `[check]` zeigt kurz `checking…`.
+- [ ] Termux-Berechtigung zweimal verweigert, dann `[grant]` in der Liste: statt einer Abfrage öffnet sich die App-Seite von RootD in den Systemeinstellungen; dort die Berechtigung erlauben und zurück: die Liste lädt ohne weiteres Zutun (Kachel zeigt nicht mehr `setup`).
+
 ## 0.2.0
 
 Ein Durchgang von oben nach unten, etwa zehn Minuten. Widgets zuerst, weil davon auf dem Gerät noch nichts

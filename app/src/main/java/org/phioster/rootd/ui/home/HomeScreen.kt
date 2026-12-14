@@ -1,6 +1,7 @@
 package org.phioster.rootd.ui.home
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -57,6 +59,8 @@ import org.phioster.rootd.core.remove
 import org.phioster.rootd.core.toggleDock
 import org.phioster.rootd.core.ClaudeEntry
 import org.phioster.rootd.core.ClaudeFix
+import org.phioster.rootd.core.ClaudePanelMode
+import org.phioster.rootd.core.claudeBackTarget
 import org.phioster.rootd.core.ClaudeTap
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.claudeTileValue
@@ -67,6 +71,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import org.phioster.rootd.data.StatusSnapshot
@@ -151,9 +156,30 @@ fun HomeScreen(
     LaunchedEffect(claudeOpen) {
         if (claudeOpen) { claudeMode = ClaudePanelMode.LIST; app.claudeRepository.refresh(force = true) }
     }
-    // The panel's `[grant]`; the answer, either way, asks for the list again.
-    val termuxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    // The panel's `[grant]`; the answer, either way, asks for the list again. Denied without the question
+    // having been shown (Android asks no more): RootD's app page in the system settings instead, and the list
+    // is asked again once RootD is back in front (after a stop, so not on the resume right after the answer).
+    var detailsAsked by remember { mutableStateOf(false) }
+    var detailsLeft by remember { mutableStateOf(false) }
+    val termuxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val activity = context as? Activity
+        val askNoMore = !granted && activity != null &&
+            !activity.shouldShowRequestPermissionRationale(TermuxBridge.PERMISSION)
+        if (askNoMore && openAppDetails(context)) { detailsAsked = true; detailsLeft = false }
         app.claudeRepository.refresh(force = true)
+    }
+    val claudeLifecycle = LocalLifecycleOwner.current
+    DisposableEffect(claudeLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && detailsAsked) detailsLeft = true
+            if (event == Lifecycle.Event.ON_RESUME && detailsAsked && detailsLeft) {
+                detailsAsked = false
+                detailsLeft = false
+                app.claudeRepository.refresh(force = true)
+            }
+        }
+        claudeLifecycle.lifecycle.addObserver(observer)
+        onDispose { claudeLifecycle.lifecycle.removeObserver(observer) }
     }
     // Distance from the window's bottom to the top of the dock (or the prompt): the panel's anchor.
     var claudeBottom by remember { mutableStateOf(0.dp) }
@@ -450,7 +476,10 @@ fun HomeScreen(
             )
             // Children that draw nothing (empty dock, no card) take no space and no gap.
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()
+                // Not over the keyboard while the claude panel is open: its fields sit right above the keyboard
+                // and the dock and the prompt stay under it.
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .then(if (claudeOpen) Modifier else Modifier.imePadding())
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -520,7 +549,8 @@ fun HomeScreen(
         // Over the home content, under nothing else: it takes every touch, so the pages, the drawer swipe, the
         // home menu's long press, the dock and the prompt get none while it is open.
         if (claudeOpen && claudeState != null && !drawerOpen && !settingsOpen) {
-            ClaudePanelLayer(bottom = claudeBottom, onClose = { setClaudeOpen(false) }) {
+            val claudeBack = { claudeBackTarget(claudeMode)?.let { claudeMode = it } ?: setClaudeOpen(false) }
+            ClaudePanelLayer(bottom = claudeBottom, onBack = claudeBack, onClose = { setClaudeOpen(false) }) {
                 ClaudePanel(
                     state = claudeState,
                     pins = settings.claudePins,
@@ -540,6 +570,13 @@ fun HomeScreen(
                             ClaudeFix.RETRY -> app.claudeRepository.refresh(force = true)
                         }
                     },
+                    onNewProject = { name, description -> app.claudeRepository.newProject(name, description) },
+                    // Created: the session runs in the background, the Claude app shows it.
+                    onCreated = {
+                        if (!openClaudeApp(context)) say("claude app not found")
+                        setClaudeOpen(false)
+                    },
+                    onBack = claudeBack,
                     onClose = { setClaudeOpen(false) },
                 )
             }

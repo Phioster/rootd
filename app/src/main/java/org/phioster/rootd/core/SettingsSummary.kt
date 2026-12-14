@@ -31,3 +31,28 @@ fun sectionSummary(
 }
 
 private fun plural(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
+
+/** A row of the settings section `claude`: a pinned entry and its name. */
+data class ClaudePinRow(val key: String, val label: String)
+
+/**
+ * The pinned entries in pin order, named by their title, else their folder's name; a pin the list does not
+ * know (yet) by the folder in its key (`p:<folder>`) or the id (`s:<id>`).
+ */
+fun claudePinRows(pins: List<String>, entries: List<ClaudeEntry>): List<ClaudePinRow> = pins.distinct().map { key ->
+    val entry = entries.firstOrNull { it.key == key }
+    val label = when {
+        entry != null && entry.title.isNotBlank() -> entry.title
+        entry != null && entry.dir.isNotBlank() -> entry.dir.trimEnd('/').substringAfterLast('/')
+        key.startsWith("p:") -> key.removePrefix("p:").trimEnd('/').substringAfterLast('/')
+        else -> key.removePrefix("s:")
+    }
+    ClaudePinRow(key, label)
+}
+
+/** The Termux state line of the settings section `claude`. */
+fun claudeTermuxLine(problem: ClaudeProblem?, loading: Boolean): String = when {
+    loading -> "checking…"
+    problem != null -> problem.line
+    else -> "ready"
+}

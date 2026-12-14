@@ -5,6 +5,7 @@ import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 
 /** Hidden API, reached by reflection; needs EXPAND_STATUS_BAR. Fails quietly where it is blocked. */
@@ -35,5 +36,14 @@ internal fun openClaudeApp(context: Context): Boolean {
         ?: return false
     return runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { Log.w("HomeScreen", "could not open the claude app", it) }
+        .isSuccess
+}
+
+/** RootD's own page in the system settings (permissions); false when it will not open. */
+internal fun openAppDetails(context: Context): Boolean {
+    val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return runCatching { context.startActivity(details) }
+        .onFailure { Log.w("HomeScreen", "could not open the app details", it) }
         .isSuccess
 }
