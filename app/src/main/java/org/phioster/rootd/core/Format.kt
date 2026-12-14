@@ -6,6 +6,7 @@ private const val GIB = 1024.0 * 1024.0 * 1024.0
 private val DAYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 /** Free memory in GiB, one decimal: "RAM 4.1G". */
+@Suppress("UNUSED_PARAMETER")
 fun ramTile(availBytes: Long, totalBytes: Long): String =
     String.format(Locale.ROOT, "RAM %.1fG", availBytes.coerceAtLeast(0) / GIB)
 

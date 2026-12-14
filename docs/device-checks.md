@@ -57,7 +57,7 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] Die Uhr springt genau zur vollen Minute; nach Home-Drücken und Zurückkehren stimmt sie sofort.
 - [ ] Tipp auf Uhr oder Datum öffnet die Uhr-App, auf Akku die Akkunutzung, auf Speicher die Speichereinstellungen; die RAM-Kachel tut nichts.
 - [ ] Wischen nach oben und unten, die an einer Kachel beginnen, öffnet weiter Drawer und Benachrichtigungen.
-- [ ] Erster normaler Start (Daten löschen oder frisch installieren): ein Systemdialog fragt Benachrichtigungen und Standort zusammen; nach Erlauben erscheint bald `<temp>° <wort>`. Bei späteren Starts kommt keine Anfrage mehr.
+- [ ] Erster normaler Start (Daten löschen oder frisch installieren): ein Systemdialog fragt Benachrichtigungen und Standort zusammen; nach Erlauben erscheint das Wetter innerhalb von etwa einer Minute (`<temp>° <wort>`). Bei späteren Starts kommt keine Anfrage mehr.
 - [ ] Standort beim ersten Start verweigern: Wetterkachel zeigt `--°`, nichts hängt; Tipp auf die Kachel fragt erneut, nach Erlauben erscheint das Wetter.
 - [ ] Update von einem früheren Build, bei dem die Benachrichtigung schon gefragt wurde: Standort wird einmalig gefragt.
 - [ ] Flugmodus an und Wetterkachel antippen: `--°` oder der alte Wert, nichts hängt, kein Absturz.

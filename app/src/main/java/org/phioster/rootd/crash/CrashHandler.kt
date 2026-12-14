@@ -15,7 +15,6 @@ private const val KEY_QUICK = "quick_crashes"
 private const val KEY_BYPASS = "bypass"
 private const val KEY_CRASH_NEXT = "crash_next_start"
 private const val KEY_PERMS_ASKED = "all_permissions_asked"
-private const val KEY_NOTIF_ASKED = "notification_permission_asked"
 private const val MAX_TRACE_BYTES = 64 * 1024
 
 fun crashPrefs(context: Context): SharedPreferences =
@@ -37,14 +36,6 @@ fun saveCrashState(context: Context, state: CrashState, clearCrashNext: Boolean 
 
 fun crashOnNextStartRequested(context: Context): Boolean =
     crashPrefs(context).getBoolean(KEY_CRASH_NEXT, false)
-
-/** Returns true exactly once: the first time it is called it marks the permission as asked. */
-fun markNotificationPermissionAsked(context: Context): Boolean {
-    val p = crashPrefs(context)
-    if (p.getBoolean(KEY_NOTIF_ASKED, false)) return false
-    p.edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
-    return true
-}
 
 /** Returns true exactly once: the first time it is called it marks all runtime permissions as asked. */
 fun markPermissionsAsked(context: Context): Boolean {
