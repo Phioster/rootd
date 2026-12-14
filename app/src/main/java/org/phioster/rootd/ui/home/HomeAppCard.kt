@@ -3,6 +3,7 @@ package org.phioster.rootd.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.phioster.rootd.ui.theme.Term
 
 private val ButtonHeight = 36.dp
+private val TouchHeight = 48.dp
 
 /** Shown above the dock while RootD is not the home app: [onSet] asks for the role, [onLater] hides it for good. */
 @Composable
@@ -32,7 +35,10 @@ fun HomeAppCard(onSet: () -> Unit, onLater: () -> Unit, modifier: Modifier = Mod
             .fillMaxWidth()
             .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
             .border(1.dp, Term.Ink.copy(alpha = 0.35f), RectangleShape)
-            .padding(12.dp),
+            // Taps and long presses on the card stay on the card (no home menu behind it).
+            .pointerInput(Unit) { detectTapGestures(onPress = { }, onLongPress = { }) }
+            // 6 dp less at the bottom: taken up by the buttons' larger touch targets.
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
     ) {
         Text(
             "rootd is not your home app yet",
@@ -50,31 +56,37 @@ fun HomeAppCard(onSet: () -> Unit, onLater: () -> Unit, modifier: Modifier = Mod
             modifier = Modifier.padding(top = 4.dp),
         )
         Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
+            // 6 dp less on top: the buttons' touch targets reach 6 dp above and below what is drawn.
+            Modifier.fillMaxWidth().padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             CardButton(
                 "set as home",
                 textColor = Term.Background,
-                modifier = Modifier.weight(1f).background(Term.Ink, RectangleShape),
+                face = Modifier.background(Term.Ink, RectangleShape),
+                modifier = Modifier.weight(1f),
                 onClick = onSet,
             )
             CardButton(
                 "later",
                 textColor = Term.Ink,
-                modifier = Modifier.weight(1f).border(1.dp, Term.Ink, RectangleShape),
+                face = Modifier.border(1.dp, Term.Ink, RectangleShape),
+                modifier = Modifier.weight(1f),
                 onClick = onLater,
             )
         }
     }
 }
 
+/** Drawn [ButtonHeight] high with [face] (fill or border); the touch target is [TouchHeight] high. */
 @Composable
-private fun CardButton(label: String, textColor: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun CardButton(label: String, textColor: Color, face: Modifier, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(ButtonHeight).clickable(onClick = onClick),
+        modifier.height(TouchHeight).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = textColor, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        Box(Modifier.fillMaxWidth().height(ButtonHeight).then(face), contentAlignment = Alignment.Center) {
+            Text(label, color = textColor, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        }
     }
 }

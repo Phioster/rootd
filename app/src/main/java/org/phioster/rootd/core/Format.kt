@@ -36,3 +36,13 @@ fun tileLabel(tile: TileId): String = when (tile) {
     TileId.RAM -> "ram"
     TileId.STORAGE -> "storage"
 }
+
+/**
+ * Font size (sp) for a status tile's value: a tile fits 9 characters at 18 sp, so longer values get
+ * smaller (15 sp up to 11 characters, 13 sp beyond); the ellipsis stays as the last resort.
+ */
+fun tileValueSp(value: String): Int = when {
+    value.length <= 9 -> 18
+    value.length <= 11 -> 15
+    else -> 13
+}

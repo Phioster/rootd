@@ -99,7 +99,7 @@ Vorlage: Entwurf A („Raster“) in `.superpowers/sdd/2026-12-14-rootd-kern/moc
 - [ ] Solange RootD nicht Start-App ist: über dem Dock die Karte mit Rahmen, `rootd is not your home app yet`, darunter klein `the home button still opens the old launcher`, dann zwei gleich breite Knöpfe `set as home` (gefüllt) und `later` (nur Rahmen). `set as home` öffnet den System-Dialog; nach Bestätigung verschwindet die Karte.
 - [ ] `later` antippen: die Karte verschwindet und kommt auch nach Neustart von RootD nicht wieder; `[set as home app]` in den Einstellungen bleibt.
 - [ ] Alle neun Paletten durchschalten: Kacheln, Dock, Befehlszeile, Pfeil und Karte nehmen jeweils Akzent- und Flächenfarbe der Palette an; nirgends bleibt Grün hängen.
-- [ ] Drawer öffnen: hinter dem Suchfeld und dem Raster ist von Kacheln und Dock nichts mehr lesbar; das Hintergrundbild darf schwach durchschimmern.
+- [ ] Drawer öffnen: Kacheln, Karte, Dock, Befehlszeile und Pfeil blenden mit dem Einfahren des Drawers aus (beim Schließen wieder ein); dahinter schimmert nur noch das Hintergrundbild, nichts vom Startbildschirm ist zu sehen. Ebenso hinter den Einstellungen.
 - [ ] Verhalten unverändert: Wischen nach oben/unten, das auf einer Kachel, einem Dock-Feld oder der Karte beginnt, öffnet Drawer bzw. Benachrichtigungen; langer Druck auf eine freie Stelle öffnet das Menü `home`; Home leert die Befehlszeile; die Tastatur verdeckt die Befehlszeile nicht; nichts liegt unter Statusleiste oder Navigationsleiste.
 - [ ] Kaltstart mit belegtem Dock (RootD zwangsbeenden, neu öffnen): die Dock-Felder stehen sofort (kurz evtl. ohne Symbol), nichts springt.
 - [ ] Einstellungen: `[last crash]` antippen scrollt so weit, dass der aufgeklappte Text sichtbar ist.
@@ -121,3 +121,10 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Apps ohne einfarbiges Symbol bleiben bunt (unverändert). Bitte notieren, wie viele das ungefähr sind und wie es wirkt.
 - [ ] Palette wechseln: die einfarbigen Symbole nehmen sofort die neue Akzentfarbe an, ohne Nachladen oder Flackern.
 - [ ] Einstellungen, Abschnitt DRAWER: neben `ICONS` der Schalter `TINT ICONS` (an nach frischer Installation und nach Update). Aus: alle Symbole in Drawer und Dock wieder bunt; an: wieder einfarbig.
+
+## Korrekturrunde 1
+
+- [ ] Wetterkachel mit langem Wert (z. B. `12° cloudy`, `-10° storm`): der Wert steht vollständig in einer Zeile, etwas kleiner als die anderen Werte; erst sehr lange Werte werden mit `…` gekürzt. Kurze Werte (`13:35`, `mon 14.12`, `48%`) bleiben in voller Größe, alle Kacheln gleich hoch.
+- [ ] Langer Druck auf die Hinweiskarte (`rootd is not your home app yet`): das Menü `home` öffnet sich nicht. Wischen, das auf der Karte beginnt, öffnet weiter Drawer bzw. Benachrichtigungen.
+- [ ] Knöpfe `set as home` und `later` sehen aus wie bisher (36 dp hoch), lassen sich aber auch knapp über oder unter dem Rand antippen.
+- [ ] Eine App mit einfarbigem Symbol aktualisieren (z. B. über den Play Store), während RootD läuft: im Drawer und im Dock erscheint danach das neue Symbol, ohne RootD neu zu starten.

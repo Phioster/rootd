@@ -10,6 +10,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -124,10 +126,19 @@ fun HomeScreen(
     val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen)
     val homeRole = rememberHomeRole()
 
+    // Under the drawer and the settings only the wallpaper may show: the home content fades out with the
+    // drawer's entry and back in with its exit; it stays composed, so the prompt keeps its state.
+    val homeAlpha by animateFloatAsState(
+        targetValue = if (drawerOpen || settingsOpen) 0f else 1f,
+        animationSpec = tween(DRAWER_ANIM_MS),
+        label = "home content",
+    )
+
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = homeAlpha }
                 // Long press on a free spot; dock tiles and the prompt consume their own presses first.
                 .pointerInput(Unit) {
                     detectTapGestures(onLongPress = { if (!overlayOpen) setMenuOpen(true) })

@@ -22,7 +22,8 @@ import org.phioster.rootd.ui.theme.Term
  */
 @Composable
 fun AppIconImage(app: AppEntry, icons: IconCache, tint: Boolean, size: Dp) {
-    val icon by produceState<AppIcon?>(initialValue = icons.peek(app, tint), app.key, tint) {
+    val generation = icons.generation // read here, so an eviction (app updated) reloads this icon
+    val icon by produceState<AppIcon?>(initialValue = icons.peek(app, tint), app.key, tint, generation) {
         // The keys may have changed since the first frame: never keep another app's or mode's icon.
         value = icons.peek(app, tint) ?: icons.icon(app, tint)
     }

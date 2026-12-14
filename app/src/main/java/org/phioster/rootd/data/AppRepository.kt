@@ -39,9 +39,9 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
     val apps: StateFlow<List<AppEntry>> = state.asStateFlow()
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = reload()
-        override fun onPackageAdded(packageName: String?, user: UserHandle?) = reload()
-        override fun onPackageChanged(packageName: String?, user: UserHandle?) = reload()
+        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = refresh(packageName)
+        override fun onPackageAdded(packageName: String?, user: UserHandle?) = refresh(packageName)
+        override fun onPackageChanged(packageName: String?, user: UserHandle?) = refresh(packageName)
         override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
         override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
     }
@@ -56,6 +56,15 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
         reload()
         runCatching { launcherApps.registerCallback(callback, Handler(Looper.getMainLooper())) }
             .onFailure { Log.e(TAG, "could not watch package changes", it) }
+    }
+
+    /** An installed, updated or removed package: its icons are rendered anew, the list reloads. */
+    private fun refresh(packageName: String?) {
+        if (packageName != null) {
+            runCatching { (appContext as RootdApp).iconCache.evict(packageName) }
+                .onFailure { Log.w(TAG, "could not drop icons of $packageName", it) }
+        }
+        reload()
     }
 
     fun reload() {

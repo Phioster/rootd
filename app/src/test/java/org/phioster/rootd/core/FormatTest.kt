@@ -13,4 +13,15 @@ class FormatTest {
     @Test fun tileLabels() {
         assertEquals(listOf("time", "date", "weather", "battery", "ram", "storage"), TileId.values().map { tileLabel(it) })
     }
+
+    @Test fun tileValueSizeShrinksLongValues() {
+        assertEquals(18, tileValueSp("13:35"))
+        assertEquals(18, tileValueSp("mon 14.12"))     // 9 characters still fit at full size
+        assertEquals(15, tileValueSp("12° cloudy"))    // 10
+        assertEquals(15, tileValueSp("-10° storm"))    // 10
+        assertEquals(15, tileValueSp("12° drizzle"))   // 11
+        assertEquals(13, tileValueSp("-12° drizzle"))  // 12
+        assertEquals(13, tileValueSp("x".repeat(40)))
+        assertEquals(18, tileValueSp(""))
+    }
 }

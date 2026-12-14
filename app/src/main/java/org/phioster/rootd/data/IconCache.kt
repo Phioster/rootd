@@ -13,6 +13,9 @@ import android.os.Process
 import android.util.Log
 import android.util.LruCache
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -38,6 +41,20 @@ class IconCache(context: Context) {
         (Runtime.getRuntime().maxMemory() / 16).coerceIn(4L shl 20, 64L shl 20).toInt()
     ) {
         override fun sizeOf(key: String, value: AppIcon): Int = value.bitmap.asAndroidBitmap().byteCount
+    }
+
+    /**
+     * Bumped whenever entries are evicted; icon composables read it, so icons already on screen
+     * (the dock) reload too.
+     */
+    var generation by mutableIntStateOf(0)
+        private set
+
+    /** Drops both variants of every icon of [packageName] (app installed, updated or removed). */
+    fun evict(packageName: String) {
+        val stale = cache.snapshot().keys.filter { it.substringAfter(':').substringBefore('/') == packageName }
+        stale.forEach { cache.remove(it) }
+        if (stale.isNotEmpty()) generation++
     }
 
     private fun cacheKey(app: AppEntry, preferMonochrome: Boolean) = (if (preferMonochrome) "m:" else "c:") + app.key
@@ -80,13 +97,20 @@ class IconCache(context: Context) {
         // Explicit bounds: works for layers with zero or odd intrinsic sizes.
         layer.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
         layer.draw(Canvas(bitmap))
-        bitmap.takeIf { it.hasVisiblePixel() } ?: run { bitmap.recycle(); null }
+        // Only the alpha counts (it is tinted at draw time), so keep a quarter of the memory.
+        val mask = bitmap.extractAlpha()
+        bitmap.recycle()
+        mask.takeIf { it.hasVisiblePixel() } ?: run { mask.recycle(); null }
     }.onFailure { Log.w(TAG, "monochrome layer failed", it) }.getOrNull()
 
+    /** Scans row by row with one small buffer and stops at the first pixel that is not fully transparent. */
     private fun Bitmap.hasVisiblePixel(): Boolean {
-        val pixels = IntArray(width * height)
-        getPixels(pixels, 0, width, 0, 0, width, height)
-        return pixels.any { (it ushr 24) != 0 }
+        val row = IntArray(width)
+        for (y in 0 until height) {
+            getPixels(row, 0, width, 0, y, width, 1)
+            for (p in row) if ((p ushr 24) != 0) return true
+        }
+        return false
     }
 
     private companion object {

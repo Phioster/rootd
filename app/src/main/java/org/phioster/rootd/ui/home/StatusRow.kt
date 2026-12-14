@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.tileLabel
+import org.phioster.rootd.core.tileValueSp
 import org.phioster.rootd.data.StatusSnapshot
 import org.phioster.rootd.ui.theme.Term
 
@@ -90,7 +91,8 @@ private fun Tile(id: TileId, value: String, modifier: Modifier, onClick: (() -> 
             value,
             color = Term.Ink,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 18.sp,
+                // Long values (e.g. `12° cloudy`) get smaller instead of being cut; line height stays, so tiles keep their height.
+                fontSize = tileValueSp(value).sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.Normal,
             ),
