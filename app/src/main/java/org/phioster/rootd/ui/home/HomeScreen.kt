@@ -69,6 +69,8 @@ fun HomeScreen(
     onDrawerOpenChange: (Boolean) -> Unit,
     settingsOpen: Boolean,
     onSettingsOpenChange: (Boolean) -> Unit,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as RootdApp
@@ -111,6 +113,8 @@ fun HomeScreen(
     val thresholdPx = with(LocalDensity.current) { SwipeThreshold.toPx() }
     val setDrawerOpen by rememberUpdatedState(onDrawerOpenChange)
     val setSettingsOpen by rememberUpdatedState(onSettingsOpenChange)
+    val setMenuOpen by rememberUpdatedState(onMenuOpenChange)
+    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen)
     val homeRole = rememberHomeRole()
 
     Box(Modifier.fillMaxSize()) {
@@ -119,7 +123,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 // Long press on a free spot; dock tiles and the prompt consume their own presses first.
                 .pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { setSettingsOpen(true) })
+                    detectTapGestures(onLongPress = { if (!overlayOpen) setMenuOpen(true) })
                 }
                 .pointerInput(thresholdPx) {
                     var dragged = 0f
@@ -191,7 +195,7 @@ fun HomeScreen(
                 PromptLine(
                     apps = apps,
                     hidden = settings.hidden,
-                    active = !drawerOpen && !settingsOpen,
+                    active = !drawerOpen && !settingsOpen && !menuOpen,
                     onAction = { action ->
                         when (action) {
                             is PromptAction.Launch -> launchApp(action.app)
@@ -232,6 +236,10 @@ fun HomeScreen(
                 },
                 onClose = { setDrawerOpen(false) },
             )
+        }
+
+        if (menuOpen && !drawerOpen && !settingsOpen) {
+            HomeMenu(openSettings = { setSettingsOpen(true) }, onClose = { setMenuOpen(false) })
         }
 
         if (settingsOpen) {

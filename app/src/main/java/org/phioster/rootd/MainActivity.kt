@@ -29,6 +29,7 @@ import org.phioster.rootd.crash.showCrashNotification
 class MainActivity : ComponentActivity() {
     private var drawerOpen by mutableStateOf(false)
     private var settingsOpen by mutableStateOf(false)
+    private var menuOpen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,18 +39,20 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
-        onBackPressedDispatcher.addCallback(this) { settingsOpen = false; drawerOpen = false }
+        onBackPressedDispatcher.addCallback(this) { menuOpen = false; settingsOpen = false; drawerOpen = false }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
             RootdTheme(paletteById(settings.paletteId), settings.tileAlpha) {
                 HomeScreen(
                     drawerOpen = drawerOpen,
-                    onDrawerOpenChange = { drawerOpen = it },
+                    onDrawerOpenChange = { drawerOpen = it; if (it) menuOpen = false },
                     settingsOpen = settingsOpen,
                     onSettingsOpenChange = { open ->
                         settingsOpen = open
-                        if (open) drawerOpen = false
+                        if (open) { drawerOpen = false; menuOpen = false }
                     },
+                    menuOpen = menuOpen,
+                    onMenuOpenChange = { menuOpen = it },
                 )
             }
         }
@@ -78,6 +81,7 @@ class MainActivity : ComponentActivity() {
         // Home pressed while RootD is in front: back to the bare home screen.
         drawerOpen = false
         settingsOpen = false
+        menuOpen = false
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true

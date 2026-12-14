@@ -65,8 +65,8 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 
 ## Task 9
 
-- [ ] Langer Druck auf eine freie Stelle der Startseite öffnet die Einstellungen; langer Druck auf eine Dock-Kachel öffnet sie nicht (nur die Entfernen-Rückfrage). Wischen nach oben/unten funktioniert weiter.
-- [ ] `:settings` in der Befehlszeile öffnet die Einstellungen; Zurück-Taste schließt sie, ohne RootD zu beenden; Home-Taste (bei offenen Einstellungen) schließt sie ebenfalls.
+- [ ] Langer Druck auf eine freie Stelle der Startseite zeigt das Menü `home` mit `[settings]` und `[wallpaper]`; `[settings]` öffnet die Einstellungen, `[wallpaper]` öffnet die System-Hintergrundauswahl. Das Menü schließt sich bei Auswahl, Tipp daneben, Zurück und Home. Langer Druck auf eine Dock-Kachel zeigt weiter `[from dock]` und nicht das Menü. Wischen nach oben/unten funktioniert weiter. Bei offenem Drawer oder offenen Einstellungen erscheint das Menü nicht.
+- [ ] `:settings` in der Befehlszeile öffnet die Einstellungen direkt; Zurück-Taste schließt sie, ohne RootD zu beenden; Home-Taste (bei offenen Einstellungen) schließt sie ebenfalls.
 - [ ] Jede Einstellung ändern: Palette (aktive hervorgehoben), Kacheln ein/aus und `[↑]`/`[↓]`, Deckkraft, Dock-Reihenfolge und `[x]`, Drawer-Icons, versteckte App mit `[show]` zurückholen.
 - [ ] RootD über die Einstellungen der App zwangsbeenden und neu öffnen: alle Änderungen sind erhalten.
 - [ ] Nicht als Start-App gesetzt: Zeile `> rootd is not the home app  [set]` über dem Dock; Tipp darauf (oder `[set as home app]`) öffnet den System-Dialog. Nach Bestätigung verschwindet die Zeile sofort.

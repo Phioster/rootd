@@ -282,3 +282,6 @@ Drawer an/aus, Termux-Einrichtung prüfen. [V]
   auch wichtige Funktionen. Version 1 bringt nur das Gerüst dafür (eine Befehlstabelle).
 - **Berechtigungen fragt RootD alle zusammen beim ersten Start ab** [P], nicht erst bei
   Bedarf. Das gilt auch für Berechtigungen, die spätere Versionen dazubringen.
+- **Langer Druck auf eine freie Stelle öffnet ein Menü** [P], nicht direkt die
+  Einstellungen. Version 0.1.0: `[settings]` und `[wallpaper]`. Mit den Widgets (Plan 2)
+  kommt `[+ widget]` dazu. Ordner bleiben für später (siehe Nicht-Ziele).
