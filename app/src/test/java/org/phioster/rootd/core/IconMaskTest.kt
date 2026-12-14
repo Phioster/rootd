@@ -40,6 +40,15 @@ class IconMaskTest {
         assertUsable(mask)
     }
 
+    @Test fun sparseGlyphOnTransparentLayerKeepsItsAlpha() {
+        // A tiny glyph: about 2 % visible, 98 % clear. Its alpha is the mask, not the placeholder.
+        val clear = argb(0, 0, 0, 0)
+        val mask = iconMask(disk(argb(255, 250, 80, 10), clear, radius = 2.5), S, S, background = navy)
+        assertEquals(255, mask.at(S / 2, S / 2))
+        assertEquals(0, mask.at(8, 8)) // the placeholder would fill this at 60 %
+        assertEquals(0, mask.at(0, 0))
+    }
+
     @Test fun glyphLayerDropsPixelsThatRepaintTheBackground() {
         // A glyph (orange disk) inside a ring painted in the background colour, the rest transparent.
         val clear = argb(0, 0, 0, 0)

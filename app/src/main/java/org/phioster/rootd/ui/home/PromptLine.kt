@@ -1,5 +1,7 @@
 package org.phioster.rootd.ui.home
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +47,10 @@ import org.phioster.rootd.crash.triggerCrash
 import org.phioster.rootd.ui.theme.Term
 
 private const val MAX_SUGGESTIONS = 4
+private const val CRASH_DELAY_MS = 150L
+
+/** Commands that crash on purpose: the keyboard is closed first, so none is left over the next launcher. */
+private val CRASH_COMMANDS = setOf("crash", "crashloop")
 private val PanelHeight = 48.dp
 
 /** The only place that knows the `:commands`; add new ones here. Returns whether the command did something. */
@@ -115,7 +121,11 @@ fun PromptLine(
 
     fun submit() {
         val command = parseCommand(query)
-        if (command != null) {
+        if (command != null && command in CRASH_COMMANDS) {
+            finish()
+            // Thrown a moment later, not now: the hide request must reach the keyboard before the process dies.
+            Handler(Looper.getMainLooper()).postDelayed({ onCommand(command) }, CRASH_DELAY_MS)
+        } else if (command != null) {
             onCommand(command) // unknown commands do nothing but clear the field
             finish()
         } else if (query.trim().startsWith(":")) {

@@ -78,7 +78,8 @@ import org.phioster.rootd.ui.term.AppIconImage
 import org.phioster.rootd.ui.theme.Term
 
 private val PullToClose = 96.dp
-private val FlingToClose = 400.dp // per second, downward
+private val FlingToClose = 1000.dp // per second, downward
+private val FlingMinPull = 24.dp
 private const val COLUMNS = 4
 private val Margin = 16.dp
 private val Gap = 8.dp
@@ -164,6 +165,7 @@ fun AppDrawer(
             .pointerInput(Unit) {
                 val closePx = PullToClose.toPx()
                 val flingPx = FlingToClose.toPx()
+                val flingMinPx = FlingMinPull.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     if (latestClosing) return@awaitEachGesture
@@ -177,7 +179,10 @@ fun AppDrawer(
                     val tracker = VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     var pulling = grabbed
-                    var slopPassed = grabbed
+                    // Whether the pull began with the gesture (grid at its top when the finger went down), not
+                    // after a hand-over from scrolling: only such a pull may close by a fling.
+                    var fromStart = grabbed
+                    var slopPassed = false
                     var moved = 0f
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -185,17 +190,23 @@ fun AppDrawer(
                         if (!change.pressed) break
                         tracker.addPosition(change.uptimeMillis, change.position)
                         var dy = change.position.y - change.previousPosition.y
-                        if (!pulling) {
-                            if (!slopPassed) {
-                                moved += dy
-                                if (abs(moved) < viewConfiguration.touchSlop) continue
+                        var crossedNow = false
+                        if (!slopPassed) {
+                            moved += dy
+                            if (abs(moved) >= viewConfiguration.touchSlop) {
                                 slopPassed = true
-                                dy = moved - sign(moved) * viewConfiguration.touchSlop
+                                crossedNow = true
+                                if (!pulling) dy = moved - sign(moved) * viewConfiguration.touchSlop
+                            } else if (!pulling) {
+                                continue
                             }
+                        }
+                        if (!pulling) {
                             // Downward with the grid at its top (also a grid too short to scroll, or empty);
                             // a grid scrolled down first scrolls up as usual and hands over once at the top.
                             if (dy <= 0f || gridState.canScrollBackward || latestActionOpen || latestClosing) continue
                             pulling = true
+                            fromStart = crossedNow
                             keyboard?.hide()
                             focusManager.clearFocus()
                         }
@@ -203,8 +214,15 @@ fun AppDrawer(
                         change.consume()
                     }
                     if (!pulling || pull <= 0f) return@awaitEachGesture
+                    // A touch on a drawer that was springing back, without a real move: let it finish going up.
+                    if (grabbed && !slopPassed) {
+                        springBack(0f)
+                        return@awaitEachGesture
+                    }
                     val velocity = tracker.calculateVelocity().y
-                    if (velocity > flingPx || (pull > closePx && velocity > -flingPx)) {
+                    val byDistance = pull > closePx && velocity > -flingPx
+                    val byFling = fromStart && pull > flingMinPx && velocity > flingPx
+                    if (byDistance || byFling) {
                         settleJob?.cancel()
                         latestClose()
                     } else {

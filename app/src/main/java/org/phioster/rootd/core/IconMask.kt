@@ -19,18 +19,22 @@ private const val PLACEHOLDER_RADIUS = 0.2
  * like a real one. [pixels] are unpremultiplied ARGB, [background] the average colour of the icon's
  * background layer (null: none).
  *
- * a. Glyph on a transparent layer (8–92 % of the pixels have alpha < 128): the mask is the alpha, minus
- *    pixels that repaint the background colour.
+ * a. Glyph on a transparent layer (8–92 % of the pixels have alpha < 128, or more but some visible: a
+ *    sparse glyph): the mask is the alpha, minus pixels that repaint the background colour.
  * b. Otherwise: luminance difference to the median luminance of the border ring, stretched so the
  *    95th percentile is full alpha, times the pixel alpha. Too little shows: a rounded-square placeholder.
  * c. Never a filled square: a glyph mask that would be one is redone as in b; a b mask that would be one
- *    is inverted against the border estimate. Never empty: the placeholder.
+ *    is inverted against the border estimate. Never empty: a glyph mask is kept while any pixel shows,
+ *    a b mask needs 3 % of the pixels, else the placeholder.
  */
 fun iconMask(pixels: IntArray, width: Int, height: Int, background: Int? = null): ByteArray {
     require(width > 0 && height > 0 && pixels.size == width * height) { "pixels do not match $width×$height" }
-    val clear = pixels.count { alphaOf(it) < 128 }.toDouble() / pixels.size
-    val glyph = if (clear in CLEAR_MIN..CLEAR_MAX) glyphMask(pixels, background) else null
-    var mask = glyph?.takeUnless { it.share(200) > MAX_FULL } ?: contrastMask(pixels, width, height, background)
+    val clearCount = pixels.count { alphaOf(it) < 128 }
+    val clear = clearCount.toDouble() / pixels.size
+    val glyphLayer = clear in CLEAR_MIN..CLEAR_MAX || (clear > CLEAR_MAX && clearCount < pixels.size)
+    val glyph = if (glyphLayer) glyphMask(pixels, background) else null
+    if (glyph != null && glyph.share(200) <= MAX_FULL && glyph.share(128) > 0.0) return glyph
+    var mask = contrastMask(pixels, width, height, background)
     if (mask.share(200) > MAX_FULL) mask = invert(mask, pixels)
     if (mask.share(128) < MIN_VISIBLE) mask = placeholder(width, height)
     return mask
@@ -68,12 +72,12 @@ private fun near(p: Int, q: Int): Boolean {
     return dr * dr + dg * dg + db * db <= NEAR_BG * NEAR_BG
 }
 
-/** a: the alpha, minus pixels close to [background]; if that drops nearly everything, the plain alpha. */
+/** a: the alpha, minus pixels close to [background]; if that drops everything, the plain alpha. */
 private fun glyphMask(pixels: IntArray, background: Int?): ByteArray {
     val alpha = ByteArray(pixels.size) { alphaOf(pixels[it]).toByte() }
     if (background == null) return alpha
     val dropped = ByteArray(pixels.size) { if (near(pixels[it], background)) 0 else alpha[it] }
-    return if (dropped.share(128) >= MIN_VISIBLE) dropped else alpha
+    return if (dropped.share(128) > 0.0) dropped else alpha
 }
 
 /** b: luminance difference to the border ring's median, stretched, times alpha. */
