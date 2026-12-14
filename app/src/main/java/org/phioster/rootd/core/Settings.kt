@@ -56,3 +56,21 @@ fun RootdSettings.toggleDock(key: String): RootdSettings = when {
     dock.size < MAX_DOCK -> copy(dock = dock + key)
     else -> this
 }
+
+private fun <T> List<T>.moved(item: T, delta: Int): List<T> {
+    val i = indexOf(item)
+    val j = i + delta
+    if (i < 0 || j !in indices) return this
+    return toMutableList().also { it[i] = it[j]; it[j] = item }
+}
+
+/** Moves a dock entry by [delta] places (-1 = up); stays put at either end or when [key] is not in the dock. */
+fun RootdSettings.moveDock(key: String, delta: Int): RootdSettings = copy(dock = dock.moved(key, delta))
+
+fun RootdSettings.moveTile(tile: TileId, delta: Int): RootdSettings = copy(tiles = tiles.moved(tile, delta))
+
+/** Shown tiles lose [tile]; a hidden one is appended at the end. */
+fun RootdSettings.toggleTile(tile: TileId): RootdSettings =
+    copy(tiles = if (tile in tiles) tiles - tile else tiles + tile)
+
+fun RootdSettings.unhide(key: String): RootdSettings = copy(hidden = hidden - key)

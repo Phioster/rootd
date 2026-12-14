@@ -42,14 +42,14 @@ import org.phioster.rootd.ui.theme.Term
 private const val MAX_SUGGESTIONS = 4
 
 /** The only place that knows the `:commands`; add new ones here. Returns whether the command did something. */
-private val commands: Map<String, () -> Boolean> = mapOf(
+private fun commandTable(openSettings: () -> Unit): Map<String, () -> Boolean> = mapOf(
     "crash" to { triggerCrash(loop = false); true },
     "crashloop" to { triggerCrash(loop = true); true },
-    "settings" to { false }, // Task 9 wires this to the settings screen.
+    "settings" to { openSettings(); true },
 )
 
-/** Runs the `:command` [name]; false for unknown commands or ones without a target yet. */
-fun runPromptCommand(name: String): Boolean = commands[name]?.invoke() ?: false
+/** Runs the `:command` [name]; false for unknown commands. [openSettings] shows the settings screen. */
+fun runPromptCommand(name: String, openSettings: () -> Unit): Boolean = commandTable(openSettings)[name]?.invoke() ?: false
 
 @Composable
 fun PromptLine(

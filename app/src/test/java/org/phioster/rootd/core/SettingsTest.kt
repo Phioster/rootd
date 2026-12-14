@@ -34,4 +34,31 @@ class SettingsTest {
         s = s.toggleDock("a"); assertEquals(emptyList<String>(), s.dock)
         s = RootdSettings(dock = listOf("1", "2", "3", "4", "5")).toggleDock("6"); assertEquals(5, s.dock.size)
     }
+
+    @Test fun moveDockSwapsAndClampsAtEnds() {
+        val s = RootdSettings(dock = listOf("a", "b", "c"))
+        assertEquals(listOf("b", "a", "c"), s.moveDock("b", -1).dock)
+        assertEquals(listOf("a", "c", "b"), s.moveDock("b", 1).dock)
+        assertEquals(s, s.moveDock("a", -1)); assertEquals(s, s.moveDock("c", 1)); assertEquals(s, s.moveDock("x", 1))
+    }
+
+    @Test fun moveTileSwapsAndClampsAtEnds() {
+        val s = RootdSettings(tiles = listOf(TileId.CLOCK, TileId.RAM, TileId.DATE))
+        assertEquals(listOf(TileId.RAM, TileId.CLOCK, TileId.DATE), s.moveTile(TileId.RAM, -1).tiles)
+        assertEquals(listOf(TileId.CLOCK, TileId.DATE, TileId.RAM), s.moveTile(TileId.RAM, 1).tiles)
+        assertEquals(s, s.moveTile(TileId.CLOCK, -1)); assertEquals(s, s.moveTile(TileId.DATE, 1))
+        assertEquals(s, s.moveTile(TileId.WEATHER, 1))
+    }
+
+    @Test fun toggleTileRemovesOrAppends() {
+        val s = RootdSettings(tiles = listOf(TileId.CLOCK, TileId.RAM))
+        assertEquals(listOf(TileId.CLOCK), s.toggleTile(TileId.RAM).tiles)
+        assertEquals(listOf(TileId.CLOCK, TileId.RAM, TileId.DATE), s.toggleTile(TileId.DATE).tiles)
+    }
+
+    @Test fun unhideRemovesOnlyThatKey() {
+        val s = RootdSettings(hidden = setOf("a", "b")).unhide("a")
+        assertEquals(setOf("b"), s.hidden)
+        assertEquals(s, s.unhide("zzz"))
+    }
 }

@@ -17,7 +17,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +54,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import org.phioster.rootd.data.StatusSnapshot
 import org.phioster.rootd.ui.drawer.AppDrawer
+import org.phioster.rootd.ui.settings.SettingsScreen
+import org.phioster.rootd.ui.settings.rememberHomeRole
 import org.phioster.rootd.ui.theme.Term
 
 private val SwipeThreshold = 64.dp
@@ -60,7 +64,12 @@ private const val NOT_FOUND_MS = 2000L
 
 /** First version of the home screen: swipe up or tap the hint for the drawer. */
 @Composable
-fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
+fun HomeScreen(
+    drawerOpen: Boolean,
+    onDrawerOpenChange: (Boolean) -> Unit,
+    settingsOpen: Boolean,
+    onSettingsOpenChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val app = context.applicationContext as RootdApp
     val store = app.settingsStore
@@ -101,11 +110,17 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
 
     val thresholdPx = with(LocalDensity.current) { SwipeThreshold.toPx() }
     val setDrawerOpen by rememberUpdatedState(onDrawerOpenChange)
+    val setSettingsOpen by rememberUpdatedState(onSettingsOpenChange)
+    val homeRole = rememberHomeRole()
 
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
+                // Long press on a free spot; dock tiles and the prompt consume their own presses first.
+                .pointerInput(Unit) {
+                    detectTapGestures(onLongPress = { setSettingsOpen(true) })
+                }
                 .pointerInput(thresholdPx) {
                     var dragged = 0f
                     var fired = false
@@ -148,6 +163,24 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
+                if (!homeRole.held) {
+                    Row(
+                        Modifier.padding(bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "> rootd is not the home app  ",
+                            color = Term.InkDim,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            "[set]",
+                            color = Term.Ink,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.clickable { homeRole.request() },
+                        )
+                    }
+                }
                 Dock(
                     apps = dockApps,
                     icons = app.iconCache,
@@ -158,7 +191,7 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                 PromptLine(
                     apps = apps,
                     hidden = settings.hidden,
-                    active = !drawerOpen,
+                    active = !drawerOpen && !settingsOpen,
                     onAction = { action ->
                         when (action) {
                             is PromptAction.Launch -> launchApp(action.app)
@@ -166,7 +199,7 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                             PromptAction.None -> Unit
                         }
                     },
-                    onCommand = ::runPromptCommand,
+                    onCommand = { name -> runPromptCommand(name) { setSettingsOpen(true) } },
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
                 Text(
@@ -198,6 +231,15 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                     store.update { s -> s.copy(hidden = if (a.key in s.hidden) s.hidden - a.key else s.hidden + a.key) }
                 },
                 onClose = { setDrawerOpen(false) },
+            )
+        }
+
+        if (settingsOpen) {
+            SettingsScreen(
+                settings = settings,
+                apps = apps,
+                onChange = { change -> store.update(change) },
+                onClose = { setSettingsOpen(false) },
             )
         }
     }

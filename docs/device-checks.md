@@ -62,3 +62,13 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] Update von einem früheren Build, bei dem die Benachrichtigung schon gefragt wurde: Standort wird einmalig gefragt.
 - [ ] Flugmodus an und Wetterkachel antippen: `--°` oder der alte Wert, nichts hängt, kein Absturz.
 - [ ] Wetterwert bleibt nach App-Neustart erhalten (gespeicherter Wert) und wird frühestens nach 30 Minuten automatisch erneuert.
+
+## Task 9
+
+- [ ] Langer Druck auf eine freie Stelle der Startseite öffnet die Einstellungen; langer Druck auf eine Dock-Kachel öffnet sie nicht (nur die Entfernen-Rückfrage). Wischen nach oben/unten funktioniert weiter.
+- [ ] `:settings` in der Befehlszeile öffnet die Einstellungen; Zurück-Taste schließt sie, ohne RootD zu beenden; Home-Taste (bei offenen Einstellungen) schließt sie ebenfalls.
+- [ ] Jede Einstellung ändern: Palette (aktive hervorgehoben), Kacheln ein/aus und `[↑]`/`[↓]`, Deckkraft, Dock-Reihenfolge und `[x]`, Drawer-Icons, versteckte App mit `[show]` zurückholen.
+- [ ] RootD über die Einstellungen der App zwangsbeenden und neu öffnen: alle Änderungen sind erhalten.
+- [ ] Nicht als Start-App gesetzt: Zeile `> rootd is not the home app  [set]` über dem Dock; Tipp darauf (oder `[set as home app]`) öffnet den System-Dialog. Nach Bestätigung verschwindet die Zeile sofort.
+- [ ] RootD als Start-App gesetzt: Home-Taste/Geste führt aus jeder App zurück zu RootD, die Übersicht der letzten Apps funktioniert.
+- [ ] Abschnitt `system`: `fallback: <package>` zeigt ein anderes Launcher-Paket (oder rot `fallback: none found`); `[last crash]` zeigt `no crash recorded` bzw. den letzten Absturztext; unten steht `rootd <version>`.

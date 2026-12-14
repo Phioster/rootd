@@ -28,6 +28,7 @@ import org.phioster.rootd.crash.showCrashNotification
 
 class MainActivity : ComponentActivity() {
     private var drawerOpen by mutableStateOf(false)
+    private var settingsOpen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,12 +37,20 @@ class MainActivity : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
-        // A launcher never closes on Back; the drawer registers its own handler above this one.
-        onBackPressedDispatcher.addCallback(this) { drawerOpen = false }
+        // A launcher never closes on Back; drawer and settings register their own handlers above this one.
+        onBackPressedDispatcher.addCallback(this) { settingsOpen = false; drawerOpen = false }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
             RootdTheme(paletteById(settings.paletteId), settings.tileAlpha) {
-                HomeScreen(drawerOpen = drawerOpen, onDrawerOpenChange = { drawerOpen = it })
+                HomeScreen(
+                    drawerOpen = drawerOpen,
+                    onDrawerOpenChange = { drawerOpen = it },
+                    settingsOpen = settingsOpen,
+                    onSettingsOpenChange = { open ->
+                        settingsOpen = open
+                        if (open) drawerOpen = false
+                    },
+                )
             }
         }
     }
@@ -66,8 +75,9 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (isRetry(intent)) retryRootd(this)
-        // Home pressed while RootD is in front: back to the bare home screen (settings follow in task 9).
+        // Home pressed while RootD is in front: back to the bare home screen.
         drawerOpen = false
+        settingsOpen = false
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true
