@@ -2,7 +2,11 @@ package org.phioster.rootd.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.stopScroll
@@ -31,6 +35,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -239,7 +245,6 @@ fun HomePager(
  * [onItemLongPress] is the hook for the edit mode; null, a long press on an item does nothing: no launch
  * on release, no haptic, and never the home menu (the item takes the press).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeGridPage(
     page: Int,
@@ -270,12 +275,9 @@ fun HomeGridPage(
                     is AppItem -> {
                         val app = appFor(item.appKey)
                         Box(
-                            place.combinedClickable(
-                                onClick = { if (app != null) onLaunch(app) },
-                                // Never null: without a long-press handler a held press launches on release.
-                                // No haptic until the edit mode's hook is there: it does nothing yet.
-                                onLongClick = onItemLongPress?.let { hook -> { hook(item) } } ?: {},
-                                hapticFeedbackEnabled = onItemLongPress != null,
+                            place.itemPress(
+                                onTap = { if (app != null) onLaunch(app) },
+                                onLongPress = { onItemLongPress?.invoke(item) },
                             ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -286,6 +288,29 @@ fun HomeGridPage(
                 }
             }
         }
+    }
+}
+
+/**
+ * An item's press: the usual press indication, a tap, and a long press that always ends the gesture, so a
+ * held finger never launches on release. Not `combinedClickable`: that one vibrates on every long click,
+ * and here the long press does nothing until the edit mode's hook is set (the hook brings its own haptic).
+ */
+private fun Modifier.itemPress(onTap: () -> Unit, onLongPress: () -> Unit): Modifier = composed {
+    val interaction = remember { MutableInteractionSource() }
+    val latestTap by rememberUpdatedState(onTap)
+    val latestLongPress by rememberUpdatedState(onLongPress)
+    indication(interaction, LocalIndication.current).pointerInput(interaction) {
+        detectTapGestures(
+            onPress = { at ->
+                val press = PressInteraction.Press(at)
+                interaction.emit(press)
+                val released = tryAwaitRelease()
+                interaction.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+            },
+            onLongPress = { latestLongPress() },
+            onTap = { latestTap() },
+        )
     }
 }
 
