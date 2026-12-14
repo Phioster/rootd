@@ -4,3 +4,4 @@ core/Settings.kt
 core/CrashGuard.kt
 core/Format.kt
 core/Weather.kt
+core/IconMask.kt

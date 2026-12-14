@@ -20,13 +20,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.phioster.rootd.core.AppEntry
+import org.phioster.rootd.core.averageColor
+import org.phioster.rootd.core.iconMask
 
 /**
- * A rendered app icon. [monochrome] = [bitmap] is the untinted monochrome layer (only its alpha counts);
+ * A rendered app icon. [monochrome] = [bitmap] is an alpha mask, the app's monochrome layer or one derived
+ * from its colour icon (only its alpha counts);
  * draw it with `ColorFilter.tint(accent)`, so a palette change needs no reload. Otherwise full colour.
  */
 class AppIcon(val bitmap: ImageBitmap, val monochrome: Boolean)
@@ -64,7 +68,8 @@ class IconCache(context: Context) {
 
     /**
      * The icon of [app], rendered off the main thread; null when there is none. With [preferMonochrome]
-     * the monochrome layer of an adaptive icon (API 33+) is used where the app has one, else full colour.
+     * the monochrome layer of an adaptive icon (API 33+) is used where the app has one, else a mask derived
+     * from the colour icon; full colour only if that fails, or without [preferMonochrome].
      */
     suspend fun icon(app: AppEntry, preferMonochrome: Boolean): AppIcon? {
         val key = cacheKey(app, preferMonochrome)
@@ -77,7 +82,8 @@ class IconCache(context: Context) {
                 val info = launcherApps.resolveActivity(intent, Process.myUserHandle()) ?: return@runCatching null
                 val drawable = info.getIcon(appContext.resources.displayMetrics.densityDpi)
                 val mono = if (preferMonochrome && Build.VERSION.SDK_INT >= 33) monochromeOf(drawable) else null
-                mono?.let { AppIcon(it.asImageBitmap(), monochrome = true) }
+                val mask = mono ?: if (preferMonochrome) derivedMaskOf(drawable) else null
+                mask?.let { AppIcon(it.asImageBitmap(), monochrome = true) }
                     ?: AppIcon(drawable.toBitmap(sizePx, sizePx).asImageBitmap(), monochrome = false)
             }.onFailure { Log.w(TAG, "no icon for ${app.key}", it) }.getOrNull()?.also { cache.put(key, it) }
         }
@@ -102,6 +108,57 @@ class IconCache(context: Context) {
         bitmap.recycle()
         mask.takeIf { it.hasVisiblePixel() } ?: run { mask.recycle(); null }
     }.onFailure { Log.w(TAG, "monochrome layer failed", it) }.getOrNull()
+
+    /**
+     * For an icon without a monochrome layer: an ALPHA_8 mask derived from its colours ([iconMask]), or null
+     * on any failure (the caller then keeps the colour icon). Adaptive icons give their foreground layer
+     * (cropped like the monochrome layer) plus the average colour of their background layer; any other
+     * icon is rendered whole, without a background.
+     */
+    private fun derivedMaskOf(drawable: Drawable): Bitmap? = runCatching {
+        val adaptive = drawable as? AdaptiveIconDrawable
+        val pixels: IntArray
+        val background: Int?
+        if (adaptive != null) {
+            val foreground = adaptive.foreground ?: return@runCatching null
+            pixels = renderLayer(foreground)
+            background = adaptive.background?.let { averageColor(renderLayer(it)) }
+        } else {
+            pixels = render(drawable, 0)
+            background = null
+        }
+        val alpha = iconMask(pixels, sizePx, sizePx, background)
+        val mask = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ALPHA_8)
+        // One byte per pixel; rows may be padded, so copy them to the bitmap's own row length.
+        val rowBytes = mask.rowBytes
+        val bytes = if (rowBytes == sizePx) alpha else ByteArray(rowBytes * sizePx).also { padded ->
+            for (y in 0 until sizePx) System.arraycopy(alpha, y * sizePx, padded, y * rowBytes, sizePx)
+        }
+        mask.copyPixelsFromBuffer(ByteBuffer.wrap(bytes))
+        mask
+    }.onFailure { Log.w(TAG, "derived mask failed", it) }.getOrNull()
+
+    /** An adaptive layer, cropped to its inner 66 of 108 dp like [monochromeOf]. */
+    private fun renderLayer(layer: Drawable): IntArray {
+        val canvasPx = sizePx * FULL_DP / GLYPH_DP
+        return render(layer.mutate(), ((canvasPx - sizePx) / 2f).roundToInt())
+    }
+
+    /** [drawable] drawn into a [sizePx] square, its bounds grown by [inset] on every side; unpremultiplied ARGB. */
+    private fun render(drawable: Drawable, inset: Int): IntArray {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val old = drawable.copyBounds()
+        try {
+            drawable.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
+            drawable.draw(Canvas(bitmap))
+        } finally {
+            drawable.bounds = old
+        }
+        val pixels = IntArray(sizePx * sizePx)
+        bitmap.getPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
+        bitmap.recycle()
+        return pixels
+    }
 
     /** Scans row by row with one small buffer and stops at the first pixel that is not fully transparent. */
     private fun Bitmap.hasVisiblePixel(): Boolean {

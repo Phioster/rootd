@@ -162,6 +162,7 @@ Geändert am 2026-12-14 (Entscheidung des Besitzers): Der Drawer ist jetzt ein R
 Spalten (gefüllte quadratische Felder wie im Dock, Name darunter), das Suchfeld steht unten wie
 die Befehlszeile. Die Aktionen nach langem Druck erscheinen als Feld über dem Suchfeld. App-Symbole
 mit einfarbiger Ebene werden in der Akzentfarbe gezeichnet, die übrigen bleiben bunt (abschaltbar).
+Nachtrag (Besitzer, 2026-12-14): Auch Apps ohne einfarbige Ebene werden getönt (aus dem bunten Symbol abgeleitete Maske), und ganz oben schließt Ziehen nach unten den Drawer.
 
 ### 7.5 Befehlszeile
 

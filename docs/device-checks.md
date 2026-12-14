@@ -118,7 +118,9 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Schnell zweimal auf eine App tippen: sie startet nur einmal.
 - [ ] Einstellungen, Abschnitt DRAWER: `ICONS` aus zeigt statt des Rasters eine schlichte Liste `> appname` (eine Spalte, ohne Felder); wieder an zeigt das Raster.
 - [ ] Einfarbige Symbole: Apps mit einfarbigem Symbol (z. B. Google-Apps, Nothing-Apps) erscheinen im Drawer und im Dock in der Akzentfarbe, ähnlich groß wie die weißen Glyphen im bisherigen Drawer (nicht winzig, nicht abgeschnitten).
-- [ ] Apps ohne einfarbiges Symbol bleiben bunt (unverändert). Bitte notieren, wie viele das ungefähr sind und wie es wirkt.
+- [ ] Apps ohne einfarbiges Symbol (z. B. Alexa, Amazon Shopping, Convini, Copilot, Fit, Flaresmith, Gans) erscheinen jetzt ebenfalls in der Akzentfarbe: ein aus dem bunten Symbol abgeleiteter Umriss, kein buntes Symbol und kein leeres Feld mehr. Bitte notieren, welche schlecht erkennbar sind (z. B. nur ein gefüllter Kreis).
+- [ ] Apps, bei denen sich nichts ableiten lässt, zeigen ein halbtransparentes gefülltes Quadrat mit abgerundeten Ecken als Platzhalter; kein Feld ist leer, keines ein voll deckendes Quadrat.
+- [ ] `TINT ICONS` aus: alle Symbole wieder im Original bunt, auch die abgeleiteten.
 - [ ] Palette wechseln: die einfarbigen Symbole nehmen sofort die neue Akzentfarbe an, ohne Nachladen oder Flackern.
 - [ ] Einstellungen, Abschnitt DRAWER: neben `ICONS` der Schalter `TINT ICONS` (an nach frischer Installation und nach Update). Aus: alle Symbole in Drawer und Dock wieder bunt; an: wieder einfarbig.
 
@@ -128,3 +130,15 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Langer Druck auf die Hinweiskarte (`rootd is not your home app yet`): das Menü `home` öffnet sich nicht. Wischen, das auf der Karte beginnt, öffnet weiter Drawer bzw. Benachrichtigungen.
 - [ ] Knöpfe `set as home` und `later` sehen aus wie bisher (36 dp hoch), lassen sich aber auch knapp über oder unter dem Rand antippen.
 - [ ] Eine App mit einfarbigem Symbol aktualisieren (z. B. über den Play Store), während RootD läuft: im Drawer und im Dock erscheint danach das neue Symbol, ohne RootD neu zu starten.
+
+## Drawer: Ziehen zum Schließen
+
+- [ ] Drawer ganz oben, nach unten ziehen: der ganze Drawer folgt dem Finger sofort (nicht erst ab einer Schwelle). Loslassen nach mehr als etwa 1 cm (96 dp) schließt ihn, er gleitet von der gezogenen Stelle aus weiter nach unten, ohne Sprung nach oben.
+- [ ] Nur ein kurzes Stück ziehen und loslassen: der Drawer federt zurück nach oben. Kurz und schnell nach unten wischen: er schließt sich.
+- [ ] Ziehen, dann ohne loszulassen wieder nach oben: der Drawer geht erst ganz zurück nach oben; das Raster scrollt dabei nicht.
+- [ ] Raster weiter unten gescrollt, nach unten wischen: es scrollt normal; erst wenn der Anfang erreicht ist, zieht weiteres Ziehen den Drawer mit.
+- [ ] Ziehen funktioniert, wenn der Finger auf einem Symbol, in der Lücke zwischen zwei Feldern oder auf der leeren Fläche unter wenigen Suchtreffern aufsetzt, auch bei null Treffern. Das Symbol, auf dem der Finger aufsetzte, startet dabei nicht.
+- [ ] Tastatur offen (ins Suchfeld getippt), dann nach unten ziehen: die Tastatur geht zu.
+- [ ] Beim Ziehen nach unten öffnen sich nie die Benachrichtigungen.
+- [ ] Unverändert: Tipp startet die App, langer Druck öffnet das Aktionsfeld (während es offen ist, zieht Ziehen den Drawer nicht), Zurück schließt, das Suchfeld funktioniert, Hochwischen auf dem Startbildschirm öffnet den Drawer.
+- [ ] Drawer per Ziehen schließen und sofort wieder öffnen: er steht ganz oben, nicht verschoben.

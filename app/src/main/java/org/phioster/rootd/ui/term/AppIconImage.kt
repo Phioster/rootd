@@ -16,9 +16,10 @@ import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.ui.theme.Term
 
 /**
- * The icon of [app] at [size], loaded off the main thread through [icons]. With [tint], a monochrome
- * icon is drawn in the palette accent (re-tinted on every palette change, no reload); apps without a
- * monochrome layer, and all apps when [tint] is off, keep their full-colour icon.
+ * The icon of [app] at [size], loaded off the main thread through [icons]. With [tint], every icon is a
+ * mask (the app's monochrome layer or one derived from its colours) drawn in the palette accent
+ * (re-tinted on every palette change, no reload); only when deriving fails, and for all apps when [tint]
+ * is off, the full-colour icon shows. A mask is never drawn without the tint: it would be invisible.
  */
 @Composable
 fun AppIconImage(app: AppEntry, icons: IconCache, tint: Boolean, size: Dp) {

@@ -231,6 +231,7 @@ fun HomeScreen(
                     store.update { s -> s.copy(hidden = if (a.key in s.hidden) s.hidden - a.key else s.hidden + a.key) }
                 },
                 onClose = { setDrawerOpen(false) },
+                closing = transition.targetState != EnterExitState.Visible,
             )
         }
 

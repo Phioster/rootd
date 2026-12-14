@@ -15,7 +15,7 @@ stehen in `docs/device-checks.md`.
 - Dock mit bis zu fünf Apps; leeres Dock wird nicht angezeigt
 - Befehlszeile: App-Suche, sonst Websuche; dazu `:settings`, `:crash` und `:crashloop` (die beiden letzten nur zum Testen des Absturzschutzes)
 - App-Drawer: Wischen nach oben oder Tipp auf den Pfeil ganz unten; Raster mit vier Spalten, Suchfeld unten; je App (langer Druck) Info, Deinstallieren, Dock, Verbergen
-- App-Symbole in Drawer und Dock einfarbig in der Akzentfarbe, wo die App ein einfarbiges Symbol mitbringt (Android 13+); sonst bunt; abschaltbar
+- App-Symbole in Drawer und Dock einfarbig in der Akzentfarbe: das einfarbige Symbol der App (Android 13+), sonst ein aus dem bunten Symbol abgeleiteter Umriss; abschaltbar
 - Homemenü per langem Druck: Einstellungen und Hintergrundbild
 - Neun Farbschemas
 - Einstellungen: Schema, Kacheln, Dock, Drawer-Symbole und Einfärbung, verborgene Apps, Standard-Start-App, letzter Absturz
