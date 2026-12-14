@@ -37,3 +37,13 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] Langer Druck auf eine App: `[info] [uninstall] [to dock] [hide]` klappt darunter auf; `[info]` und `[uninstall]` öffnen die Systemdialoge.
 - [ ] `[hide]`: die App verschwindet aus der Liste, ist über die Suche wiederzufinden und zeigt dort `[show]`.
 - [ ] Nach unten wischen auf dem Startbildschirm: öffnet sich die Benachrichtigungsleiste? Falls nein, melden (dann fliegen Geste und Berechtigung `EXPAND_STATUS_BAR` wieder raus).
+
+## Task 7
+
+- [ ] Vier Apps über den Drawer (langer Druck, `[to dock]`) ans Dock legen: sie erscheinen gleichmäßig verteilt als quadratische Felder mit Symbol; bei leerem Dock steht `> dock empty: long-press an app in the drawer`.
+- [ ] Tipp auf ein Dock-Symbol startet die App; langer Druck zeigt darunter `[from dock]`, Tipp darauf entfernt sie aus dem Dock.
+- [ ] `spo` in die Befehlszeile tippen: darüber erscheinen bis zu vier Treffer, der erste mit `▸`; Enter öffnet Spotify; ein Tipp auf einen Treffer startet ihn. Danach ist das Feld leer und die Tastatur zu.
+- [ ] `wetter morgen` + Enter öffnet die Websuche (Fallback: Google im Browser).
+- [ ] Die Tastatur verdeckt die Befehlszeile nicht; ohne Eingabe zeigt das Feld `_`.
+- [ ] Ein nicht startbarer Dock- oder Prompt-Treffer zeigt kurz `> app not found`.
+- [ ] `:crash` öffnet den Nothing-Launcher; RootD danach erneut öffnen startet normal. `:crashloop` siehe Task 4 (Rückfall-Prüfungen sind jetzt prüfbar). `:xyz` und `:settings` leeren nur das Feld.

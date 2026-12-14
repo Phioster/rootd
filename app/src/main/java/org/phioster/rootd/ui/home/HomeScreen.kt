@@ -1,7 +1,10 @@
 package org.phioster.rootd.ui.home
 
 import android.annotation.SuppressLint
+import android.app.SearchManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -14,6 +17,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +39,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.phioster.rootd.RootdApp
+import org.phioster.rootd.core.AppEntry
+import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.toggleDock
 import org.phioster.rootd.ui.drawer.AppDrawer
 import org.phioster.rootd.ui.theme.Term
@@ -62,6 +68,10 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
             showNotFound = false
         }
     }
+
+    val launchApp = { a: AppEntry -> if (!repo.launch(a)) notFoundTick++ }
+    val visibleApps = remember(apps, settings.hidden) { apps.filter { it.key !in settings.hidden } }
+    val dockApps = remember(apps, settings.dock) { settings.dock.mapNotNull { k -> apps.firstOrNull { it.key == k } } }
 
     val thresholdPx = with(LocalDensity.current) { SwipeThreshold.toPx() }
     val setDrawerOpen by rememberUpdatedState(onDrawerOpenChange)
@@ -91,7 +101,8 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                 .systemBarsPadding()
         ) {
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()
+                    .padding(horizontal = 16.dp).padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (showNotFound) {
@@ -102,6 +113,25 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
+                Dock(
+                    apps = dockApps,
+                    icons = app.iconCache,
+                    onLaunch = launchApp,
+                    onLongPress = { a -> store.update { it.copy(dock = it.dock - a.key) } },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                PromptLine(
+                    apps = visibleApps,
+                    onAction = { action ->
+                        when (action) {
+                            is PromptAction.Launch -> launchApp(action.app)
+                            is PromptAction.WebSearch -> webSearch(context, action.query)
+                            PromptAction.None -> Unit
+                        }
+                    },
+                    onCommand = ::runPromptCommand,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
                 Text(
                     "︿ apps",
                     color = Term.InkDim,
@@ -123,7 +153,7 @@ fun HomeScreen(drawerOpen: Boolean, onDrawerOpenChange: (Boolean) -> Unit) {
                 hidden = settings.hidden,
                 showIcons = settings.drawerIcons,
                 dock = settings.dock,
-                onLaunch = { if (!repo.launch(it)) notFoundTick++ },
+                onLaunch = launchApp,
                 onInfo = { repo.openInfo(it) },
                 onUninstall = { repo.uninstall(it) },
                 onToggleDock = { a -> store.update { it.toggleDock(a.key) } },
@@ -143,4 +173,15 @@ private fun expandNotifications(context: Context) {
         val statusBar = context.getSystemService("statusbar") ?: return
         statusBar.javaClass.getMethod("expandNotificationsPanel").invoke(statusBar)
     }.onFailure { Log.w("HomeScreen", "could not expand notifications", it) }
+}
+
+private fun webSearch(context: Context, query: String) {
+    val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(search) }.onFailure {
+        val url = "https://www.google.com/search?q=" + Uri.encode(query)
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(view) }
+            .onFailure { Log.w("HomeScreen", "no app for web search", it) }
+    }
 }

@@ -1,6 +1,7 @@
 package org.phioster.rootd.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PromptActionTest {
@@ -13,4 +14,9 @@ class PromptActionTest {
         assertEquals(PromptAction.WebSearch("wetter morgen"), resolvePrompt("  wetter morgen ", emptyList()))
 
     @Test fun blankDoesNothing() = assertEquals(PromptAction.None, resolvePrompt("   ", listOf(spotify)))
+
+    @Test fun colonCommands() {
+        assertEquals("crash", parseCommand(" :crash ")); assertEquals("crashloop", parseCommand(":CrashLoop"))
+        assertNull(parseCommand("crash")); assertNull(parseCommand(":")); assertNull(parseCommand(""))
+    }
 }
