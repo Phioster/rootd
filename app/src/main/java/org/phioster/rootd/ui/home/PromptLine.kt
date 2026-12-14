@@ -59,6 +59,7 @@ fun PromptLine(
     modifier: Modifier = Modifier,
     hidden: Set<String> = emptySet(),
     active: Boolean = true,
+    resetKey: Int = 0,
 ) {
     var query by remember { mutableStateOf("") }
     val ranked = remember(query, apps, hidden) { rankApps(query, apps, hidden) }
@@ -82,6 +83,10 @@ fun PromptLine(
             keyboard?.hide()
             focus.clearFocus()
         }
+    }
+    // A new [resetKey] (Home pressed while already home) empties the line and closes the keyboard.
+    LaunchedEffect(resetKey) {
+        if (resetKey != 0) finish()
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {

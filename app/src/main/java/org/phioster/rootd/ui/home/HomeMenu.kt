@@ -29,9 +29,10 @@ private class HomeMenuEntry(val label: String, val action: () -> Unit)
 private fun homeMenuEntries(context: Context, openSettings: () -> Unit): List<HomeMenuEntry> = listOf(
     HomeMenuEntry("settings", openSettings),
     HomeMenuEntry("wallpaper") {
-        // LocalContext is the activity here, so no NEW_TASK flag is needed.
         runCatching {
-            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null))
+            context.startActivity(
+                Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }.onFailure { Log.w("HomeMenu", "could not start wallpaper chooser", it) }
     },
 )

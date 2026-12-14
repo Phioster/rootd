@@ -35,13 +35,14 @@ private val TileSize = 56.dp
 private val IconSize = 32.dp
 
 /**
- * One row of dock apps. A tap launches. A long press shows an inline `[from dock]` under the row;
+ * One row of dock apps, one slot per dock entry. A null slot (app list still loading) is an empty tile,
+ * so the layout does not jump. A tap launches. A long press shows an inline `[from dock]` under the row;
  * tapping that calls [onLongPress] (the confirmed removal), so no dialog is needed.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Dock(
-    apps: List<AppEntry>,
+    apps: List<AppEntry?>,
     icons: IconCache,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
@@ -61,18 +62,22 @@ fun Dock(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             apps.forEach { app ->
-                Box(
-                    Modifier
-                        .size(TileSize)
-                        .border(1.dp, Term.InkFaint, RectangleShape)
-                        .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
-                        .combinedClickable(
+                val tile = Modifier
+                    .size(TileSize)
+                    .border(1.dp, Term.InkFaint, RectangleShape)
+                    .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+                if (app == null) {
+                    Box(tile)
+                } else {
+                    Box(
+                        tile.combinedClickable(
                             onClick = { confirm = null; onLaunch(app) },
                             onLongClick = { confirm = if (confirm == app) null else app },
                         ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    DockIcon(app, icons)
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DockIcon(app, icons)
+                    }
                 }
             }
         }

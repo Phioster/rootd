@@ -73,6 +73,7 @@ fun HomeScreen(
     onSettingsOpenChange: (Boolean) -> Unit,
     menuOpen: Boolean,
     onMenuOpenChange: (Boolean) -> Unit,
+    promptResetTick: Int = 0,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as RootdApp
@@ -92,7 +93,8 @@ fun HomeScreen(
     }
 
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) notFoundTick++ }
-    val dockApps = remember(apps, settings.dock) { settings.dock.mapNotNull { k -> apps.firstOrNull { it.key == k } } }
+    // One slot per dock key; null while the app list is still loading, so the dock keeps its size.
+    val dockApps = remember(apps, settings.dock) { settings.dock.map { k -> apps.firstOrNull { it.key == k } } }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     var snapshot by remember { mutableStateOf<StatusSnapshot?>(null) }
@@ -209,6 +211,7 @@ fun HomeScreen(
                         }
                     },
                     onCommand = { name -> runPromptCommand(name) { setSettingsOpen(true) } },
+                    resetKey = promptResetTick,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
                 Text(
