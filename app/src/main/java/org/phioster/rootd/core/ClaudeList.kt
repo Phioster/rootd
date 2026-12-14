@@ -121,13 +121,13 @@ data class TermuxOutcome(val exitCode: Int?, val err: Int?, val errmsg: String?,
 fun claudeProblem(termuxInstalled: Boolean, permissionGranted: Boolean, outcome: TermuxOutcome?): ClaudeProblem? {
     if (!termuxInstalled) return ClaudeProblem.TERMUX_MISSING
     if (!permissionGranted) return ClaudeProblem.PERMISSION
-    if (outcome == null) return ClaudeProblem.NO_ANSWER
+    if (outcome == null) return null // nothing asked yet: no problem known
     val msg = outcome.errmsg.orEmpty()
     if (msg.contains("allow-external-apps")) return ClaudeProblem.EXTERNAL_APPS
-    if (outcome.timedOut) return ClaudeProblem.NO_ANSWER
     val scriptGone = outcome.exitCode == 126 || outcome.exitCode == 127 ||
         (msg.contains("rootd-claude") && listOf("not found", "No such file", "not a regular file", "does not exist").any { msg.contains(it) })
     if (scriptGone) return ClaudeProblem.SCRIPT_MISSING
+    if (outcome.timedOut) return ClaudeProblem.NO_ANSWER
     if (outcome.exitCode == 0 && decodeClaudeList(outcome.stdout) != null) return null
     return ClaudeProblem.FAILED
 }

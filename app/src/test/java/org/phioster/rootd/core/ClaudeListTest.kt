@@ -121,6 +121,7 @@ class ClaudeListTest {
         assertEquals("12 run", claudeTileText(12, null))
         for (p in ClaudeProblem.values()) assertEquals("setup", claudeTileText(3, p))
         assertEquals("?", claudeTileText(0, null, agentsKnown = false))
+        assertEquals("?", claudeTileText(3, null, agentsKnown = false))
         assertEquals("setup", claudeTileText(0, ClaudeProblem.FAILED, agentsKnown = false))
     }
 
@@ -140,11 +141,22 @@ class ClaudeListTest {
             claudeProblem(true, true, o(null, "/home/.local/bin/rootd-claude: No such file or directory")),
         )
         assertEquals(ClaudeProblem.NO_ANSWER, claudeProblem(true, true, o(null, null, null, true)))
-        assertEquals(ClaudeProblem.NO_ANSWER, claudeProblem(true, true, null))
+        assertNull(claudeProblem(true, true, null))
         assertEquals(ClaudeProblem.FAILED, claudeProblem(true, true, o(0, out = "garbage")))
         assertEquals(ClaudeProblem.FAILED, claudeProblem(true, true, o(0, out = null)))
         assertEquals(ClaudeProblem.FAILED, claudeProblem(true, true, o(1)))
         assertNull(claudeProblem(true, true, o()))
+        for (m in listOf("rootd-claude: not a regular file", "rootd-claude: not found", "rootd-claude does not exist")) {
+            assertEquals(m, ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(null, m)))
+        }
+        // order: external-apps, then script missing, then timeout
+        assertEquals(ClaudeProblem.EXTERNAL_APPS, claudeProblem(true, true, o(127, "allow-external-apps", timedOut = true)))
+        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(127, timedOut = true)))
+        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(null, "rootd-claude: not found", timedOut = true)))
+        assertEquals(ClaudeProblem.NO_ANSWER, claudeProblem(true, true, o(0, timedOut = true)))
+        // a Termux-side error without a matching message
+        assertEquals(ClaudeProblem.FAILED, claudeProblem(true, true, o(null, null, null, false, err = 1)))
+        assertEquals(ClaudeProblem.FAILED, claudeProblem(true, true, o(null, "boom", null, false, err = 2)))
     }
 
     // acks
