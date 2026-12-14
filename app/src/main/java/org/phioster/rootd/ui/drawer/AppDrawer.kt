@@ -286,8 +286,9 @@ fun AppDrawer(
                     isHidden = app.key in hidden,
                     onInfo = { actionKey = null; onInfo(app) },
                     onUninstall = { actionKey = null; onUninstall(app) },
-                    onToggleDock = { onToggleDock(app) },
-                    onToggleHidden = { onToggleHidden(app) },
+                    // Every action closes the panel; [info] and [uninstall] also leave the drawer.
+                    onToggleDock = { actionKey = null; onToggleDock(app) },
+                    onToggleHidden = { actionKey = null; onToggleHidden(app) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = Margin, end = Margin, bottom = Margin + SearchHeight + Gap),
