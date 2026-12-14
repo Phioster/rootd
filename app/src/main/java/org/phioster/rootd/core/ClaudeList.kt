@@ -15,6 +15,8 @@ data class ClaudeEntry(
     val running: Boolean,
     /** The active session waits for the owner (`wait` in the list; missing = false). */
     val waiting: Boolean = false,
+    /** The name from `~/.claude-sessions` where the list shows another title (`alias`; missing = ""). */
+    val alias: String = "",
 )
 
 /** [agentsKnown] false: the script could not tell what runs, so every `running` is unknown (and false). */
@@ -38,6 +40,7 @@ private fun decodeEntry(o: JSONObject): ClaudeEntry? {
         lastUsed = (o.opt("last") as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
         running = o.opt("running") as? Boolean ?: false,
         waiting = o.opt("wait") as? Boolean ?: false,
+        alias = o.str("alias") ?: "",
     )
 }
 
@@ -76,11 +79,14 @@ const val CLAUDE_SHORT_ROWS = 6
 
 private fun folderName(dir: String): String = dir.trimEnd('/').substringAfterLast('/')
 
-/** Case-insensitive match on title or folder name; a blank query keeps everything. */
+/** Case-insensitive match on title, alias (the map's name) or folder name; a blank query keeps everything. */
 fun claudeFilter(entries: List<ClaudeEntry>, query: String): List<ClaudeEntry> {
     val q = query.trim()
     if (q.isEmpty()) return entries
-    return entries.filter { it.title.contains(q, ignoreCase = true) || folderName(it.dir).contains(q, ignoreCase = true) }
+    return entries.filter {
+        it.title.contains(q, ignoreCase = true) || it.alias.contains(q, ignoreCase = true) ||
+            folderName(it.dir).contains(q, ignoreCase = true)
+    }
 }
 
 /** "waiting" | "running" | "pinned" | "new" | relative time | "" */
@@ -123,6 +129,8 @@ enum class ClaudeProblem(val line: String) {
     PERMISSION("termux permission missing"),
     EXTERNAL_APPS("termux: open termux, run termux-reload-settings"),
     SCRIPT_MISSING("run termux/install.sh in termux"),
+    /** The script ran and said `claude missing` or `jq missing`. */
+    TOOL_MISSING("claude or jq missing in termux"),
     NO_ANSWER("termux did not answer"),
     FAILED("claude list failed"),
 }
@@ -135,7 +143,9 @@ fun claudeProblem(termuxInstalled: Boolean, permissionGranted: Boolean, outcome:
     if (outcome == null) return null // nothing asked yet: no problem known
     val msg = outcome.errmsg.orEmpty()
     if (msg.contains("allow-external-apps")) return ClaudeProblem.EXTERNAL_APPS
-    val scriptGone = outcome.exitCode == 126 || outcome.exitCode == 127 ||
+    if (decodeClaudeAck(outcome.stdout).error in TOOL_ERRORS) return ClaudeProblem.TOOL_MISSING
+    // 126/127 is a missing script only when it printed nothing: a script that ran answers with its own text.
+    val scriptGone = ((outcome.exitCode == 126 || outcome.exitCode == 127) && outcome.stdout.isNullOrBlank()) ||
         (msg.contains("rootd-claude") && listOf("not found", "No such file", "not a regular file", "does not exist").any { msg.contains(it) })
     if (scriptGone) return ClaudeProblem.SCRIPT_MISSING
     if (outcome.timedOut) return ClaudeProblem.NO_ANSWER
@@ -153,7 +163,11 @@ fun decodeClaudeAck(text: String?): ClaudeAck {
     return ClaudeAck(ok, o.str("state"), o.str("key"), o.str("error"))
 }
 
+/** The script's own answers for a missing tool (`{"ok":false,"error":…}`). */
+private val TOOL_ERRORS = setOf("claude missing", "jq missing")
+
 fun claudeStartMessage(ack: ClaudeAck): String? = if (ack.ok) null else when (ack.error) {
+    in TOOL_ERRORS -> ClaudeProblem.TOOL_MISSING.line
     "unsaved" -> "never used: long press, terminal"
     "copy" -> "claude made a copy, stopped it"
     "agents" -> "claude not answering"
@@ -166,6 +180,7 @@ fun claudeStartMessage(ack: ClaudeAck): String? = if (ack.ok) null else when (ac
 fun claudeNewMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (ack.ok) null else if (timedOut) {
     "still creating, check the list"
 } else when (ack.error) {
+    in TOOL_ERRORS -> ClaudeProblem.TOOL_MISSING.line
     "exists" -> "a folder with that name exists"
     "name" -> "name needs letters or digits"
     "noid" -> "started, but not listed yet"

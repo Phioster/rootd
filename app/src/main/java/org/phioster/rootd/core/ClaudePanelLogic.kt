@@ -47,7 +47,7 @@ enum class ClaudeFix(val label: String) { GRANT("grant"), RETRY("retry") }
 fun claudeFix(problem: ClaudeProblem): ClaudeFix? = when (problem) {
     ClaudeProblem.PERMISSION -> ClaudeFix.GRANT
     ClaudeProblem.NO_ANSWER, ClaudeProblem.FAILED -> ClaudeFix.RETRY
-    ClaudeProblem.SCRIPT_MISSING, ClaudeProblem.EXTERNAL_APPS, ClaudeProblem.TERMUX_MISSING -> null
+    ClaudeProblem.SCRIPT_MISSING, ClaudeProblem.TOOL_MISSING, ClaudeProblem.EXTERNAL_APPS, ClaudeProblem.TERMUX_MISSING -> null
 }
 
 /** The tile's value; running sessions are counted only from a list received in this process. */

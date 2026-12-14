@@ -134,8 +134,9 @@ class ClaudeListTest {
         assertEquals(ClaudeProblem.TERMUX_MISSING, claudeProblem(false, true, o()))
         assertEquals(ClaudeProblem.PERMISSION, claudeProblem(true, false, o()))
         assertEquals(ClaudeProblem.EXTERNAL_APPS, claudeProblem(true, true, o(null, "RUN_COMMAND requires allow-external-apps = true")))
-        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(127)))
-        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(126)))
+        // a missing script prints nothing (Task 6: 126/127 with output is the script's own failure)
+        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(127, out = null)))
+        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(126, out = "")))
         assertEquals(
             ClaudeProblem.SCRIPT_MISSING,
             claudeProblem(true, true, o(null, "/home/.local/bin/rootd-claude: No such file or directory")),
@@ -151,7 +152,7 @@ class ClaudeListTest {
         }
         // order: external-apps, then script missing, then timeout
         assertEquals(ClaudeProblem.EXTERNAL_APPS, claudeProblem(true, true, o(127, "allow-external-apps", timedOut = true)))
-        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(127, timedOut = true)))
+        assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(127, out = null, timedOut = true)))
         assertEquals(ClaudeProblem.SCRIPT_MISSING, claudeProblem(true, true, o(null, "rootd-claude: not found", timedOut = true)))
         assertEquals(ClaudeProblem.NO_ANSWER, claudeProblem(true, true, o(0, timedOut = true)))
         // a Termux-side error without a matching message
@@ -175,7 +176,7 @@ class ClaudeListTest {
         assertEquals("claude not answering", m("agents"))
         assertEquals("folder is gone", m("dir"))
         assertEquals("session not found", m("unknown"))
-        for (x in listOf("lock", "start", "usage", "jq missing", null)) assertEquals("claude not started", m(x))
+        for (x in listOf("lock", "start", "usage", null)) assertEquals("claude not started", m(x))
     }
 
     @Test fun newMessages() {

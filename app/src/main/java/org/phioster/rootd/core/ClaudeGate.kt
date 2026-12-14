@@ -67,3 +67,15 @@ fun termuxResultId(uri: String?, token: String): Int? {
     if (parts.size != 2 || parts[0] != token) return null
     return parts[1].toIntOrNull()
 }
+
+/** A message for the prompt panel (a failed start, a new project's answer), held until it was shown. */
+data class ClaudeNote(val id: Long, val text: String)
+
+/** Undelivered messages kept at most; the oldest goes first. */
+const val CLAUDE_NOTES_KEPT = 3
+
+/** [note] queued behind the others, the oldest dropped beyond [CLAUDE_NOTES_KEPT]. */
+fun List<ClaudeNote>.plusNote(note: ClaudeNote): List<ClaudeNote> = (this + note).takeLast(CLAUDE_NOTES_KEPT)
+
+/** Without the note [id] (shown); a second call for the same id takes nothing else. */
+fun List<ClaudeNote>.minusNote(id: Long): List<ClaudeNote> = filterNot { it.id == id }
