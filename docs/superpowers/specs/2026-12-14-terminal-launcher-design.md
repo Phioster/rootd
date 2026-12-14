@@ -333,6 +333,20 @@ Philip will die Einstellungen nicht mehr als eine lange Liste. Vorlage: `~/downl
 - Verworfen: Reiter oben (sechs und mehr Namen passen in der Schrift nicht nebeneinander, man müsste seitlich
   wischen); eigene Unterseiten je Bereich (ein Tipp mehr hin und einer zurück).
 
+### 7.12a Hintergrund-Auswahl (entschieden 2026-12-14)
+
+Philip nutzt Sanctumd auf „OLED black" und will dieselbe Wahl im Launcher, damit dessen Flächen zu seinen
+schwarzen Widgets passen (Widgets selbst werden nicht umgefärbt – das hat er abgelehnt). Eigene Themes gibt es
+in RootD nicht.
+
+- Im Bereich `theme` unter der Palettenliste eine Zeile `background` mit drei Knöpfen: `preset`, `OLED black`,
+  `anthracite`. Der gewählte ist gefüllt in Akzentfarbe. Standard `preset` (heutiges Verhalten).
+- `preset`: Hintergrund und Flächen der gewählten Palette. `OLED black`: große Flächen (Drawer, Einstellungen,
+  Auswahllisten, Menühintergrund) echt schwarz, Flächen (Kacheln, Dock, Befehlszeile, Felder) eine Stufe darüber,
+  damit sie nicht verschwinden. `anthracite`: neutrales Dunkelgrau. Die Akzentfarbe bleibt immer die der Palette.
+- Vorlage ist Sanctumds `BackgroundMode` (`~/sanctumd/.../ui/theme/Theme.kt`); gleiche Namen, gleiche Logik.
+- Darunter ein kurzer erklärender Satz wie in Sanctumd.
+
 ### 7.13 Kurze Wege (Regel des Besitzers, 2026-12-14)
 
 Gilt für jede Fläche der App: Ein Feld, Menü oder Modus schließt sich von selbst, sobald die Aktion erledigt ist,
