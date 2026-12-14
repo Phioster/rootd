@@ -169,6 +169,11 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Alles andere wie bisher: die sechs übrigen Kacheln, ihre Reihenfolge und Einstellungen sind unverändert; die Kachel lässt sich in den Einstellungen unter `tiles` aus- und wieder einschalten und bleibt nach einem Neustart so.
 - [ ] In den Einstellungen steht zwischen `home` und `system` eine neue Zeile `claude` mit `3 pinned`; aufgeklappt ist sie noch leer.
 
+### Task 3
+
+- [ ] Erster Start von 0.3.0 (Update über 0.2.0 oder frische Installation, Termux installiert): die Berechtigungsabfrage „Befehle in Termux ausführen“ erscheint, bei einer frischen Installation zusammen mit den anderen Abfragen. Bei späteren Starts kommt sie nicht wieder von selbst.
+- [ ] Die Abfrage verweigern: RootD läuft normal weiter (Seiten, Widgets, Drawer, Dock, Befehlszeile, Einstellungen), kein Absturz, auch nicht beim Zurückkehren auf den Startbildschirm.
+
 ## 0.2.0
 
 Ein Durchgang von oben nach unten, etwa zehn Minuten. Widgets zuerst, weil davon auf dem Gerät noch nichts

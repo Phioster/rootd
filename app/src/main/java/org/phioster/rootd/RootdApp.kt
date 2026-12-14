@@ -23,10 +23,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.phioster.rootd.data.AppRepository
+import org.phioster.rootd.data.ClaudeRepository
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.data.SettingsStore
 import org.phioster.rootd.data.StatusSource
+import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.data.WeatherRepository
 import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
@@ -51,6 +53,11 @@ class RootdApp : Application() {
     val weatherRepository by lazy { WeatherRepository(this, appScope) }
     val statusSource by lazy { StatusSource(this, weatherRepository) }
     val widgetHost by lazy { WidgetHost(this) }
+    val termuxBridge by lazy { TermuxBridge(this, appScope) }
+    /** Created only by a refresh (claude tile on) or the panel; never on the crash-forward path. */
+    val claudeRepository by lazy {
+        ClaudeRepository(File(filesDir, "claude.json"), termuxBridge, settingsStore, appScope)
+    }
 
     private val widgetReleaseStarted = AtomicBoolean(false)
     private val orphansReleased = AtomicBoolean(false)

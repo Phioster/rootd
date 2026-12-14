@@ -8,10 +8,15 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Needed for AlarmClock.ACTION_SHOW_ALARMS (clock and date tiles). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Termux's RUN_COMMAND service runs rootd-claude (claude area). -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <queries>
         <!-- The wallpaper entry of the home menu starts Nothing's picker by its explicit component. -->
         <package android:name="com.nothing.wallpaper" />
+        <!-- The claude area: Termux runs the script; the Claude app is brought to the front. -->
+        <package android:name="com.termux" />
+        <package android:name="com.anthropic.claude" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
@@ -54,5 +59,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Termux's answer to a RUN_COMMAND run, through a PendingIntent made by RootD (not exported). -->
+        <receiver android:name=".data.TermuxResultReceiver" android:exported="false" />
     </application>
 </manifest>

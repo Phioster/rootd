@@ -1,0 +1,213 @@
+package org.phioster.rootd.data
+
+import android.os.SystemClock
+import android.util.Log
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import org.phioster.rootd.core.ClaudeAck
+import org.phioster.rootd.core.ClaudeEntry
+import org.phioster.rootd.core.ClaudeProblem
+import org.phioster.rootd.core.RefreshDecision
+import org.phioster.rootd.core.TermuxOutcome
+import org.phioster.rootd.core.asCached
+import org.phioster.rootd.core.canStartInBackground
+import org.phioster.rootd.core.claudeNewMessage
+import org.phioster.rootd.core.claudeProblem
+import org.phioster.rootd.core.claudeRefreshDecision
+import org.phioster.rootd.core.claudeStartMessage
+import org.phioster.rootd.core.decodeClaudeAck
+import org.phioster.rootd.core.decodeClaudeList
+import org.phioster.rootd.core.mayStartClaude
+import org.phioster.rootd.core.pinnedFolders
+
+/**
+ * [fresh]: [entries] come from a list received in this process (only then can an entry say `running`);
+ * false while the cached list is shown. [agentsKnown] is the fresh list's flag, true while only cached rows
+ * are shown. [starting]: keys whose start is under way (ignored for a second start).
+ */
+data class ClaudeState(
+    val entries: List<ClaudeEntry> = emptyList(),
+    val fresh: Boolean = false,
+    val problem: ClaudeProblem? = null,
+    val loading: Boolean = false,
+    val starting: Set<String> = emptySet(),
+    val agentsKnown: Boolean = true,
+)
+
+/**
+ * The claude list on the app scope: survives activity recreation, gone with the process. The cache file
+ * holds the last good raw list document and is read once, on IO, at the first use of [state]. Call from the
+ * main thread.
+ */
+class ClaudeRepository(
+    private val cacheFile: File,
+    private val bridge: TermuxBridge,
+    private val settingsStore: SettingsStore,
+    private val scope: CoroutineScope,
+) {
+    private val mutable = MutableStateFlow(ClaudeState())
+    val state: StateFlow<ClaudeState> by lazy {
+        readCache()
+        mutable.asStateFlow()
+    }
+
+    private val messageFlow = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 4)
+
+    /** Ready-made text for every failed start or new project; the UI shows it in the prompt panel. */
+    val messages: SharedFlow<String> = messageFlow.asSharedFlow()
+
+    private var lastRunMs: Long? = null
+    private var inFlight = false
+    private var queued = false
+    private val writeLock = Mutex()
+    @Volatile private var latestRaw = ""
+
+    /**
+     * Throttled to one call per 15 s unless forced; one at a time (a forced one during a run follows it).
+     * Without Termux or its permission nothing runs, but [ClaudeState.problem] says what is missing.
+     */
+    fun refresh(force: Boolean = false) {
+        state // the cache is read before the first answer can come
+        val installed = bridge.installed
+        val granted = bridge.permissionGranted
+        if (!installed || !granted) {
+            mutable.update { it.copy(problem = claudeProblem(installed, granted, null)) }
+            return
+        }
+        when (claudeRefreshDecision(SystemClock.elapsedRealtime(), lastRunMs, force, inFlight)) {
+            RefreshDecision.SKIP -> Unit
+            RefreshDecision.QUEUE -> queued = true
+            RefreshDecision.RUN -> runList()
+        }
+    }
+
+    private fun runList() {
+        inFlight = true
+        lastRunMs = SystemClock.elapsedRealtime()
+        mutable.update { it.copy(loading = true) }
+        scope.launch {
+            try {
+                take(bridge.run(listOf("list") + settingsStore.settings.value.pinnedFolders(), LIST_TIMEOUT_MS))
+            } finally {
+                inFlight = false
+                if (queued) {
+                    queued = false
+                    runList() // loading stays true until the queued run has answered too
+                } else {
+                    mutable.update { it.copy(loading = false) }
+                }
+            }
+        }
+    }
+
+    private fun take(outcome: TermuxOutcome) {
+        val doc = if (outcome.exitCode == 0) decodeClaudeList(outcome.stdout) else null
+        if (doc != null) {
+            mutable.update { it.copy(entries = doc.entries, fresh = true, problem = null, agentsKnown = doc.agentsKnown) }
+            writeCache(outcome.stdout.orEmpty())
+        } else {
+            val problem = claudeProblem(bridge.installed, bridge.permissionGranted, outcome) ?: ClaudeProblem.FAILED
+            mutable.update { it.copy(problem = problem) }
+        }
+    }
+
+    /**
+     * Starts [entry] in the background: false when ignored (a start of it is under way, the fresh list says it
+     * runs, or it was never saved — then with its message). A failed start sends its message; a successful
+     * one keeps the key in `starting` until the list forced 2 s later has answered.
+     */
+    fun start(entry: ClaudeEntry): Boolean {
+        if (!entry.canStartInBackground()) {
+            claudeStartMessage(ClaudeAck(ok = false, state = null, key = null, error = "unsaved"))?.let(messageFlow::tryEmit)
+            return false
+        }
+        val now = state.value
+        val freshEntry = if (now.fresh) now.entries.firstOrNull { it.key == entry.key } else null
+        if (!mayStartClaude(entry.key, now.starting, freshEntry)) return false
+        mutable.update { it.copy(starting = it.starting + entry.key) }
+        scope.launch {
+            try {
+                val message = claudeStartMessage(decodeClaudeAck(bridge.run(listOf("start", entry.key), START_TIMEOUT_MS).stdout))
+                if (message != null) {
+                    messageFlow.tryEmit(message)
+                    refresh(force = true)
+                } else {
+                    delay(START_REFRESH_DELAY_MS)
+                    refresh(force = true)
+                    withTimeoutOrNull(2 * LIST_TIMEOUT_MS + 1_000) { mutable.first { !it.loading } }
+                }
+            } finally {
+                mutable.update { it.copy(starting = it.starting - entry.key) }
+            }
+        }
+        return true
+    }
+
+    /** Opens [entry] in a Termux terminal session; false when Termux could not be asked. */
+    fun terminal(entry: ClaudeEntry): Boolean = bridge.openTerminal(listOf("term", entry.key))
+
+    /**
+     * Creates a project folder and starts claude in it. Runs on the app scope, so closing the form that waits
+     * for it changes nothing; a failure also goes to [messages]. A refresh is forced afterwards.
+     */
+    suspend fun newProject(name: String, description: String): ClaudeAck = scope.async {
+        val ack = decodeClaudeAck(bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS).stdout)
+        claudeNewMessage(ack)?.let(messageFlow::tryEmit)
+        refresh(force = true)
+        ack
+    }.await()
+
+    private fun readCache() {
+        scope.launch(Dispatchers.IO) {
+            val text = runCatching { if (cacheFile.exists()) cacheFile.readText() else null }
+                .onFailure { Log.w(TAG, "could not read the claude cache", it) }
+                .getOrNull()
+            val doc = decodeClaudeList(text) ?: return@launch
+            // A fresh answer that came first wins.
+            mutable.update { if (it.fresh) it else it.copy(entries = doc.entries.asCached(), agentsKnown = true) }
+        }
+    }
+
+    /** Writes the newest good answer (not necessarily [raw]: a later one may have overtaken this write). */
+    private fun writeCache(raw: String) {
+        latestRaw = raw
+        scope.launch(Dispatchers.IO) {
+            writeLock.withLock {
+                runCatching {
+                    val tmp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
+                    tmp.writeText(latestRaw)
+                    Files.move(
+                        tmp.toPath(), cacheFile.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
+                    )
+                }.onFailure { Log.e(TAG, "failed to write the claude cache", it) }
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "ClaudeRepository"
+        const val LIST_TIMEOUT_MS = 8_000L
+        const val START_TIMEOUT_MS = 8_000L
+        /** `new` starts claude and waits up to ~3 s for its id: longer than list or start. */
+        const val NEW_TIMEOUT_MS = 30_000L
+        const val START_REFRESH_DELAY_MS = 2_000L
+    }
+}

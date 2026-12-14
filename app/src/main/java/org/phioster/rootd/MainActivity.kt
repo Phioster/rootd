@@ -16,8 +16,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.StartDecision
+import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.decideStart
 import org.phioster.rootd.core.widgetsPausedAtStart
+import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.ui.home.HomeScreen
 import org.phioster.rootd.ui.home.WidgetAddFlow
 import org.phioster.rootd.ui.theme.RootdTheme
@@ -28,6 +30,7 @@ import org.phioster.rootd.crash.crashOnNextStartRequested
 import org.phioster.rootd.crash.findFallback
 import org.phioster.rootd.crash.launchFallback
 import org.phioster.rootd.crash.markPermissionsAsked
+import org.phioster.rootd.crash.markTermuxPermissionAsked
 import org.phioster.rootd.crash.readCrashState
 import org.phioster.rootd.crash.retryRootd
 import org.phioster.rootd.crash.showCrashNotification
@@ -168,6 +171,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         inFront = true
+        // Back on the home screen: the claude list (throttled; a no-op that only notes what is missing
+        // without Termux or its permission). With the tile off the repository is not even created.
+        if (guardPassed) {
+            val app = application as RootdApp
+            if (TileId.CLAUDE in app.settingsStore.settings.value.tiles) app.claudeRepository.refresh()
+        }
     }
 
     override fun onStop() {
@@ -188,13 +197,20 @@ class MainActivity : ComponentActivity() {
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true
 
-    /** One request for every runtime permission, once per install; only reached on a normal start. */
+    /**
+     * One request for every runtime permission, each asked once per install (Termux's with its own mark, so an
+     * install from before 0.3.0 gets it asked once too; only while Termux is installed, since it defines it).
+     * Only reached on a normal start. A permission missing later is asked from the claude panel's `[grant]`.
+     */
     private fun askPermissionsOnce() {
         val missing = listOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ACCESS_COARSE_LOCATION)
             .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty() && markPermissionsAsked(this)) {
-            requestPermissions(missing.toTypedArray(), PERMISSIONS_REQUEST)
-        }
+        val base = if (missing.isNotEmpty() && markPermissionsAsked(this)) missing else emptyList()
+        val termuxMissing = checkSelfPermission(TermuxBridge.PERMISSION) != PackageManager.PERMISSION_GRANTED &&
+            TermuxBridge.isInstalled(this)
+        val termux = if (termuxMissing && markTermuxPermissionAsked(this)) listOf(TermuxBridge.PERMISSION) else emptyList()
+        val ask = base + termux
+        if (ask.isNotEmpty()) requestPermissions(ask.toTypedArray(), PERMISSIONS_REQUEST)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {

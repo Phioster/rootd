@@ -15,6 +15,7 @@ private const val KEY_QUICK = "quick_crashes"
 private const val KEY_BYPASS = "bypass"
 private const val KEY_CRASH_NEXT = "crash_next_start"
 private const val KEY_PERMS_ASKED = "all_permissions_asked"
+private const val KEY_TERMUX_PERM_ASKED = "termux_permission_asked"
 private const val MAX_TRACE_BYTES = 64 * 1024
 
 fun crashPrefs(context: Context): SharedPreferences =
@@ -42,10 +43,18 @@ fun clearCrashOnNextStart(context: Context) {
 }
 
 /** Returns true exactly once: the first time it is called it marks all runtime permissions as asked. */
-fun markPermissionsAsked(context: Context): Boolean {
+fun markPermissionsAsked(context: Context): Boolean = markOnce(context, KEY_PERMS_ASKED)
+
+/**
+ * Like [markPermissionsAsked] for Termux's RUN_COMMAND permission (0.3.0), with its own mark: an install that
+ * asked for the others before 0.3.0 still gets this one asked once.
+ */
+fun markTermuxPermissionAsked(context: Context): Boolean = markOnce(context, KEY_TERMUX_PERM_ASKED)
+
+private fun markOnce(context: Context, key: String): Boolean {
     val p = crashPrefs(context)
-    if (p.getBoolean(KEY_PERMS_ASKED, false)) return false
-    p.edit().putBoolean(KEY_PERMS_ASKED, true).apply()
+    if (p.getBoolean(key, false)) return false
+    p.edit().putBoolean(key, true).apply()
     return true
 }
 
