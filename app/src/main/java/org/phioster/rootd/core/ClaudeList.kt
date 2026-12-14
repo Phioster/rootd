@@ -13,6 +13,8 @@ data class ClaudeEntry(
     val dir: String,
     val lastUsed: Long,
     val running: Boolean,
+    /** The active session waits for the owner (`wait` in the list; missing = false). */
+    val waiting: Boolean = false,
 )
 
 /** [agentsKnown] false: the script could not tell what runs, so every `running` is unknown (and false). */
@@ -35,6 +37,7 @@ private fun decodeEntry(o: JSONObject): ClaudeEntry? {
         dir = o.str("dir") ?: "",
         lastUsed = (o.opt("last") as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
         running = o.opt("running") as? Boolean ?: false,
+        waiting = o.opt("wait") as? Boolean ?: false,
     )
 }
 
@@ -49,15 +52,21 @@ fun decodeClaudeList(text: String?): ClaudeListDoc? {
     return ClaudeListDoc(entries, o.opt("agents") as? Boolean ?: true)
 }
 
-/** Cached lists never claim `running` (Review Focus 3). */
-fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> = map { it.copy(running = false) }
+/** Cached lists never claim `running` or `waiting` (Review Focus 3). */
+fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> = map { it.copy(running = false, waiting = false) }
 
 private val byRecent = compareByDescending<ClaudeEntry> { it.lastUsed }.thenBy { it.title }
 
-/** running first (most recent first), then pinned in pin order, then the rest by lastUsed descending; ties by title. */
+private fun ClaudeEntry.active() = running || waiting
+
+/**
+ * Waiting first, then the other running ones (each most recent first), then pinned in pin order, then the
+ * rest by lastUsed descending; ties by title.
+ */
 fun orderClaude(entries: List<ClaudeEntry>, pins: List<String>): List<ClaudeEntry> {
-    val running = entries.filter { it.running }.sortedWith(byRecent)
-    val rest = entries.filter { !it.running }
+    val waiting = entries.filter { it.waiting }.sortedWith(byRecent)
+    val running = waiting + entries.filter { it.running && !it.waiting }.sortedWith(byRecent)
+    val rest = entries.filter { !it.active() }
     val pinned = pins.distinct().mapNotNull { p -> rest.firstOrNull { it.key == p } }
     val others = rest.filter { it !in pinned }.sortedWith(byRecent)
     return running + pinned + others
@@ -74,8 +83,9 @@ fun claudeFilter(entries: List<ClaudeEntry>, query: String): List<ClaudeEntry> {
     return entries.filter { it.title.contains(q, ignoreCase = true) || folderName(it.dir).contains(q, ignoreCase = true) }
 }
 
-/** "running" | "pinned" | "new" | relative time | "" */
+/** "waiting" | "running" | "pinned" | "new" | relative time | "" */
 fun claudeTag(entry: ClaudeEntry, pins: List<String>, nowSeconds: Long): String = when {
+    entry.waiting -> "waiting"
     entry.running -> "running"
     entry.key in pins -> "pinned"
     !entry.canStartInBackground() -> "new"
@@ -99,10 +109,11 @@ fun relativeTime(nowSeconds: Long, thenSeconds: Long): String {
     }
 }
 
-/** "2 run" | "idle" | "?" (running unknown) | "setup" */
-fun claudeTileText(runningCount: Int, problem: ClaudeProblem?, agentsKnown: Boolean = true): String = when {
+/** "1 wait" (what needs the owner first) | "2 run" | "idle" | "?" (running unknown) | "setup" */
+fun claudeTileText(runningCount: Int, problem: ClaudeProblem?, agentsKnown: Boolean = true, waitingCount: Int = 0): String = when {
     problem != null -> "setup"
     !agentsKnown -> "?"
+    waitingCount > 0 -> "$waitingCount wait"
     runningCount > 0 -> "$runningCount run"
     else -> "idle"
 }
@@ -110,7 +121,7 @@ fun claudeTileText(runningCount: Int, problem: ClaudeProblem?, agentsKnown: Bool
 enum class ClaudeProblem(val line: String) {
     TERMUX_MISSING("termux is not installed"),
     PERMISSION("termux permission missing"),
-    EXTERNAL_APPS("termux: set allow-external-apps = true"),
+    EXTERNAL_APPS("termux: open termux, run termux-reload-settings"),
     SCRIPT_MISSING("run termux/install.sh in termux"),
     NO_ANSWER("termux did not answer"),
     FAILED("claude list failed"),

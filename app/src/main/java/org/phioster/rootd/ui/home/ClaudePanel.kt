@@ -27,6 +27,7 @@ import org.phioster.rootd.core.ClaudeNewStep
 import org.phioster.rootd.core.ClaudePanelMode
 import org.phioster.rootd.core.claudeAllList
 import org.phioster.rootd.core.claudeCreatePress
+import org.phioster.rootd.core.claudeNameProblem
 import org.phioster.rootd.core.claudeHeaderAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -304,9 +305,10 @@ private fun FilterLine(query: String, onQuery: (String) -> Unit) {
 
 /**
  * `name`, `what is it about` (up to [DESCRIPTION_LINES] lines), `[create]` `[cancel]`. `[create]` is decided by
- * [claudeCreatePress]: a name without letters or digits only marks the name field (no Termux call); a good
- * one closes the keyboard (so the prompt panel's message can be seen), shows `creating…` (a second tap does
- * nothing) and acts on the answer. Leaving the form drops the wait, not the creation.
+ * [claudeCreatePress]: a bad name ([claudeNameProblem]) only marks the name field with its line (no Termux
+ * call); a good one closes the keyboard (so the prompt panel's message can be seen), shows `creating…` (a
+ * second tap does nothing, both fields are read-only) and acts on the answer. Leaving the form drops the
+ * wait, not the creation: the repository then reports the answer in the prompt panel.
  */
 @Composable
 private fun NewForm(
@@ -316,8 +318,10 @@ private fun NewForm(
 ) {
     var name by remember { mutableStateOf("") }
     var about by remember { mutableStateOf("") }
+    // The line under the name field (`name needs letters or digits`, `name is too long`, `a folder with that
+    // name exists`); a bad name also marks the field.
+    var nameLine by remember { mutableStateOf<String?>(null) }
     var badName by remember { mutableStateOf(false) }
-    var exists by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -326,7 +330,7 @@ private fun NewForm(
     fun create() {
         when (claudeCreatePress(name, creating)) {
             ClaudeCreatePress.IGNORE -> Unit
-            ClaudeCreatePress.BAD_NAME -> { badName = true; exists = false }
+            ClaudeCreatePress.BAD_NAME -> { badName = true; nameLine = claudeNameProblem(name) }
             ClaudeCreatePress.RUN -> {
                 creating = true
                 keyboard?.hide()
@@ -339,8 +343,8 @@ private fun NewForm(
                     }
                     when (step) {
                         ClaudeNewStep.OPEN_AND_CLOSE -> onCreated()
-                        ClaudeNewStep.EXISTS -> exists = true
-                        ClaudeNewStep.BAD_NAME -> badName = true
+                        ClaudeNewStep.EXISTS -> { badName = false; nameLine = "a folder with that name exists" }
+                        ClaudeNewStep.BAD_NAME -> { badName = true; nameLine = "name needs letters or digits" }
                         ClaudeNewStep.BACK_TO_LIST -> onList()
                         ClaudeNewStep.STAY -> Unit
                     }
@@ -352,24 +356,25 @@ private fun NewForm(
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FormField(
             value = name,
-            onValueChange = { name = it; badName = false; exists = false },
+            onValueChange = { name = it; badName = false; nameLine = null },
             placeholder = "name",
             lines = 1,
             danger = badName,
+            readOnly = creating,
             keyboardOptions = KeyboardOptions(
                 autoCorrectEnabled = false,
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Next,
             ),
         )
-        if (badName) FormNote("name needs letters or digits")
-        if (exists) FormNote("a folder with that name exists")
+        nameLine?.let { FormNote(it) }
         FormField(
             value = about,
             onValueChange = { about = it },
             placeholder = "what is it about",
             lines = DESCRIPTION_LINES,
             danger = false,
+            readOnly = creating,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -387,11 +392,13 @@ private fun FormField(
     placeholder: String,
     lines: Int,
     danger: Boolean,
+    readOnly: Boolean,
     keyboardOptions: KeyboardOptions,
 ) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
+        readOnly = readOnly,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = RowHeight)
@@ -550,7 +557,7 @@ private fun ClaudeRow(
         } else {
             Text(
                 tag,
-                color = if (tag == "running") Term.Ink else Term.InkDim,
+                color = if (tag == "running" || tag == "waiting") Term.Ink else Term.InkDim,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 modifier = Modifier.padding(start = 12.dp),

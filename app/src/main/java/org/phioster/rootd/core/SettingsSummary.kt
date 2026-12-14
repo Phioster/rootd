@@ -50,9 +50,10 @@ fun claudePinRows(pins: List<String>, entries: List<ClaudeEntry>): List<ClaudePi
     ClaudePinRow(key, label)
 }
 
-/** The Termux state line of the settings section `claude`. */
-fun claudeTermuxLine(problem: ClaudeProblem?, loading: Boolean): String = when {
+/** The Termux state line of the settings section `claude`: `ready` only on a list received in this process. */
+fun claudeTermuxLine(problem: ClaudeProblem?, loading: Boolean, fresh: Boolean): String = when {
     loading -> "checking…"
     problem != null -> problem.line
-    else -> "ready"
+    fresh -> "ready"
+    else -> "not checked"
 }

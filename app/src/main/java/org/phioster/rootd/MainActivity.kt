@@ -31,6 +31,7 @@ import org.phioster.rootd.crash.findFallback
 import org.phioster.rootd.crash.launchFallback
 import org.phioster.rootd.crash.markPermissionsAsked
 import org.phioster.rootd.crash.markTermuxPermissionAsked
+import org.phioster.rootd.crash.markTermuxPermissionDenied
 import org.phioster.rootd.crash.readCrashState
 import org.phioster.rootd.crash.retryRootd
 import org.phioster.rootd.crash.showCrashNotification
@@ -226,6 +227,8 @@ class MainActivity : ComponentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != PERMISSIONS_REQUEST) return
+        val t = permissions.indexOf(TermuxBridge.PERMISSION)
+        if (t >= 0 && grantResults.getOrNull(t) == PackageManager.PERMISSION_DENIED) markTermuxPermissionDenied(this)
         val i = permissions.indexOf(Manifest.permission.ACCESS_COARSE_LOCATION)
         if (i >= 0 && grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) {
             (application as RootdApp).weatherRepository.refreshIfStale(force = true)

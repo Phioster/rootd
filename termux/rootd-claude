@@ -1,6 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # rootd-claude: Claude sessions for the RootD launcher.
-#   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}
+#   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
+#                               {key,kind,id,title,dir,last,running,wait}
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions
@@ -80,8 +81,12 @@ cmd_list() {
     items+=$(jq -cn --arg id "$id" --arg t "$(basename -- "$d")" --arg d "$d" --argjson l "$n" \
       '{key:("p:"+$d),kind:"project",id:$id,title:$t,dir:$d,last:$l}')$'\n'
   done
-  printf '%s' "$items" | jq -cs --argjson a "$a" --argjson k "$known" '{v:1,agents:$k,items:map(. as $i | . + {running:
-    (if $i.kind == "session" then any($a[]; .sessionId == $i.id) else any($a[]; .cwd == $i.dir) end)})}'
+  # The active entry of an item: by session id, or by cwd for a project. A session's live name (as the
+  # Claude app shows it) replaces the map's; `wait`: it waits for the owner (state/status "blocked").
+  printf '%s' "$items" | jq -cs --argjson a "$a" --argjson k "$known" '{v:1,agents:$k,items:map(. as $i
+    | ((if $i.kind == "session" then first($a[] | select(.sessionId == $i.id)) else first($a[] | select(.cwd == $i.dir)) end) // null) as $e
+    | . + {running: ($e != null), wait: ($e != null and ($e.state == "blocked" or $e.status == "blocked"))}
+    | if $i.kind == "session" and (($e.name? // "") | type == "string" and length > 0) then .title = $e.name else . end)}'
 }
 
 # Short id from claude's own line "backgrounded · <short>[ · <name>]" (anchored: a name that

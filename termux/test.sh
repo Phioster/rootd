@@ -95,9 +95,10 @@ for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB"; do echo '{}' > "$P_ALPHA/$i.jsonl";
   printf 'Beta|%s|%s\n' "$ID8" "$HOME/beta"
   printf 'Comma, name|%s|%s' "$ID3" "$HOME/named"     # last line without newline
 } > "$HOME/.claude-sessions"
-printf '[{"sessionId":"%s","id":"00000003","cwd":"%s","kind":"background","state":"working"},
-{"sessionId":"bbbbbbbb-0000-0000-0000-000000000009","pid":1,"cwd":"%s","kind":"interactive","status":"idle"},
-42, null, "x"]\n' "$ID3" "$HOME/named" "$HOME/proj" > "$HOME/agents.json"
+printf '[{"sessionId":"%s","id":"00000003","cwd":"%s","kind":"background","state":"blocked","name":"Live Name"},
+{"sessionId":"bbbbbbbb-0000-0000-0000-000000000009","pid":1,"cwd":"%s","kind":"interactive","status":"idle","name":"other"},
+{"sessionId":"%s","pid":2,"cwd":"%s","kind":"interactive","status":"blocked","name":""},
+42, null, "x"]\n' "$ID3" "$HOME/named" "$HOME/proj" "$IDB" "$HOME/alpha" > "$HOME/agents.json"
 cp "$HOME/agents.json" "$T/agents.orig"
 printf '[{"sessionId":"%s","id":"00000006","kind":"background","state":"stopped"},
 {"sessionId":"%s","id":"cccccccc","kind":"background","state":"working"}, {"id":"ffffffff"}, 7]\n' \
@@ -110,7 +111,12 @@ check "list is v1, agents known" "$L" '.v == 1 and .agents == true and (.items |
 check "title from claude-titel" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Title From App" and .key == "s:"+$id and .kind == "session"'
 check "hostile title byte-identical" "$L" --arg id "$ID2" --arg t "$HOSTILE" '.items[] | select(.id == $id) | .title == $t'
 [ -e "$HOME/pwned" ] || [ -e pwned ] && bad "no command substitution" || ok "no command substitution"
-check "comma name survives" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .title == "Comma, name"'
+check "active session: title is the agents name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .title == "Live Name"'
+check "active session with empty agents name keeps its title" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .title == "a|b"'
+check "blocked background session waits (state)" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .wait == true and .running == true'
+check "blocked interactive session waits (status)" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .wait == true'
+check "idle project does not wait, keeps its folder title" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .wait == false and .title == "proj"'
+check "inactive session does not wait" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .wait == false'
 check "name with | parsed from the right" "$L" --arg id "$IDB" --arg d "$HOME/alpha" '.items[] | select(.id == $id) | .title == "a|b" and .dir == $d'
 check "lines without id skipped" "$L" '[.items[] | select(.kind == "session")] | length == 5'
 check "active session running" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .running == true'
@@ -122,11 +128,12 @@ check "project running by cwd" "$L" --arg d "$HOME/proj" '.items[] | select(.key
 check "folder with named session: no project row" "$L" --arg d "$HOME/named" '[.items[] | select(.key == "p:"+$d)] | length == 0'
 check "pinned folder without history" "$L" --arg d "$HOME/empty" '.items[] | select(.key == "p:"+$d) | .id == "" and .last == 0 and .running == false'
 check "missing pinned folder skipped" "$L" --arg d "$HOME/missing" '[.items[] | select(.dir == $d)] | length == 0'
-check "every item has all fields" "$L" '[.items[] | (keys == ["dir","id","key","kind","last","running","title"])] | all'
+check "every item has all fields" "$L" '[.items[] | (keys == ["dir","id","key","kind","last","running","title","wait"])] | all'
 
 touch "$HOME/agents-fail"; L=$(run list "$HOME/proj"); rc=$?; rm "$HOME/agents-fail"
-check "agents failing: list still printed, agents false, nothing running" "$L" '.agents == false and (.items | length) > 0 and ([.items[].running] | any | not)'
+check "agents failing: list still printed, agents false, nothing running" "$L" '.agents == false and (.items | length) > 0 and ([.items[].running, .items[].wait] | any | not)'
 [ $rc = 0 ] && ok "agents failing: exit 0" || bad "agents failing: exit 0"
+check "comma name survives (agents unknown: the map's name)" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .title == "Comma, name"'
 
 E=$(mv "$HOME/.claude-sessions" "$T/map"; run list); check "missing map: empty list" "$E" '. == {"v":1,"agents":true,"items":[]}'
 : > "$HOME/.claude-sessions"; E=$(run list); check "empty map: empty list" "$E" '. == {"v":1,"agents":true,"items":[]}'

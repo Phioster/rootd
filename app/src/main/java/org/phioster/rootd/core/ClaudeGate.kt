@@ -23,7 +23,7 @@ fun claudeRefreshDecision(nowMs: Long, lastRunMs: Long?, force: Boolean, inFligh
  * process ([freshEntry]; null when only cached rows are known) does not say it runs.
  */
 fun mayStartClaude(key: String, starting: Set<String>, freshEntry: ClaudeEntry?): Boolean =
-    key !in starting && freshEntry?.running != true
+    key !in starting && freshEntry?.running != true && freshEntry?.waiting != true
 
 /**
  * Waiting callers by request number. Each number is handed out once; [complete] delivers to the callback at

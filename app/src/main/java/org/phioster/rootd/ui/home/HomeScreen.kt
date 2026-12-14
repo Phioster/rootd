@@ -59,6 +59,10 @@ import org.phioster.rootd.core.remove
 import org.phioster.rootd.core.toggleDock
 import org.phioster.rootd.core.ClaudeEntry
 import org.phioster.rootd.core.ClaudeFix
+import org.phioster.rootd.core.ClaudeGrant
+import org.phioster.rootd.core.claudeGrantStart
+import org.phioster.rootd.crash.markTermuxPermissionDenied
+import org.phioster.rootd.crash.termuxPermissionDeniedBefore
 import org.phioster.rootd.core.ClaudePanelMode
 import org.phioster.rootd.core.claudeBackTarget
 import org.phioster.rootd.core.ClaudeTap
@@ -156,17 +160,22 @@ fun HomeScreen(
     LaunchedEffect(claudeOpen) {
         if (claudeOpen) { claudeMode = ClaudePanelMode.LIST; app.claudeRepository.refresh(force = true) }
     }
-    // The panel's `[grant]`; the answer, either way, asks for the list again. Denied without the question
-    // having been shown (Android asks no more): RootD's app page in the system settings instead, and the list
-    // is asked again once RootD is back in front (after a stop, so not on the resume right after the answer).
+    // The panel's `[grant]`, decided before asking (claudeGrantStart): Android's question while it can still
+    // show it; once denied with no rationale left (it would answer "denied" without a dialog), RootD's app page
+    // in the system settings, and the list is asked again once RootD is back in front (after a stop there, so
+    // not on a resume before it). The answer to the question, either way, asks for the list again.
     var detailsAsked by remember { mutableStateOf(false) }
     var detailsLeft by remember { mutableStateOf(false) }
     val termuxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val activity = context as? Activity
-        val askNoMore = !granted && activity != null &&
-            !activity.shouldShowRequestPermissionRationale(TermuxBridge.PERMISSION)
-        if (askNoMore && openAppDetails(context)) { detailsAsked = true; detailsLeft = false }
+        if (!granted) markTermuxPermissionDenied(context)
         app.claudeRepository.refresh(force = true)
+    }
+    val grantTermux = {
+        val rationale = (context as? Activity)?.shouldShowRequestPermissionRationale(TermuxBridge.PERMISSION) ?: false
+        when (claudeGrantStart(termuxPermissionDeniedBefore(context), rationale)) {
+            ClaudeGrant.ASK -> termuxPermission.launch(TermuxBridge.PERMISSION)
+            ClaudeGrant.OPEN_SETTINGS -> if (openAppDetails(context)) { detailsAsked = true; detailsLeft = false }
+        }
     }
     val claudeLifecycle = LocalLifecycleOwner.current
     DisposableEffect(claudeLifecycle) {
@@ -566,7 +575,7 @@ fun HomeScreen(
                     // The panel stays open: what the fix brings is the list it is waiting for.
                     onFix = { fix ->
                         when (fix) {
-                            ClaudeFix.GRANT -> termuxPermission.launch(TermuxBridge.PERMISSION)
+                            ClaudeFix.GRANT -> grantTermux()
                             ClaudeFix.RETRY -> app.claudeRepository.refresh(force = true)
                         }
                     },

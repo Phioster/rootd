@@ -22,6 +22,17 @@ Kopiert das Skript nach `~/.local/bin/rootd-claude` (überschreibt nur ein früh
 `~/.termux/termux.properties` und sagt, was fehlt. Tests: `nice -n 19 termux/test.sh`
 (laufen nur in einem Wegwerf-HOME).
 
+**`allow-external-apps`:** Termux liest `termux.properties` nur neu ein, wenn sein Fenster offen
+ist. Nach dem Eintragen von `allow-external-apps = true` also Termux öffnen und dort
+`termux-reload-settings` ausführen. Zeigt RootD `termux: open termux, run termux-reload-settings`,
+obwohl die Zeile schon drinsteht, ist genau das der Grund. Termux nie „Beenden erzwingen“: das
+beendet alle laufenden Claude-Sitzungen.
+
+`list` gibt je Eintrag `{key,kind,id,title,dir,last,running,wait}` aus. Bei einer aktiven Sitzung
+kommt `title` aus dem Namen, den `claude agents --json` meldet (wie in der Claude-App), sonst aus
+`~/.claude-sessions` bzw. `claude-titel`. `wait` ist `true`, wenn die aktive Sitzung auf den
+Besitzer wartet (`state`/`status` = `blocked`).
+
 ## Was es nie anfasst
 
 - Die bestehenden Skripte (`~/.shortcuts/*`, `claude-titel`, `claude-projekt`) werden nur

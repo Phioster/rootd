@@ -199,7 +199,17 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Neues Projekt mit Namen `Test "x" | y` und einer Beschreibung anlegen: der Knopf zeigt `creating…` (ein zweiter Tipp tut nichts), dann kommt die Claude-App nach vorne, die Liste ist zu. Ordner `~/test-x-y` existiert, `~/.claude-sessions` hat eine neue Zeile dafür, in der Claude-App läuft die Sitzung mit der Beschreibung in der ersten Nachricht.
 - [ ] Gleicher Name noch einmal: unter dem Namensfeld steht `a folder with that name exists`, das Formular bleibt mit dem Text stehen, nichts wird doppelt angelegt (kein zweiter Ordner, keine zweite Zeile in `~/.claude-sessions`); in der Befehlszeile erscheint dazu nichts.
 - [ ] Einstellungen → `claude`: die angehefteten Einträge stehen mit Namen und `[unpin]` da; `unpin` wirkt sofort (Zeile weg, Zusammenfassung `N pinned` stimmt, in der Claude-Liste nicht mehr oben). Darunter `ready` (bzw. die fehlende Sache in Rot) mit `[check]`; `[check]` zeigt kurz `checking…`.
-- [ ] Termux-Berechtigung zweimal verweigert, dann `[grant]` in der Liste: statt einer Abfrage öffnet sich die App-Seite von RootD in den Systemeinstellungen; dort die Berechtigung erlauben und zurück: die Liste lädt ohne weiteres Zutun (Kachel zeigt nicht mehr `setup`).
+- [ ] Termux-Berechtigung einmal verweigert, dann `[grant]`: die Abfrage kommt noch einmal (nicht die Einstellungen). Dort wieder verweigern (Android fragt danach nicht mehr), dann `[grant]`: sofort, ohne Abfrage, öffnet sich die App-Seite von RootD in den Systemeinstellungen; die Berechtigung dort erlauben und zurück: die Liste lädt ohne weiteres Zutun (Kachel zeigt nicht mehr `setup`). Nach dem Beantworten einer Abfrage öffnet sich nie von selbst die Einstellungsseite.
+
+#### Task 5, Nachbesserung 1
+
+- [ ] Neues Projekt anlegen und während `creating…` Zurück (oder Home) drücken: das Projekt wird trotzdem angelegt, die Claude-App öffnet sich nicht; in der Befehlszeile steht kurz `project created`. Dasselbe mit einem schon vorhandenen Namen: `a folder with that name exists` in der Befehlszeile.
+- [ ] Während `creating…` lassen sich die beiden Felder nicht ändern.
+- [ ] Sehr langer Name (über 100 Buchstaben): `[create]` markiert das Namensfeld rot mit `name is too long`, es wird nichts angelegt.
+- [ ] Einstellungen → `claude` direkt nach dem Start von RootD, ohne die Liste geöffnet zu haben (Kachel aus): `not checked`; nach `[check]` `ready`.
+- [ ] Eine laufende Sitzung, die in der Claude-App umbenannt wurde (z. B. „Dead Drop App“ läuft als „flipper zero handy funktionen“): die Zeile zeigt den Namen aus der Claude-App.
+- [ ] Eine Sitzung, die auf eine Antwort wartet: die Zeile zeigt `waiting` (Akzentfarbe) und steht ganz oben, vor den anderen laufenden; die Kachel zeigt `1 wait` statt `3 run`. Tipp auf die Zeile öffnet nur die Claude-App, startet nichts. Wartet keine: Kachel wie bisher `N run`.
+- [ ] Fehlt `allow-external-apps` (bzw. hat Termux die Einstellung noch nicht neu gelesen): die Zeile lautet `! termux: open termux, run termux-reload-settings`. Termux öffnen, `termux-reload-settings` ausführen, zurück: die Liste lädt. (Termux nicht „Beenden erzwingen“ – das beendet laufende Sitzungen.)
 
 ## 0.2.0
 

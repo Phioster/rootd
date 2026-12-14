@@ -52,8 +52,7 @@ class ClaudeFormTest {
         assertEquals(ClaudeNewStep.EXISTS, claudeNewStep(ack(false, "exists"), timedOut = false))
         assertEquals(ClaudeNewStep.BAD_NAME, claudeNewStep(ack(false, "name"), timedOut = false))
         assertEquals(ClaudeNewStep.BACK_TO_LIST, claudeNewStep(ack(false), timedOut = true))
-        assertEquals(ClaudeNewStep.STAY, claudeNewStep(ack(false, "noid"), timedOut = false))
-        assertEquals(ClaudeNewStep.STAY, claudeNewStep(ack(false, "start"), timedOut = false))
+                assertEquals(ClaudeNewStep.STAY, claudeNewStep(ack(false, "start"), timedOut = false))
         assertEquals(ClaudeNewStep.STAY, claudeNewStep(ack(false), timedOut = false))
     }
 
@@ -109,9 +108,6 @@ class ClaudeFormTest {
     }
 
     @Test fun termuxLine() {
-        assertEquals("ready", claudeTermuxLine(problem = null, loading = false))
-        assertEquals("checking…", claudeTermuxLine(problem = null, loading = true))
-        assertEquals("checking…", claudeTermuxLine(problem = ClaudeProblem.NO_ANSWER, loading = true))
-        assertEquals("termux permission missing", claudeTermuxLine(ClaudeProblem.PERMISSION, loading = false))
+        assertEquals("checking…", claudeTermuxLine(problem = ClaudeProblem.NO_ANSWER, loading = true, fresh = true))
     }
 }

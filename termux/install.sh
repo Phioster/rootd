@@ -15,11 +15,17 @@ if C=$(PATH="$TBIN:$PATH" command -v claude); then
   case $C in "$TBIN"/*) ;; *) echo "achtung: claude liegt nicht in $TBIN; unter RUN_COMMAND evtl. nicht auffindbar."; FEHLER=1 ;; esac
 else echo "fehlt:  claude (Claude Code nicht gefunden)"; FEHLER=1; fi
 
+# Termux liest seine Einstellungen nur neu ein, wenn sein Fenster offen ist: nach dem Eintragen
+# Termux öffnen und dort termux-reload-settings ausführen. Nie "Beenden erzwingen" – das beendet
+# alle laufenden Sitzungen.
 if grep -Eq '^[[:space:]]*allow-external-apps[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$PROPS" 2>/dev/null; then
   echo "ok:     allow-external-apps = true"
+  echo "        Meldet RootD trotzdem 'termux: open termux, run termux-reload-settings': Termux öffnen,"
+  echo "        dort 'termux-reload-settings' ausführen (nicht \"Beenden erzwingen\", das beendet laufende Sitzungen)."
 else
   echo "fehlt:  in $PROPS die Zeile 'allow-external-apps = true' eintragen,"
-  echo "        danach 'termux-reload-settings' ausführen (wurde nicht geändert)."
+  echo "        dann Termux öffnen und dort 'termux-reload-settings' ausführen (wurde nicht geändert)."
+  echo "        Nicht \"Beenden erzwingen\": das beendet alle laufenden Sitzungen."
   FEHLER=1
 fi
 

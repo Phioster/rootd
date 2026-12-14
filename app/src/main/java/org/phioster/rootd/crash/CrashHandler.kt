@@ -16,6 +16,7 @@ private const val KEY_BYPASS = "bypass"
 private const val KEY_CRASH_NEXT = "crash_next_start"
 private const val KEY_PERMS_ASKED = "all_permissions_asked"
 private const val KEY_TERMUX_PERM_ASKED = "termux_permission_asked"
+private const val KEY_TERMUX_PERM_DENIED = "termux_permission_denied"
 private const val MAX_TRACE_BYTES = 64 * 1024
 
 fun crashPrefs(context: Context): SharedPreferences =
@@ -50,6 +51,13 @@ fun markPermissionsAsked(context: Context): Boolean = markOnce(context, KEY_PERM
  * asked for the others before 0.3.0 still gets this one asked once.
  */
 fun markTermuxPermissionAsked(context: Context): Boolean = markOnce(context, KEY_TERMUX_PERM_ASKED)
+
+/** The Termux permission was denied once (either request); with no rationale Android will not ask again. */
+fun markTermuxPermissionDenied(context: Context) {
+    crashPrefs(context).edit().putBoolean(KEY_TERMUX_PERM_DENIED, true).apply()
+}
+
+fun termuxPermissionDeniedBefore(context: Context): Boolean = crashPrefs(context).getBoolean(KEY_TERMUX_PERM_DENIED, false)
 
 private fun markOnce(context: Context, key: String): Boolean {
     val p = crashPrefs(context)

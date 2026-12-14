@@ -7,7 +7,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,7 @@ import org.phioster.rootd.core.RefreshDecision
 import org.phioster.rootd.core.TermuxOutcome
 import org.phioster.rootd.core.asCached
 import org.phioster.rootd.core.canStartInBackground
+import org.phioster.rootd.core.claudeNewFormlessMessage
 import org.phioster.rootd.core.claudeNewPromptMessage
 import org.phioster.rootd.core.claudeNewStep
 import org.phioster.rootd.core.claudeProblem
@@ -170,17 +173,44 @@ class ClaudeRepository(
     fun terminal(entry: ClaudeEntry): Boolean = bridge.openTerminal(listOf("term", entry.key))
 
     /**
-     * Creates a project folder and starts claude in it; returns what the form does next. Runs on the app
-     * scope, so closing the form that waits for it changes nothing; a failure the form does not show itself
-     * (`exists`, `name`) goes to [messages]. A refresh is forced afterwards.
+     * Creates a project folder and starts claude in it; returns what the waiting form does next. The call runs
+     * on the app scope, so it never dies with the form. While the form waits, only what it does not show
+     * itself goes to [messages] ([claudeNewPromptMessage]); once the form is gone (its wait cancelled: Back,
+     * Home, a stop), the answer is reported there in full ([claudeNewFormlessMessage], `project created`
+     * included). A refresh is forced afterwards. Call from the main thread (the scope is Main too, so the
+     * hand-over below has no race).
      */
-    suspend fun newProject(name: String, description: String): ClaudeNewStep = scope.async {
-        val outcome = bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS)
-        val ack = decodeClaudeAck(outcome.stdout)
-        claudeNewPromptMessage(ack, outcome.timedOut)?.let(messageFlow::tryEmit)
-        refresh(force = true)
-        claudeNewStep(ack, outcome.timedOut)
-    }.await()
+    @OptIn(ExperimentalCoroutinesApi::class) // getCompleted
+    suspend fun newProject(name: String, description: String): ClaudeNewStep {
+        val answer = CompletableDeferred<Pair<ClaudeAck, Boolean>>()
+        var formGone = false
+        scope.launch {
+            val outcome = bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS)
+            val ack = decodeClaudeAck(outcome.stdout)
+            if (formGone) {
+                messageFlow.tryEmit(claudeNewFormlessMessage(ack, outcome.timedOut))
+            } else {
+                claudeNewPromptMessage(ack, outcome.timedOut)?.let(messageFlow::tryEmit)
+                answer.complete(ack to outcome.timedOut)
+            }
+            refresh(force = true)
+        }
+        try {
+            val (ack, timedOut) = answer.await()
+            return claudeNewStep(ack, timedOut)
+        } catch (e: CancellationException) {
+            // Answered, but the form went before it could act: the rest of the report goes to the prompt.
+            if (answer.isCompleted) {
+                val (ack, timedOut) = answer.getCompleted()
+                if (claudeNewPromptMessage(ack, timedOut) == null) {
+                    messageFlow.tryEmit(claudeNewFormlessMessage(ack, timedOut))
+                }
+            } else {
+                formGone = true
+            }
+            throw e
+        }
+    }
 
     private fun readCache() {
         scope.launch(Dispatchers.IO) {

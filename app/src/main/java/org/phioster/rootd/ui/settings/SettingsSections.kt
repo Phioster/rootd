@@ -203,7 +203,7 @@ internal fun ClaudeSection(settings: RootdSettings, onChange: SettingsChange) {
     }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            claudeTermuxLine(state.problem, state.loading),
+            claudeTermuxLine(state.problem, state.loading, state.fresh),
             color = if (state.problem != null && !state.loading) Term.Danger else Term.InkDim,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 2,

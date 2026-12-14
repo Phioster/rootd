@@ -18,7 +18,7 @@ enum class ClaudeTap {
 fun claudeRowTap(entry: ClaudeEntry, starting: Set<String>, actionsKey: String?): ClaudeTap = when {
     actionsKey != null -> ClaudeTap.CLOSE_ACTIONS
     entry.key in starting -> ClaudeTap.IGNORE
-    entry.running -> ClaudeTap.OPEN_ONLY
+    entry.running || entry.waiting -> ClaudeTap.OPEN_ONLY
     !entry.canStartInBackground() -> ClaudeTap.STAY_WITH_MESSAGE
     else -> ClaudeTap.START_AND_OPEN
 }
@@ -52,7 +52,10 @@ fun claudeFix(problem: ClaudeProblem): ClaudeFix? = when (problem) {
 
 /** The tile's value; running sessions are counted only from a list received in this process. */
 fun claudeTileValue(entries: List<ClaudeEntry>, fresh: Boolean, problem: ClaudeProblem?, agentsKnown: Boolean): String =
-    claudeTileText(if (fresh) entries.count { it.running } else 0, problem, agentsKnown)
+    claudeTileText(
+        if (fresh) entries.count { it.running || it.waiting } else 0, problem, agentsKnown,
+        waitingCount = if (fresh) entries.count { it.waiting } else 0,
+    )
 
 /** The throttle's last run after a list run that started at [runStartMs]: only a good answer counts. */
 fun claudeThrottleMark(runStartMs: Long, before: Long?, good: Boolean): Long? = if (good) runStartMs else before
@@ -86,14 +89,27 @@ fun claudeSlug(name: String): String {
         .replace(SLUG_OTHER, "-").trim('-')
 }
 
-/** A name the script accepts: its folder name is not empty. */
-fun claudeNameValid(name: String): Boolean = claudeSlug(name).isNotEmpty()
+/** The longest folder name `[create]` accepts, in bytes. */
+const val CLAUDE_SLUG_MAX_BYTES = 100
+
+/** Why `[create]` refuses [name] (the form's line under the name field), or null for a good name. */
+fun claudeNameProblem(name: String): String? {
+    val slug = claudeSlug(name)
+    return when {
+        slug.isEmpty() -> "name needs letters or digits"
+        slug.toByteArray(Charsets.UTF_8).size > CLAUDE_SLUG_MAX_BYTES -> "name is too long"
+        else -> null
+    }
+}
+
+/** A name the script accepts (its folder name is not empty) and that is not too long. */
+fun claudeNameValid(name: String): Boolean = claudeNameProblem(name) == null
 
 /** What `[create]` does. */
 enum class ClaudeCreatePress {
     /** A create is under way: a second tap does nothing. */
     IGNORE,
-    /** No letters or digits: only the name field is marked, no Termux call. */
+    /** No letters or digits, or too long ([claudeNameProblem]): only the name field is marked, no Termux call. */
     BAD_NAME,
     /** Ask the script. */
     RUN,
@@ -113,7 +129,10 @@ enum class ClaudeNewStep {
     EXISTS,
     /** The name field marked, `name needs letters or digits`; the form stays. */
     BAD_NAME,
-    /** No answer in time (it may still be creating): back to the list, which is asked again; the panel stays. */
+    /**
+     * No answer in time (it may still be creating), or started but its id unknown (`noid`: folder and session
+     * exist, a retry could only say `exists`): back to the list, which is asked again; the panel stays.
+     */
     BACK_TO_LIST,
     /** Any other failure: the form stays with its text; the message goes to the prompt panel. */
     STAY,
@@ -122,6 +141,7 @@ enum class ClaudeNewStep {
 fun claudeNewStep(ack: ClaudeAck, timedOut: Boolean): ClaudeNewStep = when {
     timedOut -> ClaudeNewStep.BACK_TO_LIST
     ack.ok -> ClaudeNewStep.OPEN_AND_CLOSE
+    ack.error == "noid" -> ClaudeNewStep.BACK_TO_LIST
     ack.error == "exists" -> ClaudeNewStep.EXISTS
     ack.error == "name" -> ClaudeNewStep.BAD_NAME
     else -> ClaudeNewStep.STAY
@@ -132,3 +152,22 @@ fun claudeNewPromptMessage(ack: ClaudeAck, timedOut: Boolean): String? = when (c
     ClaudeNewStep.OPEN_AND_CLOSE, ClaudeNewStep.EXISTS, ClaudeNewStep.BAD_NAME -> null
     ClaudeNewStep.BACK_TO_LIST, ClaudeNewStep.STAY -> claudeNewMessage(ack, timedOut)
 }
+
+/**
+ * The prompt panel's text for a new-project answer that came when no form was waiting for it any more (Back,
+ * Home, a stop during `creating…`): every outcome, success included (the Claude app is not opened then).
+ */
+fun claudeNewFormlessMessage(ack: ClaudeAck, timedOut: Boolean): String =
+    claudeNewMessage(ack, timedOut) ?: "project created"
+
+/** What a tap on `[grant]` does first. */
+enum class ClaudeGrant {
+    /** Show Android's question. */
+    ASK,
+    /** Android will not show it again (denied before, no rationale): RootD's page in the system settings. */
+    OPEN_SETTINGS,
+}
+
+/** [deniedBefore]: a request was denied before (persisted, either request); [rationale]: `shouldShowRequestPermissionRationale`. */
+fun claudeGrantStart(deniedBefore: Boolean, rationale: Boolean): ClaudeGrant =
+    if (deniedBefore && !rationale) ClaudeGrant.OPEN_SETTINGS else ClaudeGrant.ASK
