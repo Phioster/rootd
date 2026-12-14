@@ -49,7 +49,7 @@ mit einem nackten Exit 127.
 **Sperre:** `start` hält je Sitzung (bzw. je Ordner bei einem frischen Start) mit `flock -n` eine
 Sperrdatei in `$TMPDIR` (`rootd-claude-<hash>.flock`), und zwar für die ganze Prüfung samt Start. Der
 Kernel gibt sie frei, sobald der Aufruf endet, auch wenn er abgeschossen wird; eine Sperre kann also nie
-„veralten“, solange ihr Halter lebt (ein hängendes `claude --bg` hält sie, bis es endet). Ein zweiter
+„veralten“, solange ihr Halter lebt (ein hängendes `claude --bg` hält sie, bis es endet; zeigt eine Sitzung dauerhaft `starting`, den hängenden Aufruf in Termux mit `pkill -f 'rootd-claude start'` beenden, das beendet keine Claude-Sitzung). Ein zweiter
 Aufruf währenddessen antwortet `starting` (bzw. `running`, wenn die Sitzung schon gelistet ist). Dazu ein
 Stempel (Inhalt und Änderungszeit der Sperrdatei, unter der Sperre geschrieben beim Beginn und beim Ende
 des Starts): 30 s lang antwortet ein Aufruf für eine Sitzung, die `claude agents` noch nicht zeigt,

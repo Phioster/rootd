@@ -196,9 +196,9 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 - [ ] Tipp auf eine Zeile: die Claude-App kommt sofort nach vorne, die Sitzung erscheint dort nach ein paar Sekunden; beim Zurückkommen ist die Liste zu.
 - [ ] Eine laufende Zeile zeigt `running` (Akzentfarbe); Tipp darauf (oder auf eine `waiting`-Zeile) öffnet nur die Claude-App und startet nichts. Auf eine nicht laufende Zeile tippen, sofort Home, Liste wieder öffnen: die Zeile zeigt `starting`, ein Tipp darauf tut nichts; in `claude agents` nur eine Sitzung.
 - [ ] Eine aus der Liste fortgesetzte Sitzung erscheint in der Claude-App unter ihrem Namen (nicht als unbenannte oder zweite Sitzung).
-- [ ] Eine Sitzung, die noch nie benutzt wurde (Zeile `new`): Tipp lässt die Liste offen, zeigt in der Zeile sofort `[terminal]` `[pin]` (kein langer Druck nötig) und in der Befehlszeile `never used: long press, terminal`.
+- [ ] Eine Sitzung, die noch nie benutzt wurde (Zeile `new`; so eine Zeile gibt es nur, wenn in `~/.claude-sessions` eine Sitzung steht, die nie gespeichert wurde, sonst diesen Punkt und die anderen mit `new` auslassen): Tipp lässt die Liste offen, zeigt in der Zeile sofort `[terminal]` `[pin]` (kein langer Druck nötig) und in der Befehlszeile `never used: long press, terminal`.
 - [ ] Eine aus RootD gestartete Sitzung, ohne dass ein Termux-Fenster offen ist: nach 10 Minuten läuft sie noch (Claude-App bzw. `claude agents`).
-- [ ] Flugmodus an, Tipp auf eine gespeicherte (nicht laufende) Zeile, 40 s warten, noch einmal tippen: `claude agents` zeigt danach genau einen Eintrag für diese Sitzung. (Dauert ein Start länger als 30 s, steht in der Befehlszeile `still starting, check the list`.)
+- [ ] Flugmodus an, Tipp auf eine gespeicherte (nicht laufende) Zeile, 40 s warten, noch einmal tippen: `claude agents` zeigt danach höchstens einen Eintrag für diese Sitzung (schlägt der Start ohne Netz sofort fehl, steht zweimal `claude not started` da und es gibt keinen Eintrag; auch das ist richtig). (Dauert ein Start länger als 30 s, steht in der Befehlszeile `still starting, check the list`.)
 
 **Terminal**
 
@@ -235,7 +235,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 - [ ] Termux-Berechtigung einmal verweigert, dann `[grant]`: die Abfrage kommt noch einmal (nicht die Einstellungen). Dort wieder verweigern (Android fragt danach nicht mehr), dann `[grant]`: sofort, ohne Abfrage, öffnet sich die App-Seite von RootD in den Systemeinstellungen; die Berechtigung dort erlauben und zurück: die Liste lädt ohne weiteres Zutun (die Kachel zeigt nicht mehr `setup`). Nach dem Beantworten einer Abfrage öffnet sich nie von selbst die Einstellungsseite.
 - [ ] Fehlt `allow-external-apps` (bzw. hat Termux die Einstellung noch nicht neu gelesen): die Zeile lautet `! termux: open termux, run termux-reload-settings`. Termux öffnen, dort `termux-reload-settings` ausführen, zurück: die Liste lädt. (Nicht „Beenden erzwingen“.)
 - [ ] Termux antwortet nicht: `! termux did not answer` mit `[retry]`; die alten Zeilen stehen darunter (ohne `running`) und sind benutzbar.
-- [ ] Neustart des Handys, Termux **nicht** öffnen: Kachel `setup`, Liste `! open termux once` ohne Knopf. Termux öffnen, zurück auf den Startbildschirm: die Liste lädt ohne Tipp, die Kachel zeigt wieder `idle`/`N run`.
+- [ ] Neustart des Handys, Termux **nicht** öffnen: entweder lädt die Liste einfach (Android lässt den Start zu, auch gut), oder die Kachel zeigt `setup` und die Liste `! open termux once` ohne Knopf. Im zweiten Fall Termux öffnen, zurück auf den Startbildschirm: die Liste lädt ohne Tipp, die Kachel zeigt wieder `idle`/`N run`.
 - [ ] Skript weg (`mv ~/.local/bin/rootd-claude ~/rootd-claude.bak`), Liste öffnen: `! run termux/install.sh in termux`. Zurückholen (`mv ~/rootd-claude.bak ~/.local/bin/rootd-claude`), Liste schließen und neu öffnen (hier gibt es kein `[retry]`): sie lädt.
 - [ ] (Nur wenn ohnehin zur Hand) Fehlt in Termux `jq`, `claude` oder `flock`: die Zeile lautet `! claude, jq or flock missing in termux`, nicht `run termux/install.sh in termux`.
 - [ ] Claude-App deinstalliert (nur wenn ohnehin zur Hand): Tipp auf eine Zeile zeigt `claude app not found`, die Sitzung startet trotzdem.
@@ -249,7 +249,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 - [ ] Drawer: Hochwischen öffnet ihn, Suche, langer Druck auf eine App (Info, Deinstallieren, Dock, Startseite, Verbergen); Ziehen nach unten schließt ihn.
 - [ ] Dock: Apps starten, langer Druck und seitlich ziehen sortiert um, `[from dock]`.
 - [ ] Befehlszeile: App-Suche, Websuche, `:settings`.
-- [ ] Absturzschutz mit später Termux-Antwort (Kachel `claude` an): `:crash` eingeben, dann Home (RootD startet frisch). Innerhalb von 2 s nach dem Erscheinen des Startbildschirms `:crash` eingeben, 20 s warten, Home: RootD startet mit `widgets paused` und `[load widgets]`.
+- [ ] Absturzschutz mit später Termux-Antwort (Kachel `claude` an): RootD läuft schon länger als 10 s. `:crash` eingeben, dann Home (RootD startet frisch). Möglichst schnell (am besten innerhalb von 2 s, spätestens nach 10 s) nach dem Erscheinen des Startbildschirms noch einmal `:crash` eingeben, 20 s warten, Home: RootD startet mit `widgets paused` und `[load widgets]`.
 - [ ] `:crashloop`: der Absturzschutz greift wie in 0.2.0 (Rückfall auf den Nothing-Launcher, Benachrichtigung `rootd crashed` mit `[retry rootd]`; danach startet RootD mit `widgets paused` und `[load widgets]`); nirgends bleibt eine Tastatur offen. Danach läuft auch die Claude-Liste wieder.
 
 ## 0.2.0
