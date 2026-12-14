@@ -183,5 +183,25 @@ class WidgetHost(context: Context) {            // HOST_ID = 1
 
 - [ ] **Step 1:** Settings, section `home`: a line `pages: N · items: M` and a button `[reset home layout]` that asks once (`[really reset?]`) and then clears the layout and releases every widget id.
 - [ ] **Step 2:** Walk the five Review Focus items against the final code and fix what does not hold; list each with the code path in the report.
+- [ ] **Step 2b:** Short-paths audit (spec 7.13): list every panel, menu, overlay and mode of the app (home menu, `[from dock]` panel, drawer action panel, drawer search, app picker, widget picker, edit mode and its panel, settings, home-app card, crash notification) with: what opens it, what closes it (action done / tap outside / Back / Home), and how many taps its main action takes. Fix every place where something stays open after its action, needs a second tap or a confirmation without risk, or must be scrolled sideways. Put the table in the report.
+- [ ] **Step 2c:** Hardening carried over from earlier reviews: `repaired()` drops items with a duplicate `widgetId` (test first); at start, a widget item whose provider info is null AND whose package is not installed is pruned (so an app uninstalled while RootD was not running leaves no `widget unavailable` cell); the edge cases noted as deferred in the plan's ledger that the final code still shows.
 - [ ] **Step 3:** README: what 0.2.0 adds, that widgets must be placed anew (Android does not let a launcher take over another launcher's layout). `docs/device-checks.md`: order the `## 0.2.0` checks so the owner can go top to bottom in ten minutes.
 - [ ] **Step 4:** Commit `0.2.0: version, readme, device checks`, push, green CI. No tag.
+
+### Task 7: Settings in collapsible sections
+
+**Files:**
+- Modify: `ui/settings/SettingsScreen.kt` (split: `SettingsScreen.kt` keeps the frame and the accordion, each section's content moves to `ui/settings/sections/*.kt` or one `SettingsSections.kt` if small)
+- Create: `core/SettingsSummary.kt`, `app/src/test/java/org/phioster/rootd/core/SettingsSummaryTest.kt`
+
+**Interfaces:**
+- Consumes: `RootdSettings`, `HomeLayout`, the existing section contents and `TerminalButton`/`TerminalToggle`/`TerminalSlider`.
+- Produces: `enum class SettingsSection { THEME, TILES, DOCK, DRAWER, HOME, SYSTEM }` and pure `fun sectionSummary(section, settings: RootdSettings, paletteLabel: String, layout: HomeLayout, isHomeApp: Boolean, version: String): String`.
+
+Spec: section 7.12 (binding) and 7.13. Mockup: `.superpowers/sdd/2026-12-14-rootd-widgets/mockup-settings.png`.
+
+- [ ] **Step 1:** Tests first for `sectionSummary`: THEME → palette label lowercase (`japan neon`); TILES → `6 shown` (count of enabled tiles; `1 shown`; `none`); DOCK → `4 apps` / `1 app` / `empty`; DRAWER → `icons, tinted` / `icons` / `list` (icons off); HOME → `2 pages, 7 items` / `1 page, 0 items`; SYSTEM → `home app, v0.2.0` / `not home app, v0.2.0`.
+- [ ] **Step 2:** Run — expected compile failure; implement; run — pass.
+- [ ] **Step 3:** Accordion: header `> settings` + `close` as today; six rows, 56 dp, filled (`Term` surface), drawn chevron left (right = closed, down = open), name 14 sp, summary right 11 sp dimmed (hidden while open); 8 dp gaps; the open row's content directly below it in a filled block. At most one section open; tapping the open row closes it; all closed when settings open (state not persisted). Opening a section scrolls its header into view at the top. Whole row is the touch target. Open/close animates ≤ 150 ms (`animateContentSize` or equivalent), no bounce.
+- [ ] **Step 4:** Move each section's existing content under its row unchanged in behaviour (`theme` palette list; `tiles` toggles, order arrows, opacity; `dock` list with arrows and `x`; `drawer` toggles and hidden apps; `home` pages/items line and `[reset home layout]` from Task 6; `system` set as home app, fallback, last crash, version). Back closes an open section first? No: Back closes settings as today (one tap out — spec 7.13).
+- [ ] **Step 5:** Device checks (German) under `### Task 7`; commit `feat: settings in collapsible sections`, push, green CI.

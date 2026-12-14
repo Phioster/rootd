@@ -318,6 +318,28 @@ Ersetzt die Skizze in 7.1 und ergänzt 7.3. Vorlage: `~/downloads/rootd/rootd-wi
 **Nicht in Plan 2:** Ordner, Widgets aus dem Nothing-Launcher übernehmen (Android erlaubt das nicht – Philip
 platziert sie einmal neu), eigene RootD-Widgets, Claude-Bereich (Plan 3).
 
+### 7.12 Einstellungen in aufklappbaren Bereichen (entschieden 2026-12-14)
+
+Philip will die Einstellungen nicht mehr als eine lange Liste. Vorlage: `~/downloads/rootd/rootd-einstellungen-entwurf.png`.
+
+- Sechs Bereiche untereinander als gefüllte Zeilen (56 dp): `theme`, `tiles`, `dock`, `drawer`, `home`, `system`.
+  Links ein gezeichneter Pfeil (zu: nach rechts, offen: nach unten) und der Name, rechts klein der aktuelle Stand
+  (`japan neon`, `6 shown`, `4 apps`, `icons, tinted`, `2 pages, 7 items`, `home app, v0.2.0`).
+- Ein Tipp auf die Zeile klappt den Bereich auf; der vorher offene klappt zu (immer höchstens einer offen). Ein
+  Tipp auf die offene Zeile klappt sie zu. Beim Öffnen der Einstellungen ist alles zu. Der aufgeklappte Bereich
+  rollt so ins Bild, dass seine Kopfzeile oben sichtbar ist.
+- Der Inhalt der Bereiche bleibt, was er heute ist; `home` enthält die Zeile zu Seiten/Elementen und
+  `[reset home layout]`. Neue Einstellungen kommen als weitere Zeile oder in einen bestehenden Bereich.
+- Verworfen: Reiter oben (sechs und mehr Namen passen in der Schrift nicht nebeneinander, man müsste seitlich
+  wischen); eigene Unterseiten je Bereich (ein Tipp mehr hin und einer zurück).
+
+### 7.13 Kurze Wege (Regel des Besitzers, 2026-12-14)
+
+Gilt für jede Fläche der App: Ein Feld, Menü oder Modus schließt sich von selbst, sobald die Aktion erledigt ist,
+für die es geöffnet wurde; nichts muss doppelt getan oder bestätigt werden, wo nichts kaputtgehen kann; nach einer
+Aktion landet man im sinnvollen Folgezustand; nichts muss seitlich gewischt oder erst gesucht werden, um eine
+Aktion zu erreichen. Jede neue Fläche legt fest, was sie schließt (Aktion erledigt, Tipp daneben, Zurück, Home).
+
 ## 8. Technik – meine Festlegungen [V]
 
 - Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
