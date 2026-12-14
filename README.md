@@ -17,26 +17,31 @@ Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
 - Tipp auf die Kachel oder `:c` öffnet die Liste: wartende Sitzungen zuerst, dann laufende, angeheftete Projekte,
   zuletzt benutzte; laufende Sitzungen tragen den Namen, den sie in der Claude-App haben
 - Tipp auf eine Zeile startet die Sitzung im Hintergrund und holt die Claude-App nach vorne; läuft sie schon, nur
-  die App. Nie zwei Prozesse auf einer Sitzung
+  die App. Nie zwei Prozesse auf einer Sitzung, mit einer Lücke: startet das Termux-Widget bzw. ein Shortcut
+  dieselbe Sitzung in denselben zwei Sekunden, kennt es RootDs Sperre nicht (siehe `termux/README.md`)
 - Langer Druck: `[terminal]` (die Sitzung im Termux-Fenster) und `[pin]`/`[unpin]`
 - `[all N]`: die ganze Liste mit Filterzeile (Titel, alter Name aus `~/.claude-sessions`, Ordnername)
 - `[+ new project]`: Name und Beschreibung; legt Ordner, Sitzung und die Zeile in `~/.claude-sessions` an wie
   „Neue Idee“ und öffnet die Claude-App
-- Fehlt etwas (Termux, Berechtigung, `allow-external-apps`, das Skript, `claude` oder `jq`), sagt eine Zeile
-  oben in der Liste, was; der Rest von RootD läuft normal weiter
+- Fehlt etwas (Termux, Berechtigung, `allow-external-apps`, das Skript, `claude`, `jq` oder `flock`), sagt eine
+  Zeile oben in der Liste, was; läuft Termux nicht (nach einem Neustart), `open termux once`. Der Rest von
+  RootD läuft normal weiter
 - Die Liste schließt sich nach jeder Aktion, bei Tipp daneben, Zurück und Home von selbst
-- Einstellungen, Bereich `claude`: angeheftete Einträge mit `[unpin]`, Termux-Zustand mit `[check]`
+- Einstellungen, Bereich `claude`: angeheftete Einträge mit `[unpin]` (Anheften ordnet nur; eine abgeheftete
+  Projektzeile bleibt in der Liste), darunter `folders`, die Projektordner der Liste, je mit `[remove]`, dann der
+  Termux-Zustand mit `[check]`. Anfangs sind es Sanctumd, Glyphsmith und Flaresmith plus jeder vorher angeheftete
+  Ordner; `[+ new project]` fügt seinen Ordner hinzu, weitere nur durch Bearbeiten der Einstellungsdatei
 
 ### Termux-Teil einrichten
 
 Einmal in Termux (das Repo liegt unter `~/rootd`):
 
 ```
-pkg install jq                      # falls noch nicht da
+pkg install jq util-linux          # jq und flock, falls noch nicht da
 bash ~/rootd/termux/install.sh
 ```
 
-`install.sh` kopiert `termux/rootd-claude` nach `~/.local/bin/rootd-claude`, prüft `jq`, `claude` und die
+`install.sh` kopiert `termux/rootd-claude` nach `~/.local/bin/rootd-claude`, prüft `jq`, `flock`, `claude` und die
 Zeile `allow-external-apps = true` in `~/.termux/termux.properties` und sagt, was fehlt. Es ändert sonst
 nichts, auch keine bestehenden Skripte. Nach jedem Update des Repos wieder ausführen.
 

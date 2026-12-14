@@ -2,10 +2,11 @@
 
 Kleines Termux-Skript, über das RootD die Claude-Sitzungen anzeigt, im Hintergrund startet
 und neue Projekte anlegt. RootD ruft es per `RUN_COMMAND` auf; es gibt immer genau ein
-JSON-Dokument aus.
+JSON-Dokument aus (nur `term` nicht: es wird zu `claude` oder schreibt bei einem Fehler eine
+lesbare Zeile ins Termux-Fenster, Exit 1).
 
 ```
-rootd-claude list [<angehefteter-ordner>…]
+rootd-claude list [<projektordner>…]   # die Ordner aus RootDs Einstellungen (claude → folders)
 rootd-claude start <key>              # key = s:<sitzungs-id> | p:<ordner>
 rootd-claude term <key>               # Sitzung im Termux-Fenster
 rootd-claude new <name> <beschreibung>
@@ -18,7 +19,7 @@ bash ~/rootd/termux/install.sh
 ```
 
 Kopiert das Skript nach `~/.local/bin/rootd-claude` (überschreibt nur ein früheres
-`rootd-claude`), prüft `jq`, `claude` und `allow-external-apps = true` in
+`rootd-claude`), prüft `jq`, `flock`, `claude` und `allow-external-apps = true` in
 `~/.termux/termux.properties` und sagt, was fehlt. Tests: `nice -n 19 termux/test.sh`
 (laufen nur in einem Wegwerf-HOME).
 
@@ -38,14 +39,25 @@ Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf d
 (`state`/`status` = `blocked`). `agents:false` heißt: `claude agents --json` hat nicht geantwortet,
 ob etwas läuft, ist unbekannt.
 
-`start` und `new` antworten mit `{"ok":true,…}` oder `{"ok":false,"error":"…"}`. Fehlt `jq` oder
-`claude`, antwortet jeder Befehl `{"ok":false,"error":"jq missing"}` bzw. `"claude missing"` (Exit 1),
-nie mit einem nackten Exit 127.
+`start` antwortet `{"ok":true,"state":"started"|"running"|"starting"}` oder
+`{"ok":false,"error":"…"}` (`unknown`, `dir`, `usage`, `agents`, `unsaved`, `start`, `copy`, `lock`),
+`new` `{"ok":true,"key":"s:<id>","dir":"<ordner>"}` oder `{"ok":false,"error":"…"}` (`name`, `exists`,
+`mkdir`, `dir`, `start`, `noid`). Fehlt `jq`, `claude` oder (bei `start`/`term`) `flock`, antwortet der
+Befehl `{"ok":false,"error":"jq missing"}` bzw. `"claude missing"` bzw. `"flock missing"` (Exit 1), nie
+mit einem nackten Exit 127.
 
-`start` hält je Sitzung (bzw. je Ordner bei einem frischen Start) eine Sperre für 30 s, damit ein
-doppelter Tipp nie zwei Prozesse startet. Eine ältere Sperre wird atomar übernommen: umbenannt auf
-einen eigenen Namen (das gelingt nur einem Aufrufer) und nur behalten, wenn es noch genau die als alt
-erkannte ist.
+**Sperre:** `start` hält je Sitzung (bzw. je Ordner bei einem frischen Start) mit `flock -n` eine
+Sperrdatei in `$TMPDIR` (`rootd-claude-<hash>.flock`), und zwar für die ganze Prüfung samt Start. Der
+Kernel gibt sie frei, sobald der Aufruf endet, auch wenn er abgeschossen wird; eine Sperre kann also nie
+„veralten“, solange ihr Halter lebt (ein hängendes `claude --bg` hält sie, bis es endet). Ein zweiter
+Aufruf währenddessen antwortet `starting` (bzw. `running`, wenn die Sitzung schon gelistet ist). Dazu ein
+Stempel (Inhalt und Änderungszeit der Sperrdatei, unter der Sperre geschrieben beim Beginn und beim Ende
+des Starts): 30 s lang antwortet ein Aufruf für eine Sitzung, die `claude agents` noch nicht zeigt,
+`starting` statt sie ein zweites Mal zu starten. Ein fehlgeschlagener Start löscht den Stempel. `term`
+nimmt dieselbe Sperre (belegt: Zeile `this session is starting right now`), achtet auf den Stempel und
+schreibt ihn selbst, bevor es zu `claude` wird; die Sperre gibt es dabei ab (sonst hielte alles, was
+Claude im Hintergrund weiterlaufen lässt, sie für immer). Ein Anhängen (`attach`) an eine laufende
+Sitzung braucht keine Sperre.
 
 ## Was es nie anfasst
 
@@ -55,13 +67,18 @@ erkannte ist.
   „Neue Idee“, in einem einzigen Schreibvorgang (fehlt am Dateiende der Zeilenumbruch, wird er
   in demselben Schreibvorgang vorangestellt). Zeilenumbrüche (`\n`, `\r`) und Tabulatoren im
   Namen werden vorher zu Leerzeichen, `|` und `,` wie in „Neue Idee“ ebenfalls.
-- Es startet nie einen zweiten Prozess auf eine laufende Sitzung. Es stoppt oder löscht nur
-  eine einzige Art von Sitzung: eine Kopie, die Claude beim Fortsetzen gerade selbst angelegt
-  hat und die nachweislich vorher nicht da war. Andere Sitzungen fasst es nie an.
+- Es startet nie einen zweiten Prozess auf eine laufende Sitzung, soweit es selbst startet. Die eine
+  Lücke: das Termux-Widget bzw. ein Shortcut (`~/.shortcuts/claude`) kennt die Sperre nicht; startet
+  es dieselbe Sitzung in denselben zwei Sekunden wie RootD (bevor `claude agents` sie zeigt), laufen
+  zwei. Es stoppt oder löscht nur eine einzige Art von Sitzung: eine Kopie, die Claude beim Fortsetzen
+  gerade selbst angelegt hat und die nachweislich vorher nicht da war (geht `claude agents --all`
+  schief, fehlt der Nachweis, und die Kopie bleibt). Andere Sitzungen fasst es nie an.
 
 ## Grenzen
 
 - Ein Ordner, dessen Pfad `|` enthält, lässt sich in `~/.claude-sessions` nicht darstellen (der Name
   darf `|` enthalten, er wird von rechts gelesen).
+- Der Projektordner unter `~/.claude/projects` wird wie bei Claude gebildet: jedes Zeichen außer
+  A–Z, a–z, 0–9 wird `-`.
 - Eine Sitzung, die nie gespeichert wurde, kann nicht im Hintergrund starten (`--bg` übergeht
   `--session-id`): `start` antwortet `unsaved`, `term` öffnet sie im Termux-Fenster.
