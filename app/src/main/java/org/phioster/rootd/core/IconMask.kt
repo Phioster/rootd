@@ -10,6 +10,9 @@ private const val RING = 0.08           // b: the border ring is the outer 8 % o
 private const val MIN_CONTRAST = 16     // b: the stretch never amplifies differences smaller than this to full alpha
 private const val MIN_VISIBLE = 0.03    // fewer pixels above alpha 128 than this: nothing to show
 private const val MAX_FULL = 0.85       // c: more pixels above alpha 200 than this: a filled square
+private const val UNIFORM = 0.95       // a: share of visible pixels near the dominant colour that makes a one-colour glyph
+private const val DRAWN_FAR = 100       // a: RGB distance from the dominant colour at which a pixel is fully drawn
+private const val DRAWN_LOW = 64        // a: alpha (25 %) of the dominant colour inside a drawn silhouette
 private const val PLACEHOLDER_ALPHA = 153 // 60 %
 private const val PLACEHOLDER_INSET = 0.08
 private const val PLACEHOLDER_RADIUS = 0.2
@@ -20,7 +23,10 @@ private const val PLACEHOLDER_RADIUS = 0.2
  * background layer (null: none).
  *
  * a. Glyph on a transparent layer (8–92 % of the pixels have alpha < 128, or more but some visible: a
- *    sparse glyph): the mask is the alpha, minus pixels that repaint the background colour.
+ *    sparse glyph): the mask is the alpha, minus pixels that repaint the background colour. If the visible
+ *    pixels are not one flat colour (a disc with a logo in it, a drawn character), the silhouette keeps
+ *    its edge but shows its inner drawing: colours far from the dominant one at full alpha, the dominant
+ *    one at 25 % (roles swapped when it covers less than half of the silhouette).
  * b. Otherwise: luminance difference to the median luminance of the border ring, stretched so the
  *    95th percentile is full alpha, times the pixel alpha. Too little shows: a rounded-square placeholder.
  * c. Never a filled square: a glyph mask that would be one is redone as in b; a b mask that would be one
@@ -33,7 +39,10 @@ fun iconMask(pixels: IntArray, width: Int, height: Int, background: Int? = null)
     val clear = clearCount.toDouble() / pixels.size
     val glyphLayer = clear in CLEAR_MIN..CLEAR_MAX || (clear > CLEAR_MAX && clearCount < pixels.size)
     val glyph = if (glyphLayer) glyphMask(pixels, background) else null
-    if (glyph != null && glyph.share(200) <= MAX_FULL && glyph.share(128) > 0.0) return glyph
+    if (glyph != null && glyph.share(200) <= MAX_FULL && glyph.share(128) > 0.0) {
+        val drawn = drawnSilhouette(pixels, glyph) ?: return glyph
+        return if (drawn.share(128) > 0.0) drawn else glyph
+    }
     var mask = contrastMask(pixels, width, height, background)
     if (mask.share(200) > MAX_FULL) mask = invert(mask, pixels)
     if (mask.share(128) < MIN_VISIBLE) mask = placeholder(width, height)
@@ -78,6 +87,60 @@ private fun glyphMask(pixels: IntArray, background: Int?): ByteArray {
     if (background == null) return alpha
     val dropped = ByteArray(pixels.size) { if (near(pixels[it], background)) 0 else alpha[it] }
     return if (dropped.share(128) > 0.0) dropped else alpha
+}
+
+/**
+ * a, for a silhouette that is not one flat colour: null when it is (≥ 95 % of the visible pixels near the
+ * dominant colour), else a mask inside [glyph] (the alpha already cleared of background pixels) in which
+ * the inner drawing shows. The dominant colour is the most frequent one, quantised to 4 bits per channel
+ * (the mean of that bin): it does not depend on where colours sit, so a silhouette whose edge is several
+ * colours (hair, face, shirt) still finds its main fill. Times the glyph alpha, so the edge stays as crisp
+ * as the icon's own.
+ */
+private fun drawnSilhouette(pixels: IntArray, glyph: ByteArray): ByteArray? {
+    val bins = IntArray(4096)
+    var visible = 0
+    for (i in pixels.indices) {
+        if ((glyph[i].toInt() and 0xFF) < 128) continue
+        bins[binOf(pixels[i])]++
+        visible++
+    }
+    if (visible == 0) return null
+    val top = bins.indices.maxBy { bins[it] }
+    var r = 0L
+    var g = 0L
+    var b = 0L
+    for (i in pixels.indices) {
+        if ((glyph[i].toInt() and 0xFF) < 128 || binOf(pixels[i]) != top) continue
+        r += (pixels[i] shr 16) and 0xFF
+        g += (pixels[i] shr 8) and 0xFF
+        b += pixels[i] and 0xFF
+    }
+    val n = bins[top]
+    val dominant = ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt()
+    var nearCount = 0
+    for (i in pixels.indices) if ((glyph[i].toInt() and 0xFF) >= 128 && near(pixels[i], dominant)) nearCount++
+    val nearShare = nearCount.toDouble() / visible
+    if (nearShare >= UNIFORM) return null
+    // The inner drawing is the larger part: drawn the plain way it would be a nearly full blob.
+    val inverted = nearShare < 0.5
+    return ByteArray(pixels.size) { i ->
+        val a = glyph[i].toInt() and 0xFF
+        if (a == 0) return@ByteArray 0
+        var t = ((distance(pixels[i], dominant) - NEAR_BG) / (DRAWN_FAR - NEAR_BG)).coerceIn(0.0, 1.0)
+        if (inverted) t = 1.0 - t
+        val v = DRAWN_LOW + ((255 - DRAWN_LOW) * t).roundToInt()
+        (v * a / 255).toByte()
+    }
+}
+
+private fun binOf(p: Int) = (((p shr 20) and 0xF) shl 8) or (((p shr 12) and 0xF) shl 4) or ((p shr 4) and 0xF)
+
+private fun distance(p: Int, q: Int): Double {
+    val dr = ((p shr 16) and 0xFF) - ((q shr 16) and 0xFF)
+    val dg = ((p shr 8) and 0xFF) - ((q shr 8) and 0xFF)
+    val db = (p and 0xFF) - (q and 0xFF)
+    return Math.sqrt((dr * dr + dg * dg + db * db).toDouble())
 }
 
 /** b: luminance difference to the border ring's median, stretched, times alpha. */

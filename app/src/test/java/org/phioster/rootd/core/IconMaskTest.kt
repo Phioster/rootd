@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.random.Random
 
 private const val S = 32
@@ -116,6 +117,89 @@ class IconMaskTest {
         val mask = iconMask(pixels, S, S)
         assertEquals(255, mask.at(15, S / 2))
         assertEquals(0, mask.at(3, S / 2))
+        assertUsable(mask)
+    }
+
+    @Test fun discWithAnInnerGlyphShowsTheGlyph() {
+        // The TeleClinic case: a cyan disc on a transparent layer with a white cross in it. Its alpha alone is a
+        // flat disc; the cross must stand out, the disc still read as a shape.
+        val clear = argb(0, 0, 0, 0)
+        val pixels = disk(argb(255, 0, 200, 230), clear, radius = 12.0)
+        for (y in 0 until S) for (x in 0 until S) {
+            val dx = abs(x - S / 2)
+            val dy = abs(y - S / 2)
+            if ((dx <= 1 && dy <= 6) || (dy <= 1 && dx <= 6)) pixels[y * S + x] = white
+        }
+        val mask = iconMask(pixels, S, S)
+        val glyph = mask.at(S / 2, S / 2)
+        val disc = mask.at(S / 2 + 9, S / 2) // inside the disc, outside the cross
+        assertTrue("glyph $glyph", glyph >= 200)
+        assertTrue("disc $disc", disc in 32..96)
+        assertTrue("glyph not distinguishable", glyph - disc >= 128)
+        assertEquals(0, mask.at(0, 0))
+        assertUsable(mask)
+    }
+
+    @Test fun multiColourSilhouetteShowsItsInnerLines() {
+        // A character: a head of skin, hair over its top, two dark eye lines; transparent around it.
+        val clear = argb(0, 0, 0, 0)
+        val skin = argb(255, 240, 190, 160)
+        val hair = argb(255, 90, 50, 20)
+        val ink = argb(255, 20, 20, 20)
+        val pixels = disk(skin, clear, radius = 13.0)
+        for (i in pixels.indices) if (pixels[i] == skin && i / S < 9) pixels[i] = hair
+        for (x in (10..13) + (19..22)) pixels[17 * S + x] = ink
+        val mask = iconMask(pixels, S, S)
+        val eye = mask.at(11, 17)
+        val face = mask.at(S / 2, 24)
+        val top = mask.at(S / 2, 5)
+        assertTrue("eye $eye", eye >= 200)
+        assertTrue("face $face", face in 32..96)
+        assertTrue("hair $top", top >= 200)
+        assertEquals(0, mask.at(0, 0))
+        assertUsable(mask)
+    }
+
+    @Test fun singleColourGlyphKeepsItsExactAlpha() {
+        // A white logo with soft edges and a little colour noise: the mask is exactly its alpha, as before.
+        val pixels = IntArray(S * S) { i ->
+            val dx = i % S + 0.5 - S / 2.0
+            val dy = i / S + 0.5 - S / 2.0
+            val d = Math.sqrt(dx * dx + dy * dy)
+            val a = when {
+                d <= 8.0 -> 255
+                d <= 10.0 -> ((10.0 - d) / 2.0 * 255).toInt()
+                else -> 0
+            }
+            val v = 245 + i % 11
+            argb(a, v, v, v)
+        }
+        val mask = iconMask(pixels, S, S)
+        for (i in pixels.indices) assertEquals("pixel $i", pixels[i] ushr 24, mask[i].toInt() and 0xFF)
+    }
+
+    @Test fun silhouetteMostlyOfOtherColoursIsInverted() {
+        // A disc in three stripes of about equal size: the most frequent colour covers about a third. Shown the
+        // plain way, two thirds would be at full alpha, a nearly full blob; inverted, the dominant stripe shows.
+        val clear = argb(0, 0, 0, 0)
+        val red = argb(255, 220, 30, 30)
+        val green = argb(255, 30, 200, 60)
+        val blue = argb(255, 40, 60, 220)
+        val pixels = disk(red, clear, radius = 12.0)
+        for (i in pixels.indices) if (pixels[i] == red) {
+            pixels[i] = when (i % S) {
+                in 0..12 -> red
+                in 13..18 -> green
+                else -> blue
+            }
+        }
+        val mask = iconMask(pixels, S, S)
+        val visible = pixels.indices.filter { (pixels[it] ushr 24) >= 128 }
+        val strong = visible.count { (mask[it].toInt() and 0xFF) >= 200 }
+        val low = visible.count { (mask[it].toInt() and 0xFF) in 32..96 }
+        assertTrue("strong $strong of ${visible.size}", strong in 1 until visible.size / 2)
+        assertTrue("low $low", low > 0)
+        assertTrue("a visible pixel was dropped", visible.all { (mask[it].toInt() and 0xFF) > 0 })
         assertUsable(mask)
     }
 
