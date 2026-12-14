@@ -49,6 +49,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
@@ -127,12 +128,17 @@ fun rememberBottomLimitPx(pageHeightPx: Int, dockShown: Boolean): Float {
     val density = LocalDensity.current
     return remember(density, pageHeightPx, dockShown) {
         with(density) {
-            var stack = BottomMargin.toPx() + PromptPanelHeight.toPx()
-            if (dockShown) stack += StackGap.toPx() + DockRowHeight.toPx()
-            pageHeightPx - stack
+            pageHeightPx - (BottomMargin + bottomStackHeight(dockShown)).toPx()
         }
     }
 }
+
+/**
+ * What stands above the bottom margin on every page: the prompt, and with a dock its row and the gap. The
+ * grid ends on top of it; the edit panel takes exactly this place.
+ */
+internal fun bottomStackHeight(dockShown: Boolean): Dp =
+    if (dockShown) PromptPanelHeight + StackGap + DockRowHeight else PromptPanelHeight
 
 /** Fits the layout to new rows; writes only when that moves something. */
 fun LayoutStore.repairFor(rows: Rows) {
@@ -169,6 +175,18 @@ class HomePages internal constructor(
      */
     var minPageCount by minPages
         internal set
+
+    /**
+     * Stops on a whole page of a layout with [count] pages: a scroll still running ends on the page nearest
+     * to where it is, a page beyond the last becomes the last; then the transient extra page goes.
+     */
+    internal suspend fun settleOnLayoutPage(count: Int) {
+        val target = pager.currentPage.coerceIn(0, (count - 1).coerceAtLeast(0))
+        if (pager.isScrollInProgress || pager.currentPageOffsetFraction != 0f || pager.currentPage != target) {
+            pager.scrollToPage(target)
+        }
+        minPageCount = 0
+    }
 
     /** Adds the app at the first free cell from the current page on, and shows the page it landed on. */
     fun addApp(key: String) {

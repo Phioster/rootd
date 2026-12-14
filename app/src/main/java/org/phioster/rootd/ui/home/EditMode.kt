@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -55,6 +54,7 @@ import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.AppItem
 import org.phioster.rootd.core.GRID_COLUMNS
 import org.phioster.rootd.core.GridItem
+import org.phioster.rootd.core.acceptsDrop
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.canOpenPageWith
@@ -62,7 +62,6 @@ import org.phioster.rootd.core.cellAt
 import org.phioster.rootd.core.dropCell
 import org.phioster.rootd.core.edgeSide
 import org.phioster.rootd.core.edgeTarget
-import org.phioster.rootd.core.isFree
 import org.phioster.rootd.core.itemAt
 import org.phioster.rootd.core.move
 import org.phioster.rootd.core.pageCount
@@ -184,13 +183,18 @@ internal fun rememberEditMode(
         val at = edit.layoutAtDrop
         if (at != null && at != layout) edit.endDrag()
     }
-    val pageCount = layout.pageCount
-    LaunchedEffect(edit.dragging) {
-        pages.minPageCount = if (edit.dragging && edit.allowNewPage) pageCount + 1 else 0
-    }
-
     val scope = rememberCoroutineScope()
     val latestLayout by rememberUpdatedState(layout)
+    val pageCount = layout.pageCount
+    // The one place that ends a drag's paging, whichever way the drag ended (drop, spring back, pointer
+    // cancel, exit): the pager stops on a whole page of the layout, then the transient extra page goes.
+    LaunchedEffect(edit.dragging) {
+        if (edit.dragging) {
+            pages.minPageCount = if (edit.allowNewPage) pageCount + 1 else 0
+        } else {
+            scope.launch { pages.settleOnLayoutPage(latestLayout.pageCount) }
+        }
+    }
     val edgePx = with(LocalDensity.current) { EdgeDistance.toPx() }
 
     fun computeTarget(): DropTarget? {
@@ -200,9 +204,7 @@ internal fun rememberEditMode(
         val c = dropCell(
             edit.dragPos.x - m.marginPx, edit.dragPos.y - m.topPx(page), m.cellPx, item.spanX, item.spanY, m.rows(page),
         ) ?: return null
-        val l = latestLayout
-        val free = (page < l.pageCount || edit.allowNewPage) &&
-            l.isFree(page, c.col, c.row, item.spanX, item.spanY, m.rows, ignoreId = item.id)
+        val free = latestLayout.acceptsDrop(item.id, page, c.col, c.row, m.rows)
         return DropTarget(page, c.col, c.row, item.spanX, item.spanY, free)
     }
 
@@ -227,12 +229,31 @@ internal fun rememberEditMode(
         }
     }
 
+    /** Back to where it came from (and its page), in 150 ms. */
+    fun springBack() {
+        val item = edit.dragItem ?: return
+        if (edit.settling) return
+        edit.settling = true
+        edit.target = null
+        val from = edit.dragPos
+        val to = originOf(item)
+        // Not a child of settleJob: endDrag() cancels that one, and a cancelled scroll would stop between pages.
+        val scroll = if (pages.pager.currentPage != item.page || pages.pager.currentPageOffsetFraction != 0f) {
+            scope.launch { pages.pager.animateScrollToPage(item.page, animationSpec = tween(SPRING_BACK_MS)) }
+        } else null
+        edit.settleJob = scope.launch {
+            animate(0f, 1f, animationSpec = tween(SPRING_BACK_MS)) { f, _ -> edit.dragPos = lerp(from, to, f) }
+            scroll?.join()
+            edit.endDrag()
+        }
+    }
+
+    /** The finger lifted: the move is written when the target accepts it, else the item springs back. */
     fun drop() {
         val item = edit.dragItem ?: return
         val t = edit.target
         val rows = pages.metrics.rows
-        val before = store.layout.value
-        if (t != null && t.free && before.move(item.id, t.page, t.col, t.row, rows) != null) {
+        if (t != null && store.layout.value.acceptsDrop(item.id, t.page, t.col, t.row, rows)) {
             store.update { it.move(item.id, t.page, t.col, t.row, rows) ?: it }
             val now = store.layout.value
             now.items.firstOrNull { it.id == item.id }?.let { pages.showPage = it.page }
@@ -244,18 +265,7 @@ internal fun rememberEditMode(
             }
             return
         }
-        // Refused: back to where it came from (and its page).
-        edit.settling = true
-        edit.target = null
-        val from = edit.dragPos
-        val to = originOf(item)
-        edit.settleJob = scope.launch {
-            if (pages.pager.currentPage != item.page) {
-                launch { pages.pager.animateScrollToPage(item.page, animationSpec = tween(SPRING_BACK_MS)) }
-            }
-            animate(0f, 1f, animationSpec = tween(SPRING_BACK_MS)) { f, _ -> edit.dragPos = lerp(from, to, f) }
-            edit.endDrag()
-        }
+        springBack()
     }
 
     fun hitItem(position: Offset): GridItem? {
@@ -267,7 +277,7 @@ internal fun rememberEditMode(
         return latestLayout.itemAt(page, c.col, c.row)
     }
 
-    return Modifier.editGestures(edit, ::hitItem, ::computeTarget, ::originOf, ::drop) { latestLayout }
+    return Modifier.editGestures(edit, ::hitItem, ::computeTarget, ::originOf, ::drop, ::springBack) { latestLayout }
 }
 
 /**
@@ -276,7 +286,9 @@ internal fun rememberEditMode(
  * enters the edit mode ([EditState.liftArmed]), the same gesture takes over from the next move. In the edit
  * mode a touch on an item is consumed from the down on (no launch, no home menu, no page swipe): released
  * without moving it selects that item; moved past the touch slop it lifts it, and the item follows the
- * finger 1:1. A touch on free space is left alone (page swipe, tap to deselect, notification shade).
+ * finger 1:1. Only a real finger lift drops it ([drop]); a system cancel (a Home gesture, another window),
+ * a lost pointer or a stopped detector puts it back at its origin ([springBack]). A touch on free space is
+ * left alone (page swipe, tap to deselect, notification shade).
  */
 private fun Modifier.editGestures(
     edit: EditState,
@@ -284,6 +296,7 @@ private fun Modifier.editGestures(
     computeTarget: () -> DropTarget?,
     originOf: (GridItem) -> Offset,
     drop: () -> Unit,
+    springBack: () -> Unit,
     layout: () -> HomeLayout,
 ): Modifier = pointerInput(edit) {
     awaitEachGesture {
@@ -319,12 +332,17 @@ private fun Modifier.editGestures(
         try {
             while (true) {
                 val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                // Compose's synthetic cancel event (onCancelPointerInput) arrives already consumed, with the
+                // last event's time as both its times; a real lift is neither. Read before consuming.
+                val cancelled = !change.pressed &&
+                    (change.isConsumed || change.uptimeMillis == change.previousUptimeMillis)
                 change.consume()
                 // Ended from outside (Home, Back, the app stopped): exit() already put everything back.
                 if (!edit.active) {
                     done = true
                     break
                 }
+                if (cancelled) break // reverted in finally
                 if (!change.pressed) {
                     if (dragging) drop() else if (tapSelects && !edit.settling) edit.selectedId = item.id
                     done = true
@@ -342,11 +360,9 @@ private fun Modifier.editGestures(
                 }
             }
         } finally {
-            // The pointer went away (or this detector was stopped) mid-drag: back to where it came from.
-            if (dragging && !done && edit.dragItem?.id == item.id) {
-                edit.target = null
-                drop()
-            }
+            // Cancelled, the pointer went away or this detector was stopped mid-drag: never committed, the
+            // item goes back to where it came from.
+            if (dragging && !done && edit.dragItem?.id == item.id) springBack()
         }
     }
 }
@@ -407,9 +423,11 @@ internal fun EditDragOverlay(
 }
 
 /**
- * The edit mode's panel in place of dock and prompt: `edit page N` ([page], from 1), then `+ widget`
- * (dimmed and inert while [addWidgetEnabled] is false), `remove` (only with [canRemove]) and `done`
- * (filled). Taps on the panel itself go nowhere else.
+ * The edit mode's panel in exactly the place of dock and prompt ([bottomStackHeight]), so it never covers a
+ * grid cell: with a dock ([dockShown]) a framed panel with the title `edit page N` ([page], from 1) over
+ * the buttons; without one, only the prompt's 48 dp, so just the buttons. Buttons: `+ widget` (dimmed and
+ * inert while [addWidgetEnabled] is false), `remove` (only with [canRemove]) and `done` (filled). Taps on
+ * the panel itself go nowhere else.
  */
 @Composable
 fun EditPanel(
@@ -418,24 +436,34 @@ fun EditPanel(
     onDone: () -> Unit,
     page: Int,
     canRemove: Boolean,
+    dockShown: Boolean,
     modifier: Modifier = Modifier,
     addWidgetEnabled: Boolean = false,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) { detectTapGestures { } }
-            .border(1.dp, Term.InkFaint, RectangleShape)
-            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
-            .padding(12.dp),
-    ) {
-        Text("edit page $page", color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(10.dp))
+    val buttons = @Composable {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PanelButton("+ widget", addWidgetEnabled, filled = false, onAddWidget, Modifier.weight(1f))
             PanelButton("remove", canRemove, filled = false, onRemove, Modifier.weight(1f))
             PanelButton("done", true, filled = true, onDone, Modifier.weight(1f))
         }
+    }
+    val area = modifier
+        .fillMaxWidth()
+        .height(bottomStackHeight(dockShown))
+        .pointerInput(Unit) { detectTapGestures { } }
+    if (!dockShown) {
+        Box(area) { buttons() }
+        return
+    }
+    Column(
+        area
+            .border(1.dp, Term.InkFaint, RectangleShape)
+            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text("edit page $page", color = Term.InkDim, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        buttons()
     }
 }
 

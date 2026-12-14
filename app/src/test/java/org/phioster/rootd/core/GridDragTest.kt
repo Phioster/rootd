@@ -90,4 +90,31 @@ class GridDragTest {
         assertEquals(emptyList<GridItem>(), removedItems(old, old.move(2, 0, 2, 0) { 5 }!!))
         assertEquals(listOf(a, b), removedItems(old, HomeLayout()))
     }
+
+    @Test fun aDropIsAcceptedOnAFreeSpanOfAnExistingPage() {
+        val l = HomeLayout(listOf(AppItem(1, 0, 0, 0, "a/.M"), AppItem(2, 0, 1, 0, "b/.M")), 3)
+        assertTrue(l.acceptsDrop(1, 0, 2, 0) { 5 })
+        assertTrue(l.acceptsDrop(1, 0, 0, 0) { 5 }) // its own cell
+        assertFalse(l.acceptsDrop(1, 0, 1, 0) { 5 }) // taken by b
+        assertFalse(l.acceptsDrop(1, 0, 0, 5) { 5 }) // below the last row
+        assertFalse(l.acceptsDrop(99, 0, 2, 0) { 5 }) // unknown item
+    }
+
+    @Test fun aDropOnTheExtraPageOnlyWhereANewPageIsOffered() {
+        val l = HomeLayout(listOf(AppItem(1, 0, 0, 0, "a/.M"), AppItem(2, 1, 0, 0, "b/.M")), 3)
+        assertTrue(l.acceptsDrop(1, 2, 0, 0) { 5 })
+        assertFalse(l.acceptsDrop(2, 2, 0, 0) { 5 }) // alone on the last page
+        assertFalse(l.acceptsDrop(1, 3, 0, 0) { 5 }) // more than one beyond the last
+        assertFalse(l.acceptsDrop(1, -1, 0, 0) { 5 })
+    }
+
+    @Test fun acceptsDropAgreesWithMove() {
+        val l = HomeLayout(
+            listOf(AppItem(1, 0, 0, 0, "a/.M"), WidgetItem(2, 0, 1, 0, 2, 2, 7, "x/.W"), AppItem(3, 1, 3, 2, "c/.M")), 4,
+        )
+        val rows: Rows = { if (it == 0) 3 else 4 }
+        for (id in listOf(1L, 2L, 3L)) for (page in -1..3) for (col in -1..4) for (row in -1..4) {
+            assertEquals("$id $page $col $row", l.move(id, page, col, row, rows) != null, l.acceptsDrop(id, page, col, row, rows))
+        }
+    }
 }

@@ -194,3 +194,11 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Im Bearbeiten-Modus: seitliches Wischen auf freier Fläche wechselt die Seite; Hochwischen öffnet den Drawer nicht; Runterwischen öffnet weiter die Benachrichtigungen; langer Druck auf eine freie Stelle öffnet das Homemenü nicht.
 - [ ] Nach dem Beenden funktioniert alles wie in 0.1.1 und Task 2: Tipp startet Apps (Fläche und Dock), Dock-Umsortieren, `[from dock]`, Befehlszeile, Hochwischen für den Drawer, Runterwischen, langer Druck auf freie Stelle öffnet das Homemenü, Einstellungen.
 - [ ] Langer Druck auf eine App im Drawer: alle fünf Aktionen sind ohne Wischen sichtbar (`[info]`, `[uninstall]`, `[to dock]` bzw. `[from dock]`, `[to home]`, `[hide]` bzw. `[show]`, in dieser Reihenfolge, bei Bedarf in zwei Zeilen linksbündig unter dem App-Namen); jede lässt sich bequem antippen, das Suchfeld darunter bleibt an seinem Platz.
+
+#### Task 3, Korrekturrunde 1
+
+- [ ] Eine App auf eine andere Seite ziehen (am Rand halten) und dort auf eine belegte Zelle fallen lassen: die App springt zurück, die Ansicht steht danach genau auf ihrer Seite (nicht halb zwischen zwei Seiten). Gleich danach lässt sich jede App antippen (Auswahl wechselt) und wieder ziehen.
+- [ ] Dasselbe, aber direkt nach dem Loslassen Home drücken: der Bearbeiten-Modus endet, die Ansicht steht auf einer ganzen Seite.
+- [ ] Während des Ziehens (Finger noch auf dem Glas) die Home-Geste bzw. Home drücken: die App liegt danach wieder auf ihrem alten Platz, nicht auf der Zelle, über der sie gerade war.
+- [ ] Dock leer (alle Apps aus dem Dock nehmen), Bearbeiten-Modus: unten steht nur eine Zeile mit `+ widget`, `remove`, `done` in der Höhe der Befehlszeile (ohne `edit page N`); die unterste Rasterzeile ist ganz sichtbar, ihre Apps lassen sich antippen und ziehen. Mit Dock: das Feld nimmt genau den Platz von Dock und Befehlszeile ein, keine Rasterzelle liegt darunter.
+- [ ] Nach dem Beenden des Bearbeiten-Modus (done, Zurück, Home) ist die Tastatur zu und öffnet sich nicht von selbst; erst ein Tipp in die Befehlszeile öffnet sie.

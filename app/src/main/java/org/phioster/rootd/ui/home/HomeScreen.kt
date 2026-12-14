@@ -342,6 +342,7 @@ fun HomeScreen(
                         onDone = { edit.exit(); setEditOpen(false) },
                         page = pages.pager.currentPage + 1,
                         canRemove = edit.selectedId != null && !edit.dragging,
+                        dockShown = settings.dock.isNotEmpty(),
                     )
                 } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dock(

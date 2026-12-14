@@ -62,3 +62,15 @@ fun removedItems(old: HomeLayout, new: HomeLayout): List<GridItem> {
     val ids = new.items.mapTo(HashSet()) { it.id }
     return old.items.filter { it.id !in ids }
 }
+
+/**
+ * Whether dropping item [id] with its top-left at [col], [row] of [page] is accepted: the page exists, or
+ * is the one new page after the last where [canOpenPageWith] offers it, and the item's span is free there
+ * (its own cells count as free). Exactly when [move] succeeds.
+ */
+fun HomeLayout.acceptsDrop(id: Long, page: Int, col: Int, row: Int, rows: Rows): Boolean {
+    val item = items.firstOrNull { it.id == id } ?: return false
+    if (page < 0 || page > pageCount) return false
+    if (page == pageCount && !canOpenPageWith(id)) return false
+    return isFree(page, col, row, item.spanX, item.spanY, rows, ignoreId = id)
+}
