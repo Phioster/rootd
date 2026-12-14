@@ -27,6 +27,7 @@ val Mono: FontFamily = FontFamily(
 
 private val LocalPalette = staticCompositionLocalOf { paletteById(DEFAULT_PALETTE_ID) }
 private val LocalTileAlpha = staticCompositionLocalOf { 0.86f }
+private val LocalPanel = staticCompositionLocalOf { paletteById(DEFAULT_PALETTE_ID).surface }
 
 /** Reads the active palette; only usable inside composables. */
 object Term {
@@ -36,6 +37,13 @@ object Term {
     val Background: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.background
     val Surface: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.surface
     val SurfaceHi: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.surfaceHi
+
+    /**
+     * The home screen's panels over the wallpaper (status tiles, dock, prompt, app tiles, edit panel, cards,
+     * home menu), drawn at [TileAlpha]: the surface, but true black with `OLED black`, so that they match
+     * black widgets. Rows and cards on the full-screen layers (drawer, settings, pickers) keep [Surface].
+     */
+    val Panel: Color @Composable @ReadOnlyComposable get() = LocalPanel.current
     val Danger: Color = Color(0xFFFF5555)
     val TileAlpha: Float @Composable @ReadOnlyComposable get() = LocalTileAlpha.current
 }
@@ -76,6 +84,7 @@ private val SquareShapes = Shapes(
 @Composable
 fun RootdTheme(palette: Palette, background: BackgroundMode, tileAlpha: Float, content: @Composable () -> Unit) {
     val applied = remember(palette, background) { palette.withBackground(background) }
+    val panel = remember(palette, background) { palette.panelColor(background) }
     val colors = darkColorScheme(
         primary = applied.accent,
         onPrimary = applied.background,
@@ -87,7 +96,11 @@ fun RootdTheme(palette: Palette, background: BackgroundMode, tileAlpha: Float, c
         onSurfaceVariant = applied.accent,
         outline = applied.accent.copy(alpha = 0.4f),
     )
-    CompositionLocalProvider(LocalPalette provides applied, LocalTileAlpha provides tileAlpha) {
+    CompositionLocalProvider(
+        LocalPalette provides applied,
+        LocalTileAlpha provides tileAlpha,
+        LocalPanel provides panel,
+    ) {
         MaterialTheme(colorScheme = colors, typography = monoTypography(), shapes = SquareShapes, content = content)
     }
 }

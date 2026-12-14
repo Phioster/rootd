@@ -271,7 +271,7 @@ internal fun SystemSection(homeRole: HomeRole, version: String) {
         }
     }
     crashText?.let {
-        TermPanel(Modifier.fillMaxWidth().padding(top = 6.dp).bringIntoViewRequester(crashView)) {
+        TermPanel(Modifier.fillMaxWidth().padding(top = 6.dp).bringIntoViewRequester(crashView), fill = Term.Surface) {
             Text(it, color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
         }
     }

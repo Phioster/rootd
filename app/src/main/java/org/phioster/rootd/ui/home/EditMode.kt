@@ -218,7 +218,8 @@ internal fun rememberEditMode(
         val m = pages.metrics
         val page = pages.pager.targetPage
         val c = dropCell(
-            edit.dragPos.x - m.marginPx, edit.dragPos.y - m.topPx(page), m.cellPx, item.spanX, item.spanY, m.rows(page),
+            edit.dragPos.x - m.marginPx, edit.dragPos.y - m.topPx(page), m.cellWidthPx, m.cellHeightPx(page),
+            item.spanX, item.spanY, m.rows(page),
         ) ?: return null
         val free = latestLayout.acceptsDrop(item.id, page, c.col, c.row, m.rows)
         return DropTarget(page, c.col, c.row, item.spanX, item.spanY, free)
@@ -226,7 +227,7 @@ internal fun rememberEditMode(
 
     fun originOf(item: GridItem): Offset {
         val m = pages.metrics
-        return Offset(m.marginPx + item.col * m.cellPx, m.topPx(item.page) + item.row * m.cellPx)
+        return Offset(m.xOf(item.col), m.yOf(item.page, item.row))
     }
 
     // Holding the dragged item at a screen edge: one page per hold, repeated while it stays there.
@@ -289,7 +290,8 @@ internal fun rememberEditMode(
         if (pager.currentPageOffsetFraction != 0f) return null
         val page = pager.currentPage
         val m = pages.metrics
-        val c = cellAt(position.x - m.marginPx, position.y - m.topPx(page), m.cellPx, m.rows(page)) ?: return null
+        val c = cellAt(position.x - m.marginPx, position.y - m.topPx(page), m.cellWidthPx, m.cellHeightPx(page), m.rows(page))
+            ?: return null
         return latestLayout.itemAt(page, c.col, c.row)
     }
 
@@ -307,10 +309,12 @@ internal fun rememberEditMode(
     /** The handle moved by [moved] px: the new span snapped to cells shows as the target (free or refused). */
     fun resizeTo(r: Resize, moved: Offset) {
         val m = pages.metrics
-        if (m.cellPx <= 0f) return
-        val along = if (r.edge == ResizeEdge.Left || r.edge == ResizeEdge.Right) moved.x else moved.y
+        val sideways = r.edge == ResizeEdge.Left || r.edge == ResizeEdge.Right
+        val cell = if (sideways) m.cellWidthPx else m.cellHeightPx(r.item.page)
+        if (cell <= 0f) return
+        val along = if (sideways) moved.x else moved.y
         val start = SpanRect(r.item.col, r.item.row, r.item.spanX, r.item.spanY)
-        val n = resizedRect(start, r.edge, (along / m.cellPx).roundToInt(), r.range, m.rows(r.item.page))
+        val n = resizedRect(start, r.edge, (along / cell).roundToInt(), r.range, m.rows(r.item.page))
         edit.target = if (n == start) null else DropTarget(
             r.item.page, n.col, n.row, n.spanX, n.spanY,
             free = latestLayout.resize(r.item.id, n.col, n.row, n.spanX, n.spanY, m.rows) != null,
@@ -468,22 +472,23 @@ internal fun BoxScope.EditGridLines(page: Int, metrics: GridMetrics, target: Dro
     val fill = if (target?.free == false) Term.Danger.copy(alpha = TARGET_ALPHA) else Term.Ink.copy(alpha = TARGET_ALPHA)
     Canvas(Modifier.matchParentSize()) {
         val rows = metrics.rows(page)
-        val cell = metrics.cellPx
-        if (rows <= 0 || cell <= 0f) return@Canvas
+        val cellW = metrics.cellWidthPx
+        val cellH = metrics.cellHeightPx(page)
+        if (rows <= 0 || cellW <= 0f || cellH <= 0f) return@Canvas
         val left = metrics.marginPx
         val top = metrics.topPx(page)
         if (target != null && target.page == page) {
             drawRect(
                 fill,
-                topLeft = Offset(left + target.col * cell, top + target.row * cell),
-                size = Size(target.spanX * cell, target.spanY * cell),
+                topLeft = Offset(metrics.xOf(target.col), metrics.yOf(page, target.row)),
+                size = Size(target.spanX * cellW, target.spanY * cellH),
             )
         }
         val width = 1.dp.toPx()
-        val right = left + GRID_COLUMNS * cell
-        val bottom = top + rows * cell
-        for (i in 0..GRID_COLUMNS) drawLine(line, Offset(left + i * cell, top), Offset(left + i * cell, bottom), width)
-        for (j in 0..rows) drawLine(line, Offset(left, top + j * cell), Offset(right, top + j * cell), width)
+        val right = left + GRID_COLUMNS * cellW
+        val bottom = top + rows * cellH
+        for (i in 0..GRID_COLUMNS) drawLine(line, Offset(left + i * cellW, top), Offset(left + i * cellW, bottom), width)
+        for (j in 0..rows) drawLine(line, Offset(left, top + j * cellH), Offset(right, top + j * cellH), width)
     }
 }
 
@@ -546,7 +551,7 @@ fun EditPanel(
     Column(
         area
             .border(1.dp, Term.InkFaint, RectangleShape)
-            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+            .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {

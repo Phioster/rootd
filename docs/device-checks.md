@@ -264,7 +264,8 @@ Hintergrund (`theme` → unter der Palettenliste `background`):
 
 - [ ] Drei Knöpfe `[preset]`, `[OLED black]`, `[anthracite]` in einer Zeile, alle ganz lesbar; der gewählte gefüllt in Akzentfarbe. Darunter ein kurzer erklärender Satz.
 - [ ] Ein schwarzes Sanctumd-Widget neben eine Statuskachel legen. `preset`: alles wie bisher (Palettenfarben).
-- [ ] `OLED black`: Einstellungen echt schwarz, die Zeilen knapp darüber. Fläche: Kacheln, Dock, Befehlszeile, Bearbeiten-Feld und Home-App-Karte fast schwarz (nur ein Hauch Palettenfarbe), neben dem schwarzen Widget kein farbiger Kasten mehr, aber noch als Fläche erkennbar. Drawer, App-Liste (`[+ app]`) und Widget-Liste (`[+ widget]`) echt schwarz. Die Akzentfarbe bleibt. Stand `theme`: `<palette>, oled`.
+- [ ] `OLED black`: Einstellungen echt schwarz, die Zeilen knapp darüber (wie vorher). Drawer, App-Liste (`[+ app]`) und Widget-Liste (`[+ widget]`) echt schwarz, ihre Zeilen knapp darüber. Die Akzentfarbe bleibt. Stand `theme`: `<palette>, oled`.
+- [ ] OLED black + opacity 100 %: Kacheln, Dock und Befehlszeile sind so schwarz wie ein schwarzes Widget daneben. Ebenso schwarz: Apps auf der Fläche, Feld `edit page N`, Home-App-Karte, Homemenü, das `[from dock]`-Feld und `widget unavailable`. Bei kleinerer Deckkraft scheint das Hintergrundbild durch. Ein gehobenes Dock-Symbol und die Knöpfe bleiben erkennbar.
 - [ ] `anthracite`: überall neutrales Dunkelgrau statt Palettenfarbe, Akzent bleibt; Stand `<palette>, anthracite`.
 - [ ] Bei `OLED black` die Palette wechseln: der Hintergrund bleibt schwarz, nur der Akzent wechselt. App neu starten (oder Handy neu starten): `OLED black` ist noch gewählt.
 
@@ -274,9 +275,11 @@ Kleine Korrekturen:
 - [ ] `[reset home layout]` mit Widgets auf der Fläche: danach ein Widget neu hinzufügen klappt; nach einem Neustart tauchen keine alten Widgets wieder auf.
 - [ ] Widgets nach dem Zurückkehren auf eine Seite oder nach Rückkehr aus einer App: kein kurzes Neuladen/Flackern; nach Größe ändern passt sich das Widget wie bisher an.
 
-Raster unten verankert:
+Raster füllt die Höhe:
 
-- [ ] Seite 1: Die unterste Rasterzeile endet knapp über dem Dock (kein großer leerer Streifen darunter); der freie Rest liegt oben (zwischen Kacheln und erster Zeile).
-- [ ] Eine Widget-Seite (z. B. mit Sanctumd-Widgets): Die unterste Rasterzeile endet knapp über dem Dock (kein großer leerer Streifen darunter); der freie Rest liegt oben (unter der Statusleiste). Die Widgets sitzen so tief wie im Nothing-Launcher.
-- [ ] Dock leer: Die unterste Rasterzeile endet knapp über der Befehlszeile; der freie Rest liegt oben.
-- [ ] Bearbeiten-Modus: Rasterlinien, Leuchtfeld beim Ziehen, Ablegen und Größe-ändern-Vorschau liegen genau auf den Zellen; keine App und kein Widget hat beim Update die Zelle gewechselt.
+- [ ] Seite 2 (Widget-Seite): die erste Rasterzeile beginnt direkt unter der Statusleiste, die letzte endet knapp über dem Dock; kein leerer Streifen oben oder unten. Im Bearbeiten-Modus sind es auf diesem Handy 8 Zeilen.
+- [ ] Seite 1: die erste Zeile beginnt direkt unter den Kacheln, die letzte endet knapp über dem Dock.
+- [ ] Dock leer: die letzte Zeile endet knapp über der Befehlszeile.
+- [ ] Bestehende Widgets und Apps bleiben in ihrer Zelle (die unteren stehen jetzt eine Zeile über dem Dock, bis man sie in die neue Zeile zieht).
+- [ ] Ziehen: das Leuchtfeld liegt genau unter dem Element; Ablegen landet dort. Größe ändern: die Kante des Widgets folgt dem Griff, die Vorschau passt zu den Rasterlinien.
+- [ ] `[+ widget]`: die Größen in der Liste (z. B. `2×3`) passen zu dem, was nach dem Hinzufügen belegt wird.

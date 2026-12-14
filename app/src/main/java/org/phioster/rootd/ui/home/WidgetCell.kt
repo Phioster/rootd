@@ -125,10 +125,9 @@ fun WidgetCell(
         return
     }
     val density = LocalDensity.current.density
-    val cellDp = metrics.cellPx / density
     val insetDp = metrics.insetPx / density
-    val widthDp = spanDp(item.spanX, cellDp, insetDp)
-    val heightDp = spanDp(item.spanY, cellDp, insetDp)
+    val widthDp = spanDp(item.spanX, metrics.cellWidthPx / density, insetDp)
+    val heightDp = spanDp(item.spanY, metrics.cellHeightPx(item.page) / density, insetDp)
     val latestLongPress by rememberUpdatedState(onLongPress)
     key(frame) {
         AndroidView(
@@ -150,7 +149,7 @@ private fun WidgetUnavailable(onRemove: () -> Unit) {
         Modifier
             .fillMaxSize()
             .border(1.dp, Term.InkFaint, RectangleShape)
-            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+            .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
             .padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,

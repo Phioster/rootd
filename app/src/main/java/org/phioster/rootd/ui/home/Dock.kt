@@ -87,7 +87,7 @@ fun Dock(
     modifier: Modifier = Modifier,
 ) {
     if (apps.isEmpty()) return
-    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
+    val fill = Term.Panel.copy(alpha = Term.TileAlpha)
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val tilePx = with(LocalDensity.current) { TileSize.toPx() }

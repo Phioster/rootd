@@ -10,10 +10,13 @@ data class Cell(val col: Int, val row: Int)
  * The cell under a point ([x], [y] from the grid's top-left corner, in px) of a grid with square cells of
  * [cellPx] and [rows] rows; null outside the grid.
  */
-fun cellAt(x: Float, y: Float, cellPx: Float, rows: Int): Cell? {
-    if (cellPx <= 0f || rows <= 0 || x < 0f || y < 0f) return null
-    val col = floor(x / cellPx).toInt()
-    val row = floor(y / cellPx).toInt()
+fun cellAt(x: Float, y: Float, cellPx: Float, rows: Int): Cell? = cellAt(x, y, cellPx, cellPx, rows)
+
+/** [cellAt] for cells [cellWidthPx] wide and [cellHeightPx] high. */
+fun cellAt(x: Float, y: Float, cellWidthPx: Float, cellHeightPx: Float, rows: Int): Cell? {
+    if (cellWidthPx <= 0f || cellHeightPx <= 0f || rows <= 0 || x < 0f || y < 0f) return null
+    val col = floor(x / cellWidthPx).toInt()
+    val row = floor(y / cellHeightPx).toInt()
     return if (col < GRID_COLUMNS && row < rows) Cell(col, row) else null
 }
 
@@ -21,10 +24,16 @@ fun cellAt(x: Float, y: Float, cellPx: Float, rows: Int): Cell? {
  * Where a dragged item lands: its top-left corner ([x], [y] from the grid's top-left, in px) snaps to the
  * nearest cell, clamped so that the whole span stays inside the grid. Null when the span cannot fit at all.
  */
-fun dropCell(x: Float, y: Float, cellPx: Float, spanX: Int, spanY: Int, rows: Int): Cell? {
-    if (cellPx <= 0f || spanX < 1 || spanY < 1 || spanX > GRID_COLUMNS || spanY > rows) return null
-    val col = (x / cellPx).roundToInt().coerceIn(0, GRID_COLUMNS - spanX)
-    val row = (y / cellPx).roundToInt().coerceIn(0, rows - spanY)
+fun dropCell(x: Float, y: Float, cellPx: Float, spanX: Int, spanY: Int, rows: Int): Cell? =
+    dropCell(x, y, cellPx, cellPx, spanX, spanY, rows)
+
+/** [dropCell] for cells [cellWidthPx] wide and [cellHeightPx] high. */
+fun dropCell(x: Float, y: Float, cellWidthPx: Float, cellHeightPx: Float, spanX: Int, spanY: Int, rows: Int): Cell? {
+    if (cellWidthPx <= 0f || cellHeightPx <= 0f || spanX < 1 || spanY < 1 || spanX > GRID_COLUMNS || spanY > rows) {
+        return null
+    }
+    val col = (x / cellWidthPx).roundToInt().coerceIn(0, GRID_COLUMNS - spanX)
+    val row = (y / cellHeightPx).roundToInt().coerceIn(0, rows - spanY)
     return Cell(col, row)
 }
 
@@ -76,17 +85,17 @@ fun HomeLayout.acceptsDrop(id: Long, page: Int, col: Int, row: Int, rows: Rows):
     return isFree(page, col, row, item.spanX, item.spanY, rows, ignoreId = id)
 }
 
-/** Whole square rows of [cellPx] between [freeTopPx] and [bottomLimitPx] (a hair of float noise tolerated). */
-fun gridRows(freeTopPx: Float, bottomLimitPx: Float, cellPx: Float): Int =
-    if (cellPx <= 0f) 0 else floor((bottomLimitPx - freeTopPx) / cellPx + 0.001f).toInt().coerceAtLeast(0)
+/** A page's rows and how high each is, so that they fill its free height exactly. */
+data class GridFill(val rows: Int, val cellHeight: Float)
 
 /**
- * Where a page's first row starts: the grid is anchored to the bottom, its last row ends at [bottomLimitPx]
- * and what does not make a whole row stays free above the first one; never above [freeTopPx]. A page
- * without room keeps [freeTopPx].
+ * The rows of a page whose free height is [freeHeight] (under the status bar or the status tiles, down to
+ * the dock or the prompt), for cells [cellWidth] wide: as many as are nearest to square
+ * (round(height / width)), at least 1 once the height is 60 % of a cell; each then exactly height / rows
+ * high, so nothing is left over at the top or the bottom. No room: 0 rows.
  */
-fun gridTopPx(freeTopPx: Float, bottomLimitPx: Float, cellPx: Float): Float {
-    val rows = gridRows(freeTopPx, bottomLimitPx, cellPx)
-    if (rows == 0) return freeTopPx
-    return (bottomLimitPx - rows * cellPx).coerceAtLeast(freeTopPx)
+fun gridFill(freeHeight: Float, cellWidth: Float): GridFill {
+    if (cellWidth <= 0f || freeHeight < 0.6f * cellWidth) return GridFill(0, 0f)
+    val rows = (freeHeight / cellWidth).roundToInt().coerceAtLeast(1)
+    return GridFill(rows, freeHeight / rows)
 }

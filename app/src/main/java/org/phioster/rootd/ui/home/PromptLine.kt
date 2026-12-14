@@ -139,7 +139,7 @@ fun PromptLine(
     }
 
     val top = if (query.isBlank() || parseCommand(query) != null) emptyList() else ranked.take(MAX_SUGGESTIONS)
-    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
+    val fill = Term.Panel.copy(alpha = Term.TileAlpha)
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (top.isNotEmpty()) {

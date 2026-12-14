@@ -36,10 +36,13 @@ internal val HandleTouch = 24.dp // from a handle's centre, each way
 data class WidgetResizeSpec(val horizontal: Boolean, val vertical: Boolean, val xRange: IntRange, val yRange: IntRange)
 
 /**
- * The resize limits of [info]'s widget on a grid of [cellDp] cells with [insetDp] insets and [rows] rows;
+ * The resize limits of [info]'s widget on a grid of cells [cellWidthDp] wide and [cellHeightDp] high with
+ * [insetDp] insets and [rows] rows;
  * null when it cannot be resized (or its provider is gone). The provider gives its sizes in px ([density]).
  */
-internal fun widgetResizeSpec(info: AppWidgetProviderInfo?, density: Float, cellDp: Int, insetDp: Int, rows: Int): WidgetResizeSpec? {
+internal fun widgetResizeSpec(
+    info: AppWidgetProviderInfo?, density: Float, cellWidthDp: Int, cellHeightDp: Int, insetDp: Int, rows: Int,
+): WidgetResizeSpec? {
     if (info == null || density <= 0f) return null
     val horizontal = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
     val vertical = info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
@@ -48,8 +51,8 @@ internal fun widgetResizeSpec(info: AppWidgetProviderInfo?, density: Float, cell
     return WidgetResizeSpec(
         horizontal,
         vertical,
-        spanRange(dp(info.minResizeWidth), dp(info.minWidth), dp(info.maxResizeWidth), cellDp, insetDp, GRID_COLUMNS),
-        spanRange(dp(info.minResizeHeight), dp(info.minHeight), dp(info.maxResizeHeight), cellDp, insetDp, rows),
+        spanRange(dp(info.minResizeWidth), dp(info.minWidth), dp(info.maxResizeWidth), cellWidthDp, insetDp, GRID_COLUMNS),
+        spanRange(dp(info.minResizeHeight), dp(info.minHeight), dp(info.maxResizeHeight), cellHeightDp, insetDp, rows),
     )
 }
 
@@ -59,12 +62,15 @@ internal fun rememberResizeSpec(host: WidgetHost, item: WidgetItem?, metrics: Gr
     val density = LocalDensity.current.density
     val widgetId = item?.widgetId
     val rows = item?.let { metrics.rows(it.page) } ?: 0
-    val cellDp = (metrics.cellPx / density).roundToInt()
+    val cellWidthDp = (metrics.cellWidthPx / density).roundToInt()
+    val cellHeightDp = item?.let { (metrics.cellHeightPx(it.page) / density).roundToInt() } ?: 0
     val insetDp = (metrics.insetPx / density).roundToInt()
-    return produceState<WidgetResizeSpec?>(null, widgetId, rows, cellDp, insetDp, density) {
+    return produceState<WidgetResizeSpec?>(null, widgetId, rows, cellWidthDp, cellHeightDp, insetDp, density) {
         value = null
-        if (widgetId == null || cellDp <= 0) return@produceState
-        value = withContext(Dispatchers.IO) { widgetResizeSpec(host.info(widgetId), density, cellDp, insetDp, rows) }
+        if (widgetId == null || cellWidthDp <= 0 || cellHeightDp <= 0) return@produceState
+        value = withContext(Dispatchers.IO) {
+            widgetResizeSpec(host.info(widgetId), density, cellWidthDp, cellHeightDp, insetDp, rows)
+        }
     }
 }
 
@@ -106,10 +112,10 @@ private fun Handle(modifier: Modifier) {
  * way; the nearest when two are in reach. Only the handles [spec] allows; null when none.
  */
 internal fun resizeEdgeAt(position: Offset, item: WidgetItem, spec: WidgetResizeSpec, m: GridMetrics, touchPx: Float): ResizeEdge? {
-    val left = m.marginPx + item.col * m.cellPx + m.insetPx
-    val right = m.marginPx + (item.col + item.spanX) * m.cellPx - m.insetPx
-    val top = m.topPx(item.page) + item.row * m.cellPx + m.insetPx
-    val bottom = m.topPx(item.page) + (item.row + item.spanY) * m.cellPx - m.insetPx
+    val left = m.xOf(item.col) + m.insetPx
+    val right = m.xOf(item.col + item.spanX) - m.insetPx
+    val top = m.yOf(item.page, item.row) + m.insetPx
+    val bottom = m.yOf(item.page, item.row + item.spanY) - m.insetPx
     val midX = (left + right) / 2
     val midY = (top + bottom) / 2
     val handles = buildList {

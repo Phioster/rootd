@@ -83,12 +83,12 @@ fun StatusRow(
     }
 }
 
-/** Label on top, value below; filled with the surface colour at the tile opacity, no border. */
+/** Label on top, value below; filled with the panel colour ([Term.Panel]) at the tile opacity, no border. */
 @Composable
 private fun Tile(id: TileId, value: String, modifier: Modifier, onClick: (() -> Unit)?) {
     val base = modifier
         .height(TileHeight)
-        .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+        .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
     Column(
         (if (onClick != null) base.clickable(onClick = onClick) else base).padding(10.dp),
         verticalArrangement = Arrangement.SpaceBetween,

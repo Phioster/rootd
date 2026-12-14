@@ -33,7 +33,7 @@ fun HomeAppCard(onSet: () -> Unit, onLater: () -> Unit, modifier: Modifier = Mod
     Column(
         modifier
             .fillMaxWidth()
-            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+            .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
             .border(1.dp, Term.Ink.copy(alpha = 0.35f), RectangleShape)
             // Taps and long presses on the card stay on the card (no home menu behind it).
             .pointerInput(Unit) { detectTapGestures(onPress = { }, onLongPress = { }) }

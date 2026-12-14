@@ -65,8 +65,7 @@ import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.WidgetTouchGate
 import org.phioster.rootd.core.addApp
 import org.phioster.rootd.core.dragAxis
-import org.phioster.rootd.core.gridRows
-import org.phioster.rootd.core.gridTopPx
+import org.phioster.rootd.core.gridFill
 import org.phioster.rootd.core.itemsOn
 import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.repaired
@@ -83,25 +82,29 @@ private val StackGap = 8.dp // between card, dock and prompt
 private val PageFling = 400.dp // per second
 
 /**
- * Where the home grid's cells are, in a page's coordinates (the area below the status bar): square cells
- * of [cellPx], the first column [marginPx] from the left edge, a widget [insetPx] inside its span on every
- * side; a page's first row at [topPx] (bottom-anchored, see [rememberGridMetrics]), and [rows] rows of it
- * above the dock.
+ * Where the home grid's cells are, in a page's coordinates (the area below the status bar): cells
+ * [cellWidthPx] wide (the same on every page) and [cellHeightPx] high (per page, so that its rows fill its
+ * free height exactly), the first column [marginPx] from the left edge, a widget [insetPx] inside its span
+ * on every side; a page's first row at [topPx], and [rows] rows of it down to the dock. The one place that
+ * maps cells to pixels: x from the cell width, y from the page's cell height ([xOf], [yOf]).
  */
 data class GridMetrics(
-    val cellPx: Float,
+    val cellWidthPx: Float,
     val marginPx: Float,
     val insetPx: Float,
     val topPx: (page: Int) -> Float,
     val rows: Rows,
-)
+    val cellHeightPx: (page: Int) -> Float,
+) {
+    fun xOf(col: Int): Float = marginPx + col * cellWidthPx
+    fun yOf(page: Int, row: Int): Float = topPx(page) + row * cellHeightPx(page)
+}
 
 /**
- * Four columns over the screen width less 20 dp on each side, cells as high as wide. Page 0's free area
- * starts at [statusBottomPx] (under the status tiles), every other page's right under the status bar; as many
- * whole rows as fit there, anchored to the bottom: the last row ends at [bottomLimitPx], the rest of a row
- * stays free above the first ([gridTopPx]). A page without room has 0 rows. [GridMetrics.topPx] is the one
- * origin everything that maps pixels to cells reads.
+ * Four columns over the screen width less 20 dp on each side. Page 0's free area starts at [statusBottomPx]
+ * (under the status tiles), every other page's right under the status bar; all end at [bottomLimitPx]. The
+ * rows fill that height exactly ([gridFill]): as many as are nearest to square cells, each free height / rows
+ * high. A page without room has 0 rows.
  */
 @Composable
 fun rememberGridMetrics(statusBottomPx: Float, bottomLimitPx: Float): GridMetrics {
@@ -111,10 +114,11 @@ fun rememberGridMetrics(statusBottomPx: Float, bottomLimitPx: Float): GridMetric
         with(density) {
             val margin = GridMargin.toPx()
             val cell = ((widthDp.dp.toPx() - 2 * margin) / GRID_COLUMNS).coerceAtLeast(0f)
-            val freeTop = { page: Int -> if (page == 0) statusBottomPx else 0f }
-            val top = { page: Int -> gridTopPx(freeTop(page), bottomLimitPx, cell) }
-            val rows: Rows = { page -> gridRows(freeTop(page), bottomLimitPx, cell) }
-            GridMetrics(cell, margin, WidgetInset.toPx(), top, rows)
+            val top = { page: Int -> if (page == 0) statusBottomPx else 0f }
+            val first = gridFill(bottomLimitPx - top(0), cell)
+            val other = gridFill(bottomLimitPx - top(1), cell)
+            val fill = { page: Int -> if (page == 0) first else other }
+            GridMetrics(cell, margin, WidgetInset.toPx(), top, { page -> fill(page).rows }, { page -> fill(page).cellHeight })
         }
     }
 }
@@ -164,7 +168,7 @@ class HomePages internal constructor(
         internal set
 
     /** The metrics of the last applied composition (set after it, never during it). */
-    var metrics by mutableStateOf(GridMetrics(0f, 0f, 0f, { 0f }, { 0 }))
+    var metrics by mutableStateOf(GridMetrics(0f, 0f, 0f, { 0f }, { 0 }, { 0f }))
         internal set
 
     /** The page a new item landed on, shown once the pager knows it (it may be a new page). */
@@ -219,7 +223,7 @@ fun rememberHomePages(
     val statusBottomPx = with(LocalDensity.current) { statusRowHeight(statusTileCount).toPx() }
     val metrics = rememberGridMetrics(statusBottomPx, rememberBottomLimitPx(pages.pageHeightPx, dockShown))
     SideEffect { pages.metrics = metrics }
-    val ready = pages.pageHeightPx > 0 && metrics.cellPx > 0f
+    val ready = pages.pageHeightPx > 0 && metrics.cellWidthPx > 0f
     val rows0 = metrics.rows(0)
     val rowsLater = metrics.rows(1)
     LaunchedEffect(ready, rows0, rowsLater) { if (ready) store.repairFor(metrics.rows) }
@@ -312,13 +316,12 @@ fun HomeGridPage(
     onItemLongPress: ((GridItem) -> Unit)? = null,
     editLook: GridEditLook? = null,
 ) {
-    val top = metrics.topPx(page)
     Box(modifier.fillMaxSize()) {
         for (item in layout.itemsOn(page)) {
             if (item.id == editLook?.hiddenId) continue
             key(item.id) {
-                val x = metrics.marginPx + item.col * metrics.cellPx
-                val y = top + item.row * metrics.cellPx
+                val x = metrics.xOf(item.col)
+                val y = metrics.yOf(page, item.row)
                 val app = (item as? AppItem)?.let { appFor(it.appKey) }
                 GridItemBody(
                     item, metrics, app, icons, tintIcons,
@@ -358,12 +361,12 @@ internal fun GridItemBody(
 ) {
     val density = LocalDensity.current
     val size = with(density) {
-        Modifier.size((item.spanX * metrics.cellPx).toDp(), (item.spanY * metrics.cellPx).toDp())
+        Modifier.size((item.spanX * metrics.cellWidthPx).toDp(), (item.spanY * metrics.cellHeightPx(item.page)).toDp())
     }
     val outline = if (selected) Modifier.border(SelectedOutline, Term.Ink, RectangleShape) else Modifier
     when (item) {
         is AppItem -> Box(modifier.then(size).then(outline), contentAlignment = Alignment.Center) {
-            val fill = Term.Surface.copy(alpha = Term.TileAlpha)
+            val fill = Term.Panel.copy(alpha = Term.TileAlpha)
             AppTile(app, icons, tintIcons, fill, Term.Ink, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
         }
         is WidgetItem -> Box(modifier.then(size).padding(with(density) { metrics.insetPx.toDp() })) {

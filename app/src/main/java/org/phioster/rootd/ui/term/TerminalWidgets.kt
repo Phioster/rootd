@@ -133,17 +133,21 @@ fun TerminalToggle(
     }
 }
 
-/** Bordered, translucent panel: the wallpaper shows through according to [Term.TileAlpha]. */
+/**
+ * Bordered, translucent panel: the wallpaper shows through according to [Term.TileAlpha]. Over the home
+ * screen in [Term.Panel]; on a full-screen layer pass [fill] (e.g. [Term.Surface]).
+ */
 @Composable
 fun TermPanel(
     modifier: Modifier = Modifier,
     title: String? = null,
+    fill: Color = Term.Panel,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier
             .border(1.dp, Term.InkFaint, RectangleShape)
-            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+            .background(fill.copy(alpha = Term.TileAlpha), RectangleShape)
             .padding(10.dp),
     ) {
         if (title != null) {

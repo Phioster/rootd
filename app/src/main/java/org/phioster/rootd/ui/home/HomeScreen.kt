@@ -185,7 +185,7 @@ fun HomeScreen(
     // The widget add flow (WidgetAddFlow.kt) places its widget once the grid's rows are known, and the
     // pages then show where it landed. Started in the edit mode, the edit mode is on afterwards (also after a
     // configure screen's onStop ended it): the new widget selected, or nothing after a failure.
-    val gridReady = pages.pageHeightPx > 0 && pages.metrics.cellPx > 0f
+    val gridReady = pages.pageHeightPx > 0 && pages.metrics.cellWidthPx > 0f
     LaunchedEffect(gridReady, pages.metrics) { if (gridReady) widgetAdd.setRows(pages.metrics.rows) }
     LaunchedEffect(widgetAdd.outcome) {
         val placed = widgetAdd.outcome ?: return@LaunchedEffect
@@ -482,7 +482,7 @@ fun HomeScreen(
                 icons = app.iconCache,
                 tintIcons = settings.tintIcons,
                 metrics = pages.metrics,
-                rows = pages.metrics.rows(pages.pager.currentPage),
+                page = pages.pager.currentPage,
                 onPick = { provider, span ->
                     widgetAdd.start(provider, span.x, span.y, pages.pager.currentPage, select = edit.active)
                 },

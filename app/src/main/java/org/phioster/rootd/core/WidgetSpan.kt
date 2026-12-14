@@ -11,9 +11,15 @@ data class CellSpan(val x: Int, val y: Int)
 fun defaultSpan(
     minWidthDp: Int, minHeightDp: Int, targetCellWidth: Int, targetCellHeight: Int,
     cellDp: Int, insetDp: Int, rows: Int,
+): CellSpan = defaultSpan(minWidthDp, minHeightDp, targetCellWidth, targetCellHeight, cellDp, cellDp, insetDp, rows)
+
+/** [defaultSpan] for cells [cellWidthDp] wide and [cellHeightDp] high (columns from the one, rows from the other). */
+fun defaultSpan(
+    minWidthDp: Int, minHeightDp: Int, targetCellWidth: Int, targetCellHeight: Int,
+    cellWidthDp: Int, cellHeightDp: Int, insetDp: Int, rows: Int,
 ): CellSpan {
-    val x = if (targetCellWidth > 0) targetCellWidth else spanFor(minWidthDp, cellDp, insetDp)
-    val y = if (targetCellHeight > 0) targetCellHeight else spanFor(minHeightDp, cellDp, insetDp)
+    val x = if (targetCellWidth > 0) targetCellWidth else spanFor(minWidthDp, cellWidthDp, insetDp)
+    val y = if (targetCellHeight > 0) targetCellHeight else spanFor(minHeightDp, cellHeightDp, insetDp)
     return CellSpan(x.coerceIn(1, GRID_COLUMNS), y.coerceIn(1, rows.coerceAtLeast(1)))
 }
 

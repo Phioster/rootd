@@ -67,7 +67,7 @@ private val SectionIcon = 28.dp
  * the drawer's look, as an accordion. One filled row per app (sorted by app label, see [widgetSections]):
  * a drawn chevron, the app's tinted icon (when it is in the app list), its name and, dimmed on the right,
  * how many widgets it has. A tap on the row opens it: its widgets show right under it, one filled panel each
- * with the widget's label and its default size in cells for [rows] rows (the page it goes to; see
+ * with the widget's label and its default size in cells for the grid of [page] (the page it goes to; see
  * [defaultSpan]); at most one app is open (a tap on another closes the first, a tap on the open one closes
  * it), and the opened row scrolls to the top. An app with only one widget has no chevron: its row shows that
  * widget's label and size, and a tap adds it at once. All closed when the picker opens.
@@ -83,7 +83,7 @@ fun WidgetPicker(
     icons: IconCache,
     tintIcons: Boolean,
     metrics: GridMetrics,
-    rows: Int,
+    page: Int,
     onPick: (ComponentName, CellSpan) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -94,10 +94,13 @@ fun WidgetPicker(
         value = withContext(Dispatchers.IO) { widgetSections(loadChoices(context, host, density)) }
     }
     val appsByPackage = remember(apps) { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
-    val cellDp = (metrics.cellPx / density).roundToInt()
+    val rows = metrics.rows(page)
+    val cellWidthDp = (metrics.cellWidthPx / density).roundToInt()
+    val cellHeightDp = (metrics.cellHeightPx(page) / density).roundToInt()
     val insetDp = (metrics.insetPx / density).roundToInt()
     fun spanOf(choice: WidgetChoice) = defaultSpan(
-        choice.minWidthDp, choice.minHeightDp, choice.targetCellWidth, choice.targetCellHeight, cellDp, insetDp, rows,
+        choice.minWidthDp, choice.minHeightDp, choice.targetCellWidth, choice.targetCellHeight,
+        cellWidthDp, cellHeightDp, insetDp, rows,
     )
 
     var open by remember { mutableStateOf<String?>(null) }

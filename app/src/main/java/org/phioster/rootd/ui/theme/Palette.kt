@@ -76,3 +76,11 @@ fun Palette.withBackground(mode: BackgroundMode): Palette = when (mode) {
         surfaceHi = Color(0xFF262A30),
     )
 }
+
+/**
+ * The colour of the home screen's panels over the wallpaper ([Term.Panel]): the applied surface, except with
+ * OLED, where they are true black like an AMOLED widget beside them (the full-screen layers' rows keep the
+ * shade above black).
+ */
+fun Palette.panelColor(mode: BackgroundMode): Color =
+    if (mode == BackgroundMode.OLED) Color(0xFF000000) else withBackground(mode).surface
