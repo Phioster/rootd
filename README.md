@@ -35,8 +35,10 @@ stehen in `docs/device-checks.md`.
 RootD fängt Abstürze ab und fällt auf den Nothing-Launcher zurück. Stürzt es kurz nach dem Start
 mehrfach hintereinander ab, leitet jeder Home-Druck dorthin um. Dann steht die Benachrichtigung
 `rootd crashed` mit `[retry rootd]` da; Antippen öffnet RootD wieder. Das RootD-Symbol im
-Nothing-Launcher anzutippen versucht es ebenfalls erneut. Der Stacktrace liegt in `files/last-crash.txt`
-und ist in den Einstellungen unter „last crash“ zu sehen.
+Nothing-Launcher anzutippen versucht es ebenfalls erneut. Die Benachrichtigung gibt es nur, wenn die
+Benachrichtigungs-Berechtigung erteilt wurde; sonst ist das Antippen des RootD-Symbols der Weg zurück.
+Der Stacktrace liegt in `files/last-crash.txt`; in den Einstellungen zeigt „last crash“ die ersten
+4000 Zeichen davon.
 
 Standard-Start-App zurückstellen: Systemeinstellungen, Apps, Standard-Apps, Start-App, dort wieder den
 Nothing-Launcher wählen.
