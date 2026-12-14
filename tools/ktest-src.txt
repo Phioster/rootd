@@ -6,3 +6,4 @@ core/Format.kt
 core/Weather.kt
 core/IconMask.kt
 core/HomeLayout.kt
+core/PageSwipe.kt

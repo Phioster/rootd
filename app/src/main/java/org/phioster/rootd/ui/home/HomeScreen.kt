@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
+import org.phioster.rootd.core.DragAxis
 import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.moveDockTo
 import org.phioster.rootd.core.toggleDock
@@ -163,7 +164,7 @@ fun HomeScreen(
         layout = layout,
         store = layoutStore,
         dockShown = settings.dock.isNotEmpty(),
-        cardShown = !homeRole.held && !settings.homeCardDismissed,
+        statusTileCount = settings.tiles.size,
         pageResetTick = pageResetTick,
     )
     val pageSwipe = pages.swipe
@@ -298,7 +299,7 @@ fun HomeScreen(
                         StatusRow(
                             snapshot = snap,
                             tiles = settings.tiles,
-                            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp),
+                            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = StatusTopMargin),
                             onWeatherTap = onWeatherTap,
                         )
                     }
@@ -314,7 +315,6 @@ fun HomeScreen(
                     HomeAppCard(
                         onSet = { homeRole.request() },
                         onLater = { store.update { it.copy(homeCardDismissed = true) } },
-                        modifier = Modifier.onSizeChanged { pages.cardPx = it.height },
                     )
                 }
                 Dock(

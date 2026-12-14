@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
+import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.decodeApps
 import org.phioster.rootd.core.encodeApps
 import org.phioster.rootd.core.pruneApps
@@ -95,15 +96,10 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
 
     /** Drops grid items of apps that are gone; written only when something changes. */
     private fun pruneLayout(store: LayoutStore, keys: Set<String>, removedPackage: String?) {
+        fun pruned(l: HomeLayout): HomeLayout =
+            l.pruneApps(keys).let { if (removedPackage != null) it.prunePackages(removedPackage) else it }
         val now = store.layout.value
-        var next = now.pruneApps(keys)
-        if (removedPackage != null) next = next.prunePackages(removedPackage)
-        if (next != now) {
-            store.update { l ->
-                val pruned = l.pruneApps(keys)
-                if (removedPackage != null) pruned.prunePackages(removedPackage) else pruned
-            }
-        }
+        if (pruned(now) != now) store.update(::pruned)
     }
 
     private fun writeCache(list: List<AppEntry>) {

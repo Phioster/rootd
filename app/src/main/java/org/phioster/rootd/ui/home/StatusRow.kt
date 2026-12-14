@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.phioster.rootd.core.TileId
@@ -34,6 +35,18 @@ import org.phioster.rootd.ui.theme.Term
 private const val COLUMNS = 3
 private val TileHeight = 62.dp
 private val Gap = 8.dp
+
+/** Space above the status tiles on page 0. */
+internal val StatusTopMargin = 16.dp
+
+/**
+ * The status row's height with its top margin: tiles have a fixed height, so it follows from their count
+ * alone (rows of [COLUMNS]); the home grid on page 0 starts here.
+ */
+internal fun statusRowHeight(tileCount: Int): Dp {
+    val rows = (tileCount + COLUMNS - 1) / COLUMNS
+    return StatusTopMargin + TileHeight * rows + Gap * (rows - 1).coerceAtLeast(0)
+}
 
 /**
  * The status tiles in the order of [tiles], as a grid of three equal columns; a short last row stays

@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,8 +43,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -51,15 +50,18 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.AppItem
+import org.phioster.rootd.core.DragAxis
 import org.phioster.rootd.core.GRID_COLUMNS
 import org.phioster.rootd.core.GridItem
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.Rows
 import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.addApp
+import org.phioster.rootd.core.dragAxis
 import org.phioster.rootd.core.itemsOn
 import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.repaired
+import org.phioster.rootd.core.settlePage
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.ui.drawer.AppTile
@@ -107,18 +109,17 @@ fun rememberGridMetrics(statusBottomPx: Float, bottomLimitPx: Float): GridMetric
 }
 
 /**
- * Where the grid ends: the top of the dock row (of the prompt with an empty dock), and of the home-app card
- * while it shows. Computed from fixed heights, not measured, so the keyboard, the prompt's hits and the
- * dock's `[from dock]` panel never change the rows. [cardPx] is the card's measured height, 0 without it.
+ * Where the grid ends: the top of the dock row, or of the prompt with an empty dock; nothing else (the
+ * home-app card overlays the grid while it shows). Computed from fixed heights, not measured, so the
+ * keyboard, the prompt's hits and the dock's `[from dock]` panel never change the rows.
  */
 @Composable
-fun rememberBottomLimitPx(pageHeightPx: Int, dockShown: Boolean, cardPx: Int): Float {
+fun rememberBottomLimitPx(pageHeightPx: Int, dockShown: Boolean): Float {
     val density = LocalDensity.current
-    return remember(density, pageHeightPx, dockShown, cardPx) {
+    return remember(density, pageHeightPx, dockShown) {
         with(density) {
             var stack = BottomMargin.toPx() + PromptPanelHeight.toPx()
             if (dockShown) stack += StackGap.toPx() + DockRowHeight.toPx()
-            if (cardPx > 0) stack += StackGap.toPx() + cardPx
             pageHeightPx - stack
         }
     }
@@ -131,9 +132,9 @@ fun LayoutStore.repairFor(rows: Rows) {
 }
 
 /**
- * The home screen's pages: the pager, what the grid's metrics are measured from, and adding an app. The
- * rows count only once everything they depend on is measured (status tiles, page area, the card while it
- * shows); only then is the layout fitted to them.
+ * The home screen's pages: the pager, the grid's metrics, and adding an app. The metrics follow from the
+ * page area (measured once by the pager, whichever page it shows) and the settings (status tile count,
+ * dock empty or not); the layout is fitted to them as soon as the page area is known.
  */
 @Stable
 class HomePages internal constructor(
@@ -141,12 +142,12 @@ class HomePages internal constructor(
     val swipe: PageSwipe,
     private val store: LayoutStore,
 ) {
-    /** Bottom of page 0's status tiles; null until they are measured. */
-    var statusBottomPx by mutableStateOf<Float?>(null)
+    /** Height of the area the pages fill (between the status and navigation bars); 0 until measured. */
     var pageHeightPx by mutableIntStateOf(0)
-    var cardPx by mutableIntStateOf(0)
-    /** The metrics of the last composition (not state: composition sets it; read by [addApp]). */
-    var metrics = GridMetrics(0f, 0f, 0f, { 0f }, { 0 })
+        internal set
+
+    /** The metrics of the last applied composition (set after it, never during it). */
+    var metrics by mutableStateOf(GridMetrics(0f, 0f, 0f, { 0f }, { 0 }))
         internal set
 
     /** The page a new item landed on, shown once the pager knows it (it may be a new page). */
@@ -167,7 +168,7 @@ fun rememberHomePages(
     layout: HomeLayout,
     store: LayoutStore,
     dockShown: Boolean,
-    cardShown: Boolean,
+    statusTileCount: Int,
     pageResetTick: Int,
 ): HomePages {
     val scope = rememberCoroutineScope()
@@ -177,13 +178,11 @@ fun rememberHomePages(
     val swipe = rememberPageSwipe(pager, scope)
     val pages = remember(pager, swipe, store) { HomePages(pager, swipe, store) }
 
-    val metrics = rememberGridMetrics(
-        statusBottomPx = pages.statusBottomPx ?: 0f,
-        bottomLimitPx = rememberBottomLimitPx(pages.pageHeightPx, dockShown, if (cardShown) pages.cardPx else 0),
-    )
-    pages.metrics = metrics
-    val ready = pages.statusBottomPx != null && pages.pageHeightPx > 0 && (!cardShown || pages.cardPx > 0) &&
-        metrics.cellPx > 0f
+    // Fixed tile heights: page 0's grid top follows from the tile count, no snapshot or page 0 needed.
+    val statusBottomPx = with(LocalDensity.current) { statusRowHeight(statusTileCount).toPx() }
+    val metrics = rememberGridMetrics(statusBottomPx, rememberBottomLimitPx(pages.pageHeightPx, dockShown))
+    SideEffect { pages.metrics = metrics }
+    val ready = pages.pageHeightPx > 0 && metrics.cellPx > 0f
     val rows0 = metrics.rows(0)
     val rowsLater = metrics.rows(1)
     LaunchedEffect(ready, rows0, rowsLater) { if (ready) store.repairFor(metrics.rows) }
@@ -202,7 +201,7 @@ fun rememberHomePages(
 }
 
 /**
- * The pages between the status bar and the bottom of the screen (the dock and prompt are drawn over their
+ * The pages between the status bar and the bottom of the screen (card, dock and prompt are drawn over their
  * lower part, outside this). Page 0 carries [statusTiles] at its top, which scroll away with it. The
  * pager's own gesture is off: the home screen's drag detector turns the pages, so that one detector alone
  * decides between sideways and up/down.
@@ -227,13 +226,8 @@ fun HomePager(
         key = { it },
     ) { page ->
         Box(Modifier.fillMaxSize()) {
-            if (page == 0) {
-                statusTiles(Modifier.align(Alignment.TopStart).onSizeChanged { pages.statusBottomPx = it.height.toFloat() })
-            }
-            // Page 0's items wait for the status tiles, so they never jump down.
-            if (page != 0 || pages.statusBottomPx != null) {
-                HomeGridPage(page, layout, metrics, appFor, icons, tintIcons, onLaunch)
-            }
+            if (page == 0) statusTiles(Modifier.align(Alignment.TopStart))
+            HomeGridPage(page, layout, metrics, appFor, icons, tintIcons, onLaunch)
         }
     }
 }
@@ -242,8 +236,8 @@ fun HomePager(
  * The items of one page at their cells. An app: a filled 60 dp tile with its icon and name, centred in
  * its cell; a tap launches it ([appFor] null while the app list loads: an empty tile that does nothing).
  * A widget: [widget] inside its span, inset on every side (until the widget host exists, a placeholder).
- * [onItemLongPress] is the hook for the edit mode; null, a long press on an item does nothing (and never
- * opens the home menu: the item takes the press).
+ * [onItemLongPress] is the hook for the edit mode; null, a long press on an item does nothing: no launch
+ * on release, no haptic, and never the home menu (the item takes the press).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -278,7 +272,10 @@ fun HomeGridPage(
                         Box(
                             place.combinedClickable(
                                 onClick = { if (app != null) onLaunch(app) },
-                                onLongClick = onItemLongPress?.let { hook -> { hook(item) } },
+                                // Never null: without a long-press handler a held press launches on release.
+                                // No haptic until the edit mode's hook is there: it does nothing yet.
+                                onLongClick = onItemLongPress?.let { hook -> { hook(item) } } ?: {},
+                                hapticFeedbackEnabled = onItemLongPress != null,
                             ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -303,8 +300,6 @@ fun WidgetPlaceholder() {
     }
 }
 
-enum class DragAxis { Horizontal, Vertical }
-
 /**
  * The home screen's one drag detector, in the Main pass (so children that consume a gesture, like a lifted
  * dock tile, keep it). Waits until the finger has moved past the touch slop in any direction; the larger
@@ -327,14 +322,12 @@ internal suspend fun PointerInputScope.detectHomeDrags(
         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
         if (!change.pressed || change.isConsumed) return@awaitEachGesture
         total += change.positionChange()
+        val a = dragAxis(total.x, total.y, slop) ?: continue
+        axis = a
+        change.consume()
+        onStart(a)
         val distance = total.getDistance()
-        if (distance > slop) {
-            val a = if (abs(total.x) > abs(total.y)) DragAxis.Horizontal else DragAxis.Vertical
-            axis = a
-            change.consume()
-            onStart(a)
-            onDrag(a, change, total * ((distance - slop) / distance)) // the part past the slop
-        }
+        onDrag(a, change, total * ((distance - slop) / distance)) // the part past the slop
     }
     val a = axis ?: return@awaitEachGesture
     try {
@@ -379,12 +372,7 @@ class PageSwipe internal constructor(private val pager: PagerState, private val 
 
     fun end(fling: Boolean) {
         val velocity = if (fling) tracker.calculateVelocity().x else 0f
-        val position = pager.currentPage + pager.currentPageOffsetFraction
-        val target = when {
-            velocity < -flingPx -> ceil(position) // flung left: the next page
-            velocity > flingPx -> floor(position)
-            else -> position.roundToInt().toFloat()
-        }.toInt().coerceIn(0, (pager.pageCount - 1).coerceAtLeast(0))
+        val target = settlePage(pager.currentPage, pager.currentPageOffsetFraction, velocity, flingPx, pager.pageCount)
         scope.launch { pager.animateScrollToPage(target) }
     }
 }

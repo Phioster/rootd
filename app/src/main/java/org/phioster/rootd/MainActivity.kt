@@ -38,6 +38,14 @@ class MainActivity : ComponentActivity() {
     private var promptResetTick by mutableIntStateOf(0)
     private var pageResetTick by mutableIntStateOf(0)
 
+    /**
+     * RootD in front since its last onResume, not stopped since. Not cleared in onPause: Android pauses a
+     * resumed activity just for the delivery of onNewIntent, and a pause also comes with the notification
+     * shade or a dialog over it. onStop comes only once another app covers RootD (or the screen goes off),
+     * and a Home press that brings RootD back runs onNewIntent before onResume, so then it is still false.
+     */
+    private var inFront = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!passCrashGuard()) {
@@ -103,14 +111,24 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (isRetry(intent)) retryRootd(this)
         // Home pressed while RootD is in front: back to the bare home screen with an empty prompt. With
-        // nothing open over it, also back to page 0.
-        val covered = drawerOpen || settingsOpen || menuOpen || pickerOpen
+        // nothing open over it, also back to page 0. Coming back from another app keeps the page.
+        val toFirstPage = inFront && !(drawerOpen || settingsOpen || menuOpen || pickerOpen)
         drawerOpen = false
         settingsOpen = false
         menuOpen = false
         pickerOpen = false
         promptResetTick++
-        if (!covered) pageResetTick++
+        if (toFirstPage) pageResetTick++
+    }
+
+    override fun onResume() {
+        super.onResume()
+        inFront = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        inFront = false
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true
