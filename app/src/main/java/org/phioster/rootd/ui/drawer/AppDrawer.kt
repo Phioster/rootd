@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -100,6 +101,7 @@ fun AppDrawer(
     onUninstall: (AppEntry) -> Unit,
     onToggleDock: (AppEntry) -> Unit,
     onToggleHidden: (AppEntry) -> Unit,
+    onToHome: (AppEntry) -> Unit,
     onClose: () -> Unit,
     motion: DrawerMotion,
     closing: Boolean = false,
@@ -130,8 +132,6 @@ fun AppDrawer(
         onLaunch(app)
         onClose()
     }
-
-    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
 
     // Not moved by the pull: it keeps covering the whole screen, so no touch ever reaches the home screen's
     // swipe detector (which would open the notification shade on a downward drag).
@@ -229,35 +229,22 @@ fun AppDrawer(
                 .systemBarsPadding()
                 .imePadding()
         ) {
-            Column(Modifier.fillMaxSize()) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (showIcons) COLUMNS else 1),
-                    state = gridState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { geometry.grid = it },
-                    contentPadding = PaddingValues(start = Margin, end = Margin, top = Margin),
-                    horizontalArrangement = Arrangement.spacedBy(Gap),
-                ) {
-                    items(ranked, key = { it.key }) { app ->
-                        val onTap = { launch(app) }
-                        val onLongPress = { actionKey = app.key }
-                        val isHidden = app.key in hidden
-                        if (showIcons) {
-                            AppCell(app, icons, tintIcons, fill, isHidden, onTap, onLongPress)
-                        } else {
-                            AppListRow(app, isHidden, onTap, onLongPress)
-                        }
-                    }
-                }
-                SearchPanel(
-                    query = query,
-                    focused = focused,
-                    fill = fill,
-                    onQueryChange = { query = it; actionKey = null },
-                    onFocusChange = { focused = it },
-                    onGo = { ranked.firstOrNull()?.let { launch(it) } },
-                    modifier = Modifier.padding(start = Margin, end = Margin, top = SearchTopGap, bottom = Margin),
-                )
-            }
+            AppSearchGrid(
+                ranked = ranked,
+                gridState = gridState,
+                showIcons = showIcons,
+                tintIcons = tintIcons,
+                icons = icons,
+                hidden = hidden,
+                query = query,
+                focused = focused,
+                onQueryChange = { query = it; actionKey = null },
+                onFocusChange = { focused = it },
+                onTap = { launch(it) },
+                onLongPress = { actionKey = it.key },
+                onGo = { ranked.firstOrNull()?.let { launch(it) } },
+                gridModifier = Modifier.onGloballyPositioned { geometry.grid = it },
+            )
 
             actionApp?.let { app ->
                 val inDock = app.key in dock
@@ -275,9 +262,10 @@ fun AppDrawer(
                     isHidden = app.key in hidden,
                     onInfo = { actionKey = null; onInfo(app) },
                     onUninstall = { actionKey = null; onUninstall(app) },
-                    // Every action closes the panel; [info] and [uninstall] also leave the drawer.
+                    // Every action closes the panel; [info] and [uninstall] also leave the drawer, [to home] closes it.
                     onToggleDock = { actionKey = null; onToggleDock(app) },
                     onToggleHidden = { actionKey = null; onToggleHidden(app) },
+                    onToHome = { actionKey = null; onToHome(app) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = Margin, end = Margin, bottom = Margin + SearchHeight + Gap),
@@ -300,32 +288,80 @@ private class PullGeometry {
     }
 }
 
-/** A filled 60 dp tile with the icon, the name below; the whole cell is the touch target. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * The drawer's app grid (four columns, or with icons off a one-column list) over its search panel; also
+ * the home screen's app picker. [onLongPress] null: a long press does nothing.
+ */
 @Composable
-private fun AppCell(
-    app: AppEntry,
+internal fun AppSearchGrid(
+    ranked: List<AppEntry>,
+    gridState: LazyGridState,
+    showIcons: Boolean,
+    tintIcons: Boolean,
+    icons: IconCache,
+    hidden: Set<String>,
+    query: String,
+    focused: Boolean,
+    onQueryChange: (String) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+    onTap: (AppEntry) -> Unit,
+    onLongPress: ((AppEntry) -> Unit)?,
+    onGo: () -> Unit,
+    gridModifier: Modifier = Modifier,
+) {
+    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
+    Column(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (showIcons) COLUMNS else 1),
+            state = gridState,
+            modifier = Modifier.weight(1f).fillMaxWidth().then(gridModifier),
+            contentPadding = PaddingValues(start = Margin, end = Margin, top = Margin),
+            horizontalArrangement = Arrangement.spacedBy(Gap),
+        ) {
+            items(ranked, key = { it.key }) { app ->
+                val tap = { onTap(app) }
+                val longPress = onLongPress?.let { { it(app) } }
+                val isHidden = app.key in hidden
+                if (showIcons) {
+                    AppCell(app, icons, tintIcons, fill, isHidden, tap, longPress)
+                } else {
+                    AppListRow(app, isHidden, tap, longPress)
+                }
+            }
+        }
+        SearchPanel(
+            query = query,
+            focused = focused,
+            fill = fill,
+            onQueryChange = onQueryChange,
+            onFocusChange = onFocusChange,
+            onGo = onGo,
+            modifier = Modifier.padding(start = Margin, end = Margin, top = SearchTopGap, bottom = Margin),
+        )
+    }
+}
+
+/**
+ * A filled 60 dp tile with the app's icon, the name below (11 sp, one line): the look of an app in the
+ * drawer and on the home grid. [app] null (app list still loading): an empty tile of the same size.
+ */
+@Composable
+internal fun AppTile(
+    app: AppEntry?,
     icons: IconCache,
     tintIcons: Boolean,
     fill: Color,
-    isHidden: Boolean,
-    onTap: () -> Unit,
-    onLongPress: () -> Unit,
+    nameColor: Color,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .height(CellHeight)
-            .combinedClickable(onClick = onTap, onLongClick = onLongPress),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(TileSize).background(fill, RectangleShape), contentAlignment = Alignment.Center) {
-            AppIconImage(app, icons, tintIcons, IconSize)
+            if (app != null) AppIconImage(app, icons, tintIcons, IconSize)
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            app.displayName,
-            color = if (isHidden) Term.InkDim else Term.Ink,
+            app?.displayName.orEmpty(),
+            color = nameColor,
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -335,10 +371,32 @@ private fun AppCell(
     }
 }
 
+/** An [AppTile] in a drawer cell; the whole cell is the touch target. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppCell(
+    app: AppEntry,
+    icons: IconCache,
+    tintIcons: Boolean,
+    fill: Color,
+    isHidden: Boolean,
+    onTap: () -> Unit,
+    onLongPress: (() -> Unit)?,
+) {
+    AppTile(
+        app, icons, tintIcons, fill,
+        nameColor = if (isHidden) Term.InkDim else Term.Ink,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(CellHeight)
+            .combinedClickable(onClick = onTap, onLongClick = onLongPress),
+    )
+}
+
 /** With icons off: one name per row, as the drawer used to look. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppListRow(app: AppEntry, isHidden: Boolean, onTap: () -> Unit, onLongPress: () -> Unit) {
+private fun AppListRow(app: AppEntry, isHidden: Boolean, onTap: () -> Unit, onLongPress: (() -> Unit)?) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -416,6 +474,7 @@ private fun ActionPanel(
     onUninstall: () -> Unit,
     onToggleDock: () -> Unit,
     onToggleHidden: () -> Unit,
+    onToHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -441,6 +500,7 @@ private fun ActionPanel(
             ActionText("info", onClick = onInfo)
             ActionText("uninstall", onClick = onUninstall)
             ActionText(if (inDock) "from dock" else "to dock", enabled = !dockFull, onClick = onToggleDock)
+            ActionText("to home", onClick = onToHome)
             ActionText(if (isHidden) "show" else "hide", onClick = onToggleHidden)
         }
     }

@@ -53,6 +53,9 @@ private const val CRASH_DELAY_MS = 150L
 private val CRASH_COMMANDS = setOf("crash", "crashloop")
 private val PanelHeight = 48.dp
 
+/** The prompt panel's height (no hits shown), for the home grid's bottom limit. */
+internal val PromptPanelHeight = PanelHeight
+
 /** The only place that knows the `:commands`; add new ones here. Returns whether the command did something. */
 private fun commandTable(openSettings: () -> Unit): Map<String, () -> Boolean> = mapOf(
     "crash" to { triggerCrash(loop = false); true },

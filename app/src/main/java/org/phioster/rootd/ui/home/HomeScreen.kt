@@ -13,13 +13,10 @@ import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -52,8 +47,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.phioster.rootd.RootdApp
@@ -69,7 +62,6 @@ import org.phioster.rootd.ui.drawer.AppDrawer
 import org.phioster.rootd.ui.drawer.rememberDrawerMotion
 import org.phioster.rootd.ui.settings.SettingsScreen
 import org.phioster.rootd.ui.settings.rememberHomeRole
-import org.phioster.rootd.ui.theme.Term
 
 private val SwipeThreshold = 64.dp
 private val OpenDistance = 72.dp
@@ -77,7 +69,10 @@ private val OpenFling = 600.dp // per second, upward
 private const val SETTINGS_FADE_MS = 180
 private const val NOT_FOUND_MS = 2000L
 
-/** The home screen: status tiles on top, the free wallpaper in the middle, card, dock, prompt and drawer handle at the bottom. */
+/**
+ * The home screen: pages of a 4-column grid (page 0 with the status tiles on top), and fixed under them on
+ * every page the card, the dock and the prompt.
+ */
 @Composable
 fun HomeScreen(
     drawerOpen: Boolean,
@@ -86,7 +81,10 @@ fun HomeScreen(
     onSettingsOpenChange: (Boolean) -> Unit,
     menuOpen: Boolean,
     onMenuOpenChange: (Boolean) -> Unit,
+    pickerOpen: Boolean,
+    onPickerOpenChange: (Boolean) -> Unit,
     promptResetTick: Int = 0,
+    pageResetTick: Int = 0,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as RootdApp
@@ -94,6 +92,8 @@ fun HomeScreen(
     val repo = app.appRepository
     val settings by store.settings.collectAsState()
     val apps by repo.apps.collectAsState()
+    val layoutStore = app.layoutStore
+    val layout by layoutStore.layout.collectAsState()
 
     var notFoundTick by remember { mutableIntStateOf(0) }
     var showNotFound by remember { mutableStateOf(false) }
@@ -133,7 +133,8 @@ fun HomeScreen(
     val setDrawerOpen by rememberUpdatedState(onDrawerOpenChange)
     val setSettingsOpen by rememberUpdatedState(onSettingsOpenChange)
     val setMenuOpen by rememberUpdatedState(onMenuOpenChange)
-    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen)
+    val setPickerOpen by rememberUpdatedState(onPickerOpenChange)
+    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen)
     val latestDrawerOpen by rememberUpdatedState(drawerOpen)
     val homeRole = rememberHomeRole()
 
@@ -154,8 +155,19 @@ fun HomeScreen(
         dockConfirm = null
         if (!latestDrawerOpen) motion.settle(false)
     }
-    val covered = drawerOpen || drawerShown || menuOpen || settingsOpen
+    val covered = drawerOpen || drawerShown || menuOpen || settingsOpen || pickerOpen
     LaunchedEffect(covered) { if (covered) dockConfirm = null }
+
+    // The pages: the pager, the grid's metrics and adding apps (HomeGrid.kt).
+    val pages = rememberHomePages(
+        layout = layout,
+        store = layoutStore,
+        dockShown = settings.dock.isNotEmpty(),
+        cardShown = !homeRole.held && !settings.homeCardDismissed,
+        pageResetTick = pageResetTick,
+    )
+    val pageSwipe = pages.swipe
+    val appsByKey = remember(apps) { apps.associateBy { it.key } }
 
     // Under the drawer and the settings only the wallpaper may show. Under the drawer the home content fades
     // with the drawer's position (half up, half faded), so it never lags behind the finger; under the settings
@@ -202,24 +214,33 @@ fun HomeScreen(
                 .pointerInput(Unit) {
                     detectTapGestures(onLongPress = { if (!overlayOpen) setMenuOpen(true) })
                 }
-                // Up: the drawer rises with the finger from the first pixel past the touch slop. Down: the
-                // notification shade, once past the threshold. The direction is fixed by the first move.
-                .pointerInput(thresholdPx, openPx, openFlingPx) {
+                // Sideways: the pages (see detectHomeDrags for how the axis is chosen). Up: the drawer rises
+                // with the finger from the first pixel past the touch slop. Down: the notification shade, once
+                // past the threshold. The direction is fixed by the first move.
+                .pointerInput(thresholdPx, openPx, openFlingPx, pageSwipe) {
                     val tracker = VelocityTracker()
                     var drawerDrag = false
                     var decided = false
                     var dragged = 0f
                     var fired = false
-                    detectVerticalDragGestures(
-                        onDragStart = {
-                            tracker.resetTracking()
-                            drawerDrag = false
-                            decided = false
-                            dragged = 0f
-                            fired = false
+                    var paging = false
+                    detectHomeDrags(
+                        onStart = { axis ->
+                            if (axis == DragAxis.Horizontal) {
+                                paging = !overlayOpen
+                                if (paging) pageSwipe.start()
+                            } else {
+                                tracker.resetTracking()
+                                drawerDrag = false
+                                decided = false
+                                dragged = 0f
+                                fired = false
+                            }
                         },
-                        onDragEnd = {
-                            if (drawerDrag) {
+                        onEnd = { axis ->
+                            if (axis == DragAxis.Horizontal) {
+                                if (paging) pageSwipe.end(fling = true)
+                            } else if (drawerDrag) {
                                 // Up is negative. Far enough up, or flung up: open from where it is; a fling
                                 // down drops it back even past the distance.
                                 val velocity = tracker.calculateVelocity().y
@@ -228,25 +249,35 @@ fun HomeScreen(
                                 if (open) openDrawer(true) else motion.settle(open = latestDrawerOpen)
                             }
                             drawerDrag = false
+                            paging = false
                         },
-                        onDragCancel = {
-                            if (drawerDrag) motion.settle(open = latestDrawerOpen)
-                            drawerDrag = false
-                        },
-                        onVerticalDrag = { change, dy ->
-                            change.consume()
-                            tracker.addPosition(change.uptimeMillis, change.position)
-                            if (!decided) {
-                                decided = true
-                                drawerDrag = dy < 0f && !overlayOpen
+                        onCancel = { axis ->
+                            if (axis == DragAxis.Horizontal) {
+                                if (paging) pageSwipe.end(fling = false)
+                            } else if (drawerDrag) {
+                                motion.settle(open = latestDrawerOpen)
                             }
-                            if (drawerDrag) {
-                                motion.dragBy(dy)
+                            drawerDrag = false
+                            paging = false
+                        },
+                        onDrag = { axis, change, delta ->
+                            if (axis == DragAxis.Horizontal) {
+                                if (paging) pageSwipe.drag(change, delta.x)
                             } else {
-                                dragged += dy
-                                if (!fired && dragged > thresholdPx) {
-                                    fired = true
-                                    expandNotifications(context)
+                                val dy = delta.y
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                if (!decided) {
+                                    decided = true
+                                    drawerDrag = dy < 0f && !overlayOpen
+                                }
+                                if (drawerDrag) {
+                                    motion.dragBy(dy)
+                                } else {
+                                    dragged += dy
+                                    if (!fired && dragged > thresholdPx) {
+                                        fired = true
+                                        expandNotifications(context)
+                                    }
                                 }
                             }
                         },
@@ -254,25 +285,36 @@ fun HomeScreen(
                 }
                 .systemBarsPadding()
         ) {
-            snapshot?.let { snap ->
-                StatusRow(
-                    snapshot = snap,
-                    tiles = settings.tiles,
-                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .padding(horizontal = 16.dp).padding(top = 16.dp),
-                    onWeatherTap = onWeatherTap,
-                )
-            }
+            HomePager(
+                pages = pages,
+                layout = layout,
+                metrics = pages.metrics,
+                appFor = { appsByKey[it] },
+                icons = app.iconCache,
+                tintIcons = settings.tintIcons,
+                onLaunch = launchApp,
+                statusTiles = { modifier ->
+                    snapshot?.let { snap ->
+                        StatusRow(
+                            snapshot = snap,
+                            tiles = settings.tiles,
+                            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp),
+                            onWeatherTap = onWeatherTap,
+                        )
+                    }
+                },
+            )
             // Children that draw nothing (empty dock, no card) take no space and no gap.
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()
-                    .padding(horizontal = 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (!homeRole.held && !settings.homeCardDismissed) {
                     HomeAppCard(
                         onSet = { homeRole.request() },
                         onLater = { store.update { it.copy(homeCardDismissed = true) } },
+                        modifier = Modifier.onSizeChanged { pages.cardPx = it.height },
                     )
                 }
                 Dock(
@@ -290,7 +332,7 @@ fun HomeScreen(
                     apps = apps,
                     hidden = settings.hidden,
                     // Inactive from the first pixel the drawer shows, so the keyboard goes with the swipe.
-                    active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen,
+                    active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen && !pickerOpen,
                     onAction = { action ->
                         when (action) {
                             is PromptAction.Launch -> launchApp(action.app)
@@ -302,7 +344,6 @@ fun HomeScreen(
                     resetKey = promptResetTick,
                     message = if (showNotFound) "app not found" else null,
                 )
-                DrawerHandle(onClick = { openDrawer(true) }, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
 
@@ -323,6 +364,7 @@ fun HomeScreen(
                 onToggleHidden = { a ->
                     store.update { s -> s.copy(hidden = if (a.key in s.hidden) s.hidden - a.key else s.hidden + a.key) }
                 },
+                onToHome = { a -> pages.addApp(a.key); openDrawer(false) },
                 onClose = { openDrawer(false) },
                 motion = motion,
                 closing = !drawerOpen,
@@ -330,7 +372,22 @@ fun HomeScreen(
         }
 
         if (menuOpen && !drawerOpen && !settingsOpen) {
-            HomeMenu(openSettings = { setSettingsOpen(true) }, onClose = { setMenuOpen(false) })
+            HomeMenu(
+                openAppPicker = { setPickerOpen(true) },
+                openSettings = { setSettingsOpen(true) },
+                onClose = { setMenuOpen(false) },
+            )
+        }
+
+        if (pickerOpen && !drawerOpen && !settingsOpen) {
+            AppPicker(
+                apps = apps,
+                hidden = settings.hidden,
+                tintIcons = settings.tintIcons,
+                icons = app.iconCache,
+                onPick = { a -> pages.addApp(a.key); setPickerOpen(false) },
+                onClose = { setPickerOpen(false) },
+            )
         }
 
         if (settingsOpen) {
@@ -353,26 +410,6 @@ private class HomeGeometry {
         val r = root ?: return false
         val p = panel ?: return false
         return r.isAttached && p.isAttached && r.localBoundingBoxOf(p).contains(position)
-    }
-}
-
-/** The drawer handle: a chevron drawn with two strokes, on a touch target 48 dp high. */
-@Composable
-private fun DrawerHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = Term.Ink
-    Box(
-        modifier
-            .size(width = 96.dp, height = 48.dp)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = "apps" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(width = 24.dp, height = 10.dp)) {
-            val stroke = 2.dp.toPx()
-            val tip = Offset(size.width / 2f, 0f)
-            drawLine(ink, Offset(0f, size.height), tip, strokeWidth = stroke, cap = StrokeCap.Square)
-            drawLine(ink, tip, Offset(size.width, size.height), strokeWidth = stroke, cap = StrokeCap.Square)
-        }
     }
 }
 

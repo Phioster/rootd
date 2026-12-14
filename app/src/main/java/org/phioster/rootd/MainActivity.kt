@@ -34,7 +34,9 @@ class MainActivity : ComponentActivity() {
     private var drawerOpen by mutableStateOf(false)
     private var settingsOpen by mutableStateOf(false)
     private var menuOpen by mutableStateOf(false)
+    private var pickerOpen by mutableStateOf(false)
     private var promptResetTick by mutableIntStateOf(0)
+    private var pageResetTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,21 +50,26 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
-        onBackPressedDispatcher.addCallback(this) { menuOpen = false; settingsOpen = false; drawerOpen = false }
+        onBackPressedDispatcher.addCallback(this) {
+            menuOpen = false; pickerOpen = false; settingsOpen = false; drawerOpen = false
+        }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
             RootdTheme(paletteById(settings.paletteId), settings.tileAlpha) {
                 HomeScreen(
                     drawerOpen = drawerOpen,
-                    onDrawerOpenChange = { drawerOpen = it; if (it) menuOpen = false },
+                    onDrawerOpenChange = { drawerOpen = it; if (it) { menuOpen = false; pickerOpen = false } },
                     settingsOpen = settingsOpen,
                     onSettingsOpenChange = { open ->
                         settingsOpen = open
-                        if (open) { drawerOpen = false; menuOpen = false }
+                        if (open) { drawerOpen = false; menuOpen = false; pickerOpen = false }
                     },
                     menuOpen = menuOpen,
                     onMenuOpenChange = { menuOpen = it },
+                    pickerOpen = pickerOpen,
+                    onPickerOpenChange = { pickerOpen = it; if (it) menuOpen = false },
                     promptResetTick = promptResetTick,
+                    pageResetTick = pageResetTick,
                 )
             }
         }
@@ -95,11 +102,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (isRetry(intent)) retryRootd(this)
-        // Home pressed while RootD is in front: back to the bare home screen with an empty prompt.
+        // Home pressed while RootD is in front: back to the bare home screen with an empty prompt. With
+        // nothing open over it, also back to page 0.
+        val covered = drawerOpen || settingsOpen || menuOpen || pickerOpen
         drawerOpen = false
         settingsOpen = false
         menuOpen = false
+        pickerOpen = false
         promptResetTick++
+        if (!covered) pageResetTick++
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true

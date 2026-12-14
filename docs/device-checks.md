@@ -160,3 +160,19 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Dock: langer Druck auf ein Feld, ohne loszulassen seitlich ziehen: das Feld wird etwas größer, folgt dem Finger, das Gerät vibriert beim Anheben, die anderen Felder rücken zur Seite, sobald es ihre Mitte überquert; Loslassen legt es dort ab, die Reihenfolge bleibt nach einem Neustart und steht so auch in den Einstellungen. Dabei öffnen sich weder Drawer noch Benachrichtigungen noch Homemenü. Langer Druck ohne Ziehen zeigt wie bisher `[from dock]`.
 - [ ] Dock: `[from dock]` offen, dann irgendwo anders tippen (freie Fläche, Statuskachel, Befehlszeile, anderes Dock-Feld) oder wischen, Zurück oder Home drücken: das Feld schließt sich. Ein Tipp auf ein anderes Dock-Feld startet diese App dabei normal. Tipp auf `[from dock]` selbst entfernt die App wie bisher.
 - [ ] Drawer, langer Druck auf eine App, `[to dock]` bzw. `[from dock]`, `[hide]` bzw. `[show]`: das Aktionsfeld schließt sich danach, der Drawer bleibt offen.
+
+## 0.2.0
+
+### Task 2
+
+- [ ] Seiten: Auf der Startseite seitlich wischen: es gibt nur Seite 1, solange nirgends etwas liegt; der Pfeil unter der Befehlszeile ist weg, die Befehlszeile sitzt etwas tiefer. Liegt etwas auf Seite 2, wechselt seitliches Wischen dorthin und zurück; die Seite folgt dem Finger, kurzes Schnippen wechselt ebenfalls, halbes Ziehen ohne Schwung springt zur näheren Seite zurück. Statuskacheln gibt es nur auf Seite 1 (sie wandern mit ihr weg), Dock und Befehlszeile bleiben stehen.
+- [ ] App über das Homemenü: langer Druck auf eine freie Stelle zeigt `[+ app]`, `[wallpaper]`, `[settings]` (in dieser Reihenfolge). `[+ app]` öffnet die App-Liste im Drawer-Look mit Suche unten; Tipp auf eine App legt sie auf die erste freie Zelle der aktuellen Seite und schließt die Liste. Zurück oder Home schließen die Liste ohne etwas hinzuzufügen.
+- [ ] App über den Drawer: langer Druck auf eine App, `[to home]`: Aktionsfeld und Drawer schließen sich, die App liegt auf der Seite, auf der man vorher war (bzw. auf der Seite, auf der sie gelandet ist, wird angezeigt).
+- [ ] Aussehen: eine App auf der Fläche hat dasselbe gefüllte Feld wie im Dock, eingefärbtes Symbol, Namen darunter (eine Zeile, zu lange Namen enden mit …), mittig in ihrer Zelle; vier Spalten mit gleichem Rand links und rechts.
+- [ ] Tipp auf eine App auf der Fläche startet sie. Langer Druck auf sie tut (noch) nichts und öffnet nicht das Homemenü.
+- [ ] Seite voll: so lange Apps hinzufügen, bis die aktuelle Seite voll ist; die nächste landet auf einer neuen Seite, und diese wird angezeigt.
+- [ ] Auf jeder Seite (auch Seite 2 und 3): Hochwischen öffnet den Drawer und folgt dem Finger, Runterwischen öffnet die Benachrichtigungen, langer Druck auf eine freie Stelle öffnet das Homemenü. Schräg wischen: es passiert nur eines (Seite wechseln oder Drawer/Benachrichtigungen), je nachdem welche Richtung am Anfang überwog.
+- [ ] Home auf Seite 2 (nichts offen): zurück auf Seite 1. Home bei offenem Drawer/Menü/Einstellungen: schließt nur, die Seite bleibt.
+- [ ] Dock: langer Druck auf ein Feld und seitlich ziehen sortiert wie bisher um; dabei wechselt die Seite nicht. Tipp startet, `[from dock]` funktioniert wie bisher.
+- [ ] Tastatur: nach Neustart von RootD, nach Rückkehr aus einer App, nach Home und nach dem Schließen der App-Liste öffnet sich die Tastatur nie von selbst.
+- [ ] Eine App, die auf der Fläche liegt, deinstallieren: sie verschwindet von der Fläche; war sie das Einzige auf der letzten Seite, verschwindet auch die Seite. RootD neu starten: die übrigen Apps liegen an derselben Stelle wie vorher.

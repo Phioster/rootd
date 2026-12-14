@@ -55,6 +55,9 @@ import org.phioster.rootd.ui.term.AppIconImage
 import org.phioster.rootd.ui.theme.Term
 
 private val TileSize = 60.dp
+
+/** The dock row's height (no `[from dock]` panel open), for the home grid's bottom limit. */
+internal val DockRowHeight = TileSize
 private val IconSize = 38.dp
 private const val LIFT_SCALE = 1.12f
 private const val SHIFT_MS = 120

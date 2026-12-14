@@ -1,0 +1,396 @@
+package org.phioster.rootd.ui.home
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import org.phioster.rootd.core.AppEntry
+import org.phioster.rootd.core.AppItem
+import org.phioster.rootd.core.GRID_COLUMNS
+import org.phioster.rootd.core.GridItem
+import org.phioster.rootd.core.HomeLayout
+import org.phioster.rootd.core.Rows
+import org.phioster.rootd.core.WidgetItem
+import org.phioster.rootd.core.addApp
+import org.phioster.rootd.core.itemsOn
+import org.phioster.rootd.core.pageCount
+import org.phioster.rootd.core.repaired
+import org.phioster.rootd.data.IconCache
+import org.phioster.rootd.data.LayoutStore
+import org.phioster.rootd.ui.drawer.AppTile
+import org.phioster.rootd.ui.theme.Term
+
+private val GridMargin = 20.dp
+private val WidgetInset = 11.dp
+private val BottomMargin = 16.dp // under the prompt, above the navigation bar
+private val StackGap = 8.dp // between card, dock and prompt
+private val PageFling = 400.dp // per second
+
+/**
+ * Where the home grid's cells are, in a page's coordinates (the area below the status bar): square cells
+ * of [cellPx], the first column [marginPx] from the left edge, a widget [insetPx] inside its span on every
+ * side; a page's first row at [topPx], and [rows] rows of it above the dock.
+ */
+data class GridMetrics(
+    val cellPx: Float,
+    val marginPx: Float,
+    val insetPx: Float,
+    val topPx: (page: Int) -> Float,
+    val rows: Rows,
+)
+
+/**
+ * Four columns over the screen width less 20 dp on each side, cells as high as wide. Page 0's grid starts
+ * at [statusBottomPx] (under the status tiles), every other page's right under the status bar; all end at
+ * [bottomLimitPx]. A page without room has 0 rows.
+ */
+@Composable
+fun rememberGridMetrics(statusBottomPx: Float, bottomLimitPx: Float): GridMetrics {
+    val density = LocalDensity.current
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    return remember(density, widthDp, statusBottomPx, bottomLimitPx) {
+        with(density) {
+            val margin = GridMargin.toPx()
+            val cell = ((widthDp.dp.toPx() - 2 * margin) / GRID_COLUMNS).coerceAtLeast(0f)
+            val top = { page: Int -> if (page == 0) statusBottomPx else 0f }
+            val rows: Rows = { page ->
+                if (cell <= 0f) 0 else floor((bottomLimitPx - top(page)) / cell + 0.001f).toInt().coerceAtLeast(0)
+            }
+            GridMetrics(cell, margin, WidgetInset.toPx(), top, rows)
+        }
+    }
+}
+
+/**
+ * Where the grid ends: the top of the dock row (of the prompt with an empty dock), and of the home-app card
+ * while it shows. Computed from fixed heights, not measured, so the keyboard, the prompt's hits and the
+ * dock's `[from dock]` panel never change the rows. [cardPx] is the card's measured height, 0 without it.
+ */
+@Composable
+fun rememberBottomLimitPx(pageHeightPx: Int, dockShown: Boolean, cardPx: Int): Float {
+    val density = LocalDensity.current
+    return remember(density, pageHeightPx, dockShown, cardPx) {
+        with(density) {
+            var stack = BottomMargin.toPx() + PromptPanelHeight.toPx()
+            if (dockShown) stack += StackGap.toPx() + DockRowHeight.toPx()
+            if (cardPx > 0) stack += StackGap.toPx() + cardPx
+            pageHeightPx - stack
+        }
+    }
+}
+
+/** Fits the layout to new rows; writes only when that moves something. */
+fun LayoutStore.repairFor(rows: Rows) {
+    val now = layout.value
+    if (now.repaired(rows) != now) update { it.repaired(rows) }
+}
+
+/**
+ * The home screen's pages: the pager, what the grid's metrics are measured from, and adding an app. The
+ * rows count only once everything they depend on is measured (status tiles, page area, the card while it
+ * shows); only then is the layout fitted to them.
+ */
+@Stable
+class HomePages internal constructor(
+    val pager: PagerState,
+    val swipe: PageSwipe,
+    private val store: LayoutStore,
+) {
+    /** Bottom of page 0's status tiles; null until they are measured. */
+    var statusBottomPx by mutableStateOf<Float?>(null)
+    var pageHeightPx by mutableIntStateOf(0)
+    var cardPx by mutableIntStateOf(0)
+    /** The metrics of the last composition (not state: composition sets it; read by [addApp]). */
+    var metrics = GridMetrics(0f, 0f, 0f, { 0f }, { 0 })
+        internal set
+
+    /** The page a new item landed on, shown once the pager knows it (it may be a new page). */
+    internal var showPage by mutableStateOf<Int?>(null)
+
+    /** Adds the app at the first free cell from the current page on, and shows the page it landed on. */
+    fun addApp(key: String) {
+        val from = pager.currentPage
+        val rows = metrics.rows
+        var landed = from
+        store.update { l -> l.addApp(key, from, rows).also { landed = it.items.last().page } }
+        showPage = landed
+    }
+}
+
+@Composable
+fun rememberHomePages(
+    layout: HomeLayout,
+    store: LayoutStore,
+    dockShown: Boolean,
+    cardShown: Boolean,
+    pageResetTick: Int,
+): HomePages {
+    val scope = rememberCoroutineScope()
+    val pageCount = layout.pageCount
+    val latestCount by rememberUpdatedState(pageCount)
+    val pager = rememberPagerState { latestCount }
+    val swipe = rememberPageSwipe(pager, scope)
+    val pages = remember(pager, swipe, store) { HomePages(pager, swipe, store) }
+
+    val metrics = rememberGridMetrics(
+        statusBottomPx = pages.statusBottomPx ?: 0f,
+        bottomLimitPx = rememberBottomLimitPx(pages.pageHeightPx, dockShown, if (cardShown) pages.cardPx else 0),
+    )
+    pages.metrics = metrics
+    val ready = pages.statusBottomPx != null && pages.pageHeightPx > 0 && (!cardShown || pages.cardPx > 0) &&
+        metrics.cellPx > 0f
+    val rows0 = metrics.rows(0)
+    val rowsLater = metrics.rows(1)
+    LaunchedEffect(ready, rows0, rowsLater) { if (ready) store.repairFor(metrics.rows) }
+    // Fewer pages (the last one emptied): never stay beyond the last.
+    LaunchedEffect(pageCount) { if (pager.currentPage > pageCount - 1) pager.scrollToPage(pageCount - 1) }
+    // Home pressed with nothing open: back to page 0.
+    LaunchedEffect(pageResetTick) { if (pageResetTick > 0) pager.animateScrollToPage(0) }
+    LaunchedEffect(pages.showPage, pageCount) {
+        val p = pages.showPage ?: return@LaunchedEffect
+        if (p < pageCount) {
+            pager.scrollToPage(p)
+            pages.showPage = null
+        }
+    }
+    return pages
+}
+
+/**
+ * The pages between the status bar and the bottom of the screen (the dock and prompt are drawn over their
+ * lower part, outside this). Page 0 carries [statusTiles] at its top, which scroll away with it. The
+ * pager's own gesture is off: the home screen's drag detector turns the pages, so that one detector alone
+ * decides between sideways and up/down.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HomePager(
+    pages: HomePages,
+    layout: HomeLayout,
+    metrics: GridMetrics,
+    appFor: (String) -> AppEntry?,
+    icons: IconCache,
+    tintIcons: Boolean,
+    onLaunch: (AppEntry) -> Unit,
+    statusTiles: @Composable (Modifier) -> Unit,
+) {
+    HorizontalPager(
+        state = pages.pager,
+        modifier = Modifier.fillMaxSize().onSizeChanged { pages.pageHeightPx = it.height },
+        beyondViewportPageCount = 1,
+        userScrollEnabled = false,
+        key = { it },
+    ) { page ->
+        Box(Modifier.fillMaxSize()) {
+            if (page == 0) {
+                statusTiles(Modifier.align(Alignment.TopStart).onSizeChanged { pages.statusBottomPx = it.height.toFloat() })
+            }
+            // Page 0's items wait for the status tiles, so they never jump down.
+            if (page != 0 || pages.statusBottomPx != null) {
+                HomeGridPage(page, layout, metrics, appFor, icons, tintIcons, onLaunch)
+            }
+        }
+    }
+}
+
+/**
+ * The items of one page at their cells. An app: a filled 60 dp tile with its icon and name, centred in
+ * its cell; a tap launches it ([appFor] null while the app list loads: an empty tile that does nothing).
+ * A widget: [widget] inside its span, inset on every side (until the widget host exists, a placeholder).
+ * [onItemLongPress] is the hook for the edit mode; null, a long press on an item does nothing (and never
+ * opens the home menu: the item takes the press).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HomeGridPage(
+    page: Int,
+    layout: HomeLayout,
+    metrics: GridMetrics,
+    appFor: (String) -> AppEntry?,
+    icons: IconCache,
+    tintIcons: Boolean,
+    onLaunch: (AppEntry) -> Unit,
+    modifier: Modifier = Modifier,
+    onItemLongPress: ((GridItem) -> Unit)? = null,
+    widget: @Composable (WidgetItem) -> Unit = { WidgetPlaceholder() },
+) {
+    val density = LocalDensity.current
+    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
+    val top = metrics.topPx(page)
+    Box(modifier.fillMaxSize()) {
+        for (item in layout.itemsOn(page)) {
+            key(item.id) {
+                val x = metrics.marginPx + item.col * metrics.cellPx
+                val y = top + item.row * metrics.cellPx
+                val place = with(density) {
+                    Modifier
+                        .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                        .size((item.spanX * metrics.cellPx).toDp(), (item.spanY * metrics.cellPx).toDp())
+                }
+                when (item) {
+                    is AppItem -> {
+                        val app = appFor(item.appKey)
+                        Box(
+                            place.combinedClickable(
+                                onClick = { if (app != null) onLaunch(app) },
+                                onLongClick = onItemLongPress?.let { hook -> { hook(item) } },
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppTile(app, icons, tintIcons, fill, Term.Ink, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+                        }
+                    }
+                    is WidgetItem -> Box(place.padding(with(density) { metrics.insetPx.toDp() })) { widget(item) }
+                }
+            }
+        }
+    }
+}
+
+/** Stands in for a widget until the widget host draws it. */
+@Composable
+fun WidgetPlaceholder() {
+    Box(
+        Modifier.fillMaxSize().background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("widget", color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+enum class DragAxis { Horizontal, Vertical }
+
+/**
+ * The home screen's one drag detector, in the Main pass (so children that consume a gesture, like a lifted
+ * dock tile, keep it). Waits until the finger has moved past the touch slop in any direction; the larger
+ * component of that move fixes the axis for the whole gesture (a diagonal drag goes to whichever axis led
+ * at that moment, the other component is ignored from then on). From then on every move is consumed, which
+ * cancels taps and long presses underneath. A gesture whose moves a child consumes before the slop is left
+ * alone; one a child takes over later ends in [onCancel].
+ */
+internal suspend fun PointerInputScope.detectHomeDrags(
+    onStart: (DragAxis) -> Unit,
+    onDrag: (axis: DragAxis, change: PointerInputChange, delta: Offset) -> Unit,
+    onEnd: (DragAxis) -> Unit,
+    onCancel: (DragAxis) -> Unit,
+) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    val slop = viewConfiguration.touchSlop
+    var total = Offset.Zero
+    var axis: DragAxis? = null
+    while (axis == null) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+        if (!change.pressed || change.isConsumed) return@awaitEachGesture
+        total += change.positionChange()
+        val distance = total.getDistance()
+        if (distance > slop) {
+            val a = if (abs(total.x) > abs(total.y)) DragAxis.Horizontal else DragAxis.Vertical
+            axis = a
+            change.consume()
+            onStart(a)
+            onDrag(a, change, total * ((distance - slop) / distance)) // the part past the slop
+        }
+    }
+    val a = axis ?: return@awaitEachGesture
+    try {
+        while (true) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+            if (change == null || change.isConsumed) {
+                onCancel(a)
+                return@awaitEachGesture
+            }
+            if (!change.pressed) {
+                change.consume()
+                onEnd(a)
+                return@awaitEachGesture
+            }
+            val delta = change.positionChange()
+            change.consume()
+            onDrag(a, change, delta)
+        }
+    } catch (e: CancellationException) {
+        onCancel(a)
+        throw e
+    }
+}
+
+/**
+ * Turns the pages by hand from [detectHomeDrags] (the pager's own gesture is off): the page follows the
+ * finger, and on release snaps to the nearest page, or to the next one in the fling's direction.
+ */
+class PageSwipe internal constructor(private val pager: PagerState, private val scope: CoroutineScope, private val flingPx: Float) {
+    private val tracker = VelocityTracker()
+
+    fun start() {
+        tracker.resetTracking()
+        // Stops a snap still running, so it does not fight the finger.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { pager.stopScroll() }
+    }
+
+    fun drag(change: PointerInputChange, dx: Float) {
+        tracker.addPosition(change.uptimeMillis, change.position)
+        pager.dispatchRawDelta(-dx)
+    }
+
+    fun end(fling: Boolean) {
+        val velocity = if (fling) tracker.calculateVelocity().x else 0f
+        val position = pager.currentPage + pager.currentPageOffsetFraction
+        val target = when {
+            velocity < -flingPx -> ceil(position) // flung left: the next page
+            velocity > flingPx -> floor(position)
+            else -> position.roundToInt().toFloat()
+        }.toInt().coerceIn(0, (pager.pageCount - 1).coerceAtLeast(0))
+        scope.launch { pager.animateScrollToPage(target) }
+    }
+}
+
+@Composable
+internal fun rememberPageSwipe(pager: PagerState, scope: CoroutineScope): PageSwipe {
+    val flingPx = with(LocalDensity.current) { PageFling.toPx() }
+    return remember(pager, scope, flingPx) { PageSwipe(pager, scope, flingPx) }
+}

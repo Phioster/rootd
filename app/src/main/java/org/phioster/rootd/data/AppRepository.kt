@@ -25,6 +25,8 @@ import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.decodeApps
 import org.phioster.rootd.core.encodeApps
+import org.phioster.rootd.core.pruneApps
+import org.phioster.rootd.core.prunePackages
 import org.phioster.rootd.core.withDockPruned
 
 /** Launchable apps of the main user: first from `apps.json`, then fresh from [LauncherApps]. */
@@ -39,7 +41,8 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
     val apps: StateFlow<List<AppEntry>> = state.asStateFlow()
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = refresh(packageName)
+        // Not called for an update (that is onPackageChanged): the package is really gone.
+        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = refresh(packageName, removed = true)
         override fun onPackageAdded(packageName: String?, user: UserHandle?) = refresh(packageName)
         override fun onPackageChanged(packageName: String?, user: UserHandle?) = refresh(packageName)
         override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
@@ -59,15 +62,16 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
     }
 
     /** An installed, updated or removed package: its icons are rendered anew, the list reloads. */
-    private fun refresh(packageName: String?) {
+    private fun refresh(packageName: String?, removed: Boolean = false) {
         if (packageName != null) {
             runCatching { (appContext as RootdApp).iconCache.evict(packageName) }
                 .onFailure { Log.w(TAG, "could not drop icons of $packageName", it) }
         }
-        reload()
+        reload(removedPackage = if (removed) packageName else null)
     }
 
-    fun reload() {
+    /** Reloads the list; [removedPackage], if set, also leaves the home grid (its apps and widgets). */
+    fun reload(removedPackage: String? = null) {
         scope.launch(Dispatchers.IO) {
             loadLock.withLock {
                 val fresh = runCatching {
@@ -78,11 +82,26 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
                 }.onFailure { Log.e(TAG, "could not list apps", it) }.getOrNull() ?: return@withLock
                 state.value = fresh
                 writeCache(fresh)
-                // An empty list is almost certainly a transient failure; never wipe the dock over it.
+                // An empty list is almost certainly a transient failure; never wipe the dock or grid over it.
                 if (fresh.isNotEmpty()) {
                     val keys = fresh.mapTo(HashSet()) { it.key }
-                    (appContext as RootdApp).settingsStore.update { it.withDockPruned(keys) }
+                    val root = appContext as RootdApp
+                    root.settingsStore.update { it.withDockPruned(keys) }
+                    pruneLayout(root.layoutStore, keys, removedPackage)
                 }
+            }
+        }
+    }
+
+    /** Drops grid items of apps that are gone; written only when something changes. */
+    private fun pruneLayout(store: LayoutStore, keys: Set<String>, removedPackage: String?) {
+        val now = store.layout.value
+        var next = now.pruneApps(keys)
+        if (removedPackage != null) next = next.prunePackages(removedPackage)
+        if (next != now) {
+            store.update { l ->
+                val pruned = l.pruneApps(keys)
+                if (removedPackage != null) pruned.prunePackages(removedPackage) else pruned
             }
         }
     }
