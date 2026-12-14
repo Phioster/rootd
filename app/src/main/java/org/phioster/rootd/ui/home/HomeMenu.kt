@@ -1,5 +1,6 @@
 package org.phioster.rootd.ui.home
 
+import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import android.content.Intent
@@ -28,14 +29,27 @@ private class HomeMenuEntry(val label: String, val action: () -> Unit)
 /** The one list of home menu entries; later features add theirs here. */
 private fun homeMenuEntries(context: Context, openSettings: () -> Unit): List<HomeMenuEntry> = listOf(
     HomeMenuEntry("settings", openSettings),
-    HomeMenuEntry("wallpaper") {
+    HomeMenuEntry("wallpaper") { openWallpaperPicker(context) },
+)
+
+private const val NOTHING_WALLPAPER_PACKAGE = "com.nothing.wallpaper"
+private const val NOTHING_WALLPAPER_ACTIVITY = "com.android.customization.picker.CustomizationPickerActivity"
+
+/** Straight to Nothing's own wallpaper screen; where that cannot start, the system chooser as before. */
+private fun openWallpaperPicker(context: Context) {
+    val nothing = Intent(Intent.ACTION_SET_WALLPAPER)
+        .setComponent(ComponentName(NOTHING_WALLPAPER_PACKAGE, NOTHING_WALLPAPER_ACTIVITY))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    // Not installed, not exported, a SecurityException: any failure falls back to the chooser.
+    runCatching { context.startActivity(nothing) }.onFailure { first ->
+        Log.i("HomeMenu", "nothing wallpaper screen unavailable, using the chooser", first)
         runCatching {
             context.startActivity(
                 Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }.onFailure { Log.w("HomeMenu", "could not start wallpaper chooser", it) }
-    },
-)
+    }
+}
 
 /** Small panel centred in the free area, opened by a long press on a free spot of the home screen. */
 @Composable
