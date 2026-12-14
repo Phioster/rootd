@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import org.phioster.rootd.data.AppRepository
 import org.phioster.rootd.data.IconCache
+import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.data.SettingsStore
 import org.phioster.rootd.data.StatusSource
 import org.phioster.rootd.data.WeatherRepository
@@ -31,6 +32,7 @@ class RootdApp : Application() {
 
     // Lazy, so that a start forwarded to the fallback launcher touches nothing but the crash prefs.
     val settingsStore by lazy { SettingsStore(File(filesDir, "settings.json"), appScope) }
+    val layoutStore by lazy { LayoutStore(File(filesDir, "layout.json"), appScope) }
     val appRepository by lazy { AppRepository(this, appScope) }
     val iconCache by lazy { IconCache(this) }
     val weatherRepository by lazy { WeatherRepository(this, appScope) }
