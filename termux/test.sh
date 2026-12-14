@@ -26,6 +26,7 @@ cat > "$T/bin/claude" <<'EOF'
 printf '%s\n' "$*" >> "$HOME/stub.log"
 case $1 in
   agents) [ -e "$HOME/agents-fail" ] && exit 1
+          [ "${3:-}" = --all ] && [ -e "$HOME/agents-all-fail" ] && exit 1
           if [ "${3:-}" = --all ]; then cat "$HOME/agents-all.json"; else cat "$HOME/agents.json"; fi; exit 0 ;;
   attach|stop|rm) echo "$1 $2"; exit 0 ;;
 esac
@@ -33,6 +34,8 @@ name="" resume=""
 while [ $# -gt 0 ]; do case $1 in
   --remote-control=*) name=${1#*=} ;; --resume) resume=$2; shift ;; esac; shift; done
 printf 'started %s\n' "$PWD" >> "$HOME/stub.log"
+# Forced interleaving: with the gate (a fifo) in place, --bg hangs until the test opens it.
+[ -p "$HOME/bg-gate" ] && read -r _ < "$HOME/bg-gate"
 if [ -e "$HOME/fail-next" ]; then rm "$HOME/fail-next"; echo "error: could not start"; exit 1; fi
 if [ -e "$HOME/noid-next" ]; then rm "$HOME/noid-next"; echo "backgrounded · eeeeeeee"; exit 0; fi
 case $resume in
@@ -73,7 +76,7 @@ NEWID=cccccccc-0000-0000-0000-00000000000c # id the stub's --bg hands out for a 
 HOSTILE='Say "hi" \ back $(touch pwned) `id` 🦊 '
 while [ ${#HOSTILE} -lt 200 ]; do HOSTILE+=x; done
 mkdir -p "$HOME"/{alpha,proj,named,empty,existing,beta} "$HOME/.claude/projects"
-slug() { printf '%s' "$1" | sed 's#[/.]#-#g'; }
+slug() { printf '%s' "$1" | sed 's#[^A-Za-z0-9]#-#g'; }
 P_ALPHA="$HOME/.claude/projects/$(slug "$HOME/alpha")"
 P_PROJ="$HOME/.claude/projects/$(slug "$HOME/proj")"
 P_NAMED="$HOME/.claude/projects/$(slug "$HOME/named")"
@@ -204,24 +207,78 @@ grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "title phrase: no stop/rm" "$(cat
 check "claimed copy is an active session: error copy" "$S" '. == {"ok":false,"error":"copy"}'
 grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "active session never stopped" "$(cat "$HOME/stub.log")" || ok "active session never stopped"
 
-# Stale lock (> 30 s), two callers: the slow one judged it stale, then the fast one took it over and
-# started. The slow one must not take the fast one's fresh lock: one start, and the lock stays held.
+# --- lock (I4): flock on one lock file per session, held by the starter for its whole check-and-start; its
+# mtime is a stamp, so a call within 30 s after a start whose session is not listed yet says starting ---
+until_() { local i; for i in $(seq 1 200); do "$@" && return 0; sleep 0.05; done; return 1; }
+started_is() { [ "$(starts)" = "$1" ]; }
+gate_open() { [ -p "$HOME/bg-gate" ] && printf 'go\n' 1<>"$HOME/bg-gate"; rm -f "$HOME/bg-gate"; }   # read-write: never blocks
+lockfile() { printf '%s/rootd-claude-%s.flock' "$TMPDIR" "$(printf '%s' "$1" | md5sum | cut -c1-16)"; }
 IDC=$(id c); echo '{}' > "$P_ALPHA/$IDC.jsonl"
 printf 'Race|%s|%s\n' "$IDC" "$HOME/alpha" >> "$HOME/.claude-sessions"
-LOCK="$TMPDIR/rootd-claude-$(printf '%s' "$IDC" | md5sum | cut -c1-16).lock"
-mkdir "$LOCK"; touch -d @1700000000 "$LOCK"
-: > "$HOME/stub.log"
-ROOTD_CLAUDE_LOCK_PAUSE=3 "$SCRIPT" start "s:$IDC" > "$T/slow.out" 2>>"$T/stderr" &
-sleep 1.5
-S=$(run start "s:$IDC"); wait
-check "stale lock: the fast caller takes it over and starts" "$S" '. == {"ok":true,"state":"started"}'
-check "stale lock: the slow caller only says starting" "$(cat "$T/slow.out")" '. == {"ok":true,"state":"starting"}'
-[ "$(starts)" = 1 ] && ok "stale lock race: one start" || bad "stale lock race: one start" "$(cat "$HOME/stub.log")"
-[ -d "$LOCK" ] && ok "stale lock race: the fresh lock is still held" || bad "stale lock race: the fresh lock is still held"
-S=$(run start "s:$IDC"); check "stale lock race: a third call within 30 s says starting" "$S" '. == {"ok":true,"state":"starting"}'
-mkdir -p "$LOCK"; touch -d @1700000000 "$LOCK"; rm -f "$HOME/stub.log"
-S=$(run start "s:$IDC"); check "a stale lock alone is taken over" "$S" '. == {"ok":true,"state":"started"}'
-ls -d "$LOCK".* >/dev/null 2>&1 && bad "takeover leaves no renamed lock behind" "$(ls -d "$LOCK".*)" || ok "takeover leaves no renamed lock behind"
+LOCK=$(lockfile "$IDC")
+: > "$HOME/stub.log"; mkfifo "$HOME/bg-gate"
+"$SCRIPT" start "s:$IDC" > "$T/a.out" 2>>"$T/stderr" & PA=$!
+until_ started_is 1 || bad "holder reached claude --bg"
+S=$(run start "s:$IDC"); check "two callers: the second, during the first's start, says starting" "$S" '. == {"ok":true,"state":"starting"}'
+"$SCRIPT" start "s:$IDC" > "$T/b.out" 2>>"$T/stderr" & PB=$!
+"$SCRIPT" start "s:$IDC" > "$T/c.out" 2>>"$T/stderr" & PC=$!
+wait $PB $PC
+check "three callers: the second says starting" "$(cat "$T/b.out")" '. == {"ok":true,"state":"starting"}'
+check "three callers: the third says starting" "$(cat "$T/c.out")" '. == {"ok":true,"state":"starting"}'
+touch -d @1700000000 "$LOCK"   # the holder hangs past 30 s: its lock is still held, never taken over
+S=$(run start "s:$IDC"); check "holder hanging > 30 s: a caller still says starting" "$S" '. == {"ok":true,"state":"starting"}'
+O=$(timeout 10 "$SCRIPT" term "s:$IDC" 2>>"$T/stderr"); rc=$?
+[ $rc = 1 ] && ok "term during a start: exit 1" || bad "term during a start: exit 1" "rc=$rc"
+[[ $O == "rootd-claude: "*starting* ]] && ok "term during a start: one plain line saying starting" || bad "term during a start: plain line" "$O"
+grep -qx -- "--resume $IDC" "$HOME/stub.log" && bad "term during a start: no claude" "$(cat "$HOME/stub.log")" || ok "term during a start: no claude"
+gate_open; wait $PA
+check "the holder: started" "$(cat "$T/a.out")" '. == {"ok":true,"state":"started"}'
+started_is 1 && ok "concurrent callers: one start" || bad "concurrent callers: one start" "$(cat "$HOME/stub.log")"
+flock -n "$LOCK" true && ok "lock free once the holder is done" || bad "lock free once the holder is done"
+S=$(run start "s:$IDC"); check "within 30 s of a completed start, not listed: starting" "$S" '. == {"ok":true,"state":"starting"}'
+O=$("$SCRIPT" term "s:$IDC" 2>>"$T/stderr"); rc=$?
+[ $rc = 1 ] && [[ $O == *starting* ]] && ok "term within 30 s of a start, not listed: refused" || bad "term within 30 s of a start: refused" "rc=$rc $O"
+started_is 1 && ok "stamp: still one start" || bad "stamp: still one start" "$(cat "$HOME/stub.log")"
+touch -d @1700000000 "$LOCK"; S=$(run start "s:$IDC")
+check "a stamp older than 30 s: starts again" "$S" '. == {"ok":true,"state":"started"}'
+started_is 2 && ok "old stamp: second start" || bad "old stamp: second start" "$(cat "$HOME/stub.log")"
+
+# A holder killed mid-start: the kernel frees the lock (the hanging claude it started does not hold it); the stamp
+# written at the start still says starting for 30 s, since the killed start may have started.
+IDD=$(id d); echo '{}' > "$P_ALPHA/$IDD.jsonl"
+printf 'Killed|%s|%s\n' "$IDD" "$HOME/alpha" >> "$HOME/.claude-sessions"
+LOCKD=$(lockfile "$IDD")
+: > "$HOME/stub.log"; mkfifo "$HOME/bg-gate"
+"$SCRIPT" start "s:$IDD" > /dev/null 2>>"$T/stderr" & PA=$!
+until_ started_is 1 || bad "killed holder reached claude --bg"
+kill -9 $PA; wait $PA 2>/dev/null
+flock -n "$LOCKD" true && ok "killed holder: lock released (its claude child still hangs)" || bad "killed holder: lock released"
+S=$(run start "s:$IDD"); check "killed holder: within 30 s, starting" "$S" '. == {"ok":true,"state":"starting"}'
+gate_open; touch -d @1700000000 "$LOCKD"
+S=$(run start "s:$IDD"); check "killed holder: after 30 s a new start" "$S" '. == {"ok":true,"state":"started"}'
+started_is 2 && ok "killed holder: two start calls in all" || bad "killed holder: two start calls" "$(cat "$HOME/stub.log")"
+
+# A failed start clears the stamp: the retry is not held back.
+touch -d @1700000000 "$LOCKD"
+touch "$HOME/fail-next"; S=$(run start "s:$IDD"); check "failed start: error start" "$S" '. == {"ok":false,"error":"start"}'
+S=$(run start "s:$IDD"); check "failed start: the retry starts at once" "$S" '. == {"ok":true,"state":"started"}'
+
+# (d) `agents --all` failing: the start goes on, but a copy is never removed (no proof it was absent before).
+IDE=$(id e); echo '{}' > "$P_ALPHA/$IDE.jsonl"
+printf 'NoAll|%s|%s\n' "$IDE" "$HOME/alpha" >> "$HOME/.claude-sessions"
+: > "$HOME/stub.log"; touch "$HOME/agents-all-fail"; S=$(run start "s:$IDE"); rm "$HOME/agents-all-fail"
+check "--all failing: start still made" "$S" '. == {"ok":true,"state":"started"}'
+: > "$HOME/stub.log"; touch "$HOME/agents-all-fail"; S=$(run start "s:$ID7"); rm "$HOME/agents-all-fail"
+check "--all failing, copy: error copy" "$S" '. == {"ok":false,"error":"copy"}'
+grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "--all failing: copy never removed" "$(cat "$HOME/stub.log")" || ok "--all failing: copy never removed"
+cp "$T/agents.orig" "$HOME/agents.json"
+
+# flock missing: answered like a missing tool, nothing started.
+: > "$HOME/stub.log"; S=$(ROOTD_FLOCK_BIN="$T/bin/no-flock" "$SCRIPT" start "s:$IDE" 2>>"$T/stderr"); rc=$?
+check "flock missing: error flock missing" "$S" '. == {"ok":false,"error":"flock missing"}'
+[ $rc = 1 ] && started_is 0 && ok "flock missing: exit 1, no start" || bad "flock missing: exit 1, no start" "rc=$rc"
+O=$(ROOTD_FLOCK_BIN="$T/bin/no-flock" "$SCRIPT" term "s:$ID1" 2>>"$T/stderr"); rc=$?
+[ $rc = 1 ] && [[ $O == "rootd-claude: "*flock* ]] && ok "flock missing: term says so in one plain line" || bad "flock missing: term plain line" "rc=$rc $O"
 
 S=$(run start "s:aaaaaaaa-0000-0000-0000-00000000dead"); rc=$?
 check "unknown key: error" "$S" '. == {"ok":false,"error":"unknown"}'
@@ -232,8 +289,21 @@ S=$(run start "p:"); check "empty folder key: error dir" "$S" '. == {"ok":false,
 # --- term ---
 : > "$HOME/stub.log"; O=$(run term "s:$ID3")
 yes_ "term on background session attaches" grep -qx "attach 00000003" "$HOME/stub.log"
+touch -d @1700000000 "$(lockfile "$ID1")"   # its start above is over 30 s ago
 : > "$HOME/stub.log"; O=$(run term "s:$ID1")
 yes_ "term on saved session resumes" grep -qx -- "--resume $ID1" "$HOME/stub.log"
+S=$(run start "s:$ID1"); check "start right after term (not listed yet): starting, no second process" "$S" '. == {"ok":true,"state":"starting"}'
+O=$("$SCRIPT" term "s:$IDB" 2>>"$T/stderr"); rc=$?
+[ $rc = 1 ] && [ "$O" = "rootd-claude: this session is open in another terminal" ] \
+  && ok "term on an interactive session: one plain line, exit 1" || bad "term on an interactive session: plain line" "rc=$rc $O"
+O=$("$SCRIPT" term "s:aaaaaaaa-0000-0000-0000-00000000dead" 2>>"$T/stderr"); rc=$?
+[ $rc = 1 ] && [[ $O == "rootd-claude: "* ]] && [[ $O != *'{'* ]] && ok "term on an unknown key: plain line, no JSON" || bad "term unknown key: plain line" "rc=$rc $O"
+
+# --- slug as claude makes it: every character but A-Z a-z 0-9 becomes '-' ---
+mkdir -p "$HOME/my_proj x"; P_ODD="$HOME/.claude/projects/$(slug "$HOME/my_proj x")"; mkdir -p "$P_ODD"
+IDF=$(id f); echo '{}' > "$P_ODD/$IDF.jsonl"; touch -d @1700000400 "$P_ODD/$IDF.jsonl"
+L=$(run list "$HOME/my_proj x")
+check "folder with _ and space: its newest session found" "$L" --arg d "$HOME/my_proj x" --arg id "$IDF" '.items[] | select(.key == "p:"+$d) | .id == $id and .last == 1700000400'
 
 # --- new ---
 printf 'No newline|%s|%s' "$ID5" "$HOME" >> "$HOME/.claude-sessions"   # map ends without newline
