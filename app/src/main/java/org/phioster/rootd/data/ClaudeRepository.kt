@@ -5,17 +5,15 @@ import android.util.Log
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -26,6 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.phioster.rootd.core.ClaudeAck
 import org.phioster.rootd.core.ClaudeEntry
 import org.phioster.rootd.core.ClaudeNewStep
+import org.phioster.rootd.core.ClaudeNote
 import org.phioster.rootd.core.ClaudeProblem
 import org.phioster.rootd.core.RefreshDecision
 import org.phioster.rootd.core.TermuxOutcome
@@ -41,7 +40,9 @@ import org.phioster.rootd.core.claudeThrottleMark
 import org.phioster.rootd.core.decodeClaudeAck
 import org.phioster.rootd.core.decodeClaudeList
 import org.phioster.rootd.core.mayStartClaude
+import org.phioster.rootd.core.minusNote
 import org.phioster.rootd.core.pinnedFolders
+import org.phioster.rootd.core.plusNote
 
 /**
  * [fresh]: [entries] come from a list received in this process (only then can an entry say `running`);
@@ -74,10 +75,25 @@ class ClaudeRepository(
         mutable.asStateFlow()
     }
 
-    private val messageFlow = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 4)
+    private val noteFlow = MutableStateFlow<List<ClaudeNote>>(emptyList())
+    private val nextNoteId = AtomicLong(1)
 
-    /** Ready-made text for every failed start or new project; the UI shows it in the prompt panel. */
-    val messages: SharedFlow<String> = messageFlow.asSharedFlow()
+    /**
+     * Ready-made text for every failed start or new project, oldest first, up to three; the UI shows the first
+     * in the prompt panel and then calls [noteShown]. Held here on the app scope until shown, so a message that
+     * comes while the activity is gone or being recreated is not lost (process death loses it).
+     */
+    val notes: StateFlow<List<ClaudeNote>> = noteFlow.asStateFlow()
+
+    /** The note [id] was shown: it goes (a second call for it changes nothing). */
+    fun noteShown(id: Long) {
+        noteFlow.update { it.minusNote(id) }
+    }
+
+    private fun post(text: String) {
+        val note = ClaudeNote(nextNoteId.getAndIncrement(), text)
+        noteFlow.update { it.plusNote(note) }
+    }
 
     private var lastRunMs: Long? = null
     private var inFlight = false
@@ -149,7 +165,7 @@ class ClaudeRepository(
      */
     fun start(entry: ClaudeEntry): Boolean {
         if (!entry.canStartInBackground()) {
-            claudeStartMessage(ClaudeAck(ok = false, state = null, key = null, error = "unsaved"))?.let(messageFlow::tryEmit)
+            claudeStartMessage(ClaudeAck(ok = false, state = null, key = null, error = "unsaved"))?.let(::post)
             return false
         }
         val now = state.value
@@ -159,7 +175,7 @@ class ClaudeRepository(
         scope.launch {
             try {
                 val message = claudeStartMessage(decodeClaudeAck(bridge.run(listOf("start", entry.key), START_TIMEOUT_MS).stdout))
-                if (message != null) messageFlow.tryEmit(message) else delay(START_REFRESH_DELAY_MS)
+                if (message != null) post(message) else delay(START_REFRESH_DELAY_MS)
                 refresh(force = true)
                 withTimeoutOrNull(2 * LIST_TIMEOUT_MS + 1_000) { mutable.first { !it.loading } }
             } finally {
@@ -175,7 +191,7 @@ class ClaudeRepository(
     /**
      * Creates a project folder and starts claude in it; returns what the waiting form does next. The call runs
      * on the app scope, so it never dies with the form. While the form waits, only what it does not show
-     * itself goes to [messages] ([claudeNewPromptMessage]); once the form is gone (its wait cancelled: Back,
+     * itself goes to [notes] ([claudeNewPromptMessage]); once the form is gone (its wait cancelled: Back,
      * Home, a stop), the answer is reported there in full ([claudeNewFormlessMessage], `project created`
      * included). A refresh is forced afterwards. Call from the main thread (the scope is Main too, so the
      * hand-over below has no race).
@@ -188,9 +204,9 @@ class ClaudeRepository(
             val outcome = bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS)
             val ack = decodeClaudeAck(outcome.stdout)
             if (formGone) {
-                messageFlow.tryEmit(claudeNewFormlessMessage(ack, outcome.timedOut))
+                post(claudeNewFormlessMessage(ack, outcome.timedOut))
             } else {
-                claudeNewPromptMessage(ack, outcome.timedOut)?.let(messageFlow::tryEmit)
+                claudeNewPromptMessage(ack, outcome.timedOut)?.let(::post)
                 answer.complete(ack to outcome.timedOut)
             }
             refresh(force = true)
@@ -203,7 +219,7 @@ class ClaudeRepository(
             if (answer.isCompleted) {
                 val (ack, timedOut) = answer.getCompleted()
                 if (claudeNewPromptMessage(ack, timedOut) == null) {
-                    messageFlow.tryEmit(claudeNewFormlessMessage(ack, timedOut))
+                    post(claudeNewFormlessMessage(ack, timedOut))
                 }
             } else {
                 formGone = true

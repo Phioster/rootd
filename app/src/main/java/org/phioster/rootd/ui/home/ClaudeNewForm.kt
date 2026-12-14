@@ -45,10 +45,11 @@ private const val DESCRIPTION_LINES = 4
  * [claudeCreatePress]: a bad name ([claudeNameProblem]) only marks the name field with its line (no Termux
  * call); a good one closes the keyboard (so the prompt panel's message can be seen), shows `creating…` (a
  * second tap does nothing, both fields are read-only) and acts on the answer. Leaving the form drops the
- * wait, not the creation: the repository then reports the answer in the prompt panel.
+ * wait, not the creation: the repository then reports the answer in the prompt panel. Where it does not fit
+ * (a small window, a large font, the keyboard up) it scrolls inside the panel, the buttons included.
  */
 @Composable
-internal fun NewForm(
+internal fun ColumnScope.NewForm(
     onNewProject: suspend (String, String) -> ClaudeNewStep,
     onCreated: () -> Unit,
     onList: () -> Unit,
@@ -90,7 +91,10 @@ internal fun NewForm(
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).fillMaxWidth().padding(bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         FormField(
             value = name,
             onValueChange = { name = it; badName = false; nameLine = null },

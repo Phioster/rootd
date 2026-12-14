@@ -3,6 +3,7 @@ package org.phioster.rootd.ui.home
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -70,7 +71,6 @@ import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.claudeTileValue
 import org.phioster.rootd.core.toggleClaudePin
 import org.phioster.rootd.data.TermuxBridge
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.lifecycle.compose.currentStateAsState
@@ -142,19 +142,22 @@ fun HomeScreen(
     LaunchedEffect(widgetAdd.failures) { if (widgetAdd.failures > 0) say("widget not added") }
 
     // The claude area (ClaudePanel.kt). The repository is touched only once the tile is on or the panel was
-    // opened (`:c`), then for the rest of this composition: its messages (a start that failed seconds after
-    // the panel closed) are collected all along and shown in the prompt panel once RootD is in front again.
+    // opened (`:c`), then for the rest of this composition. Its messages (a start that failed seconds after
+    // the panel closed) wait in the repository and are shown in the prompt panel one after another once RootD
+    // is in front again; each goes only after it was on screen for its full time.
     val setClaudeOpen by rememberUpdatedState(onClaudeOpenChange)
     var claudeUsed by remember { mutableStateOf(TileId.CLAUDE in settings.tiles) }
     LaunchedEffect(settings.tiles, claudeOpen) { if (TileId.CLAUDE in settings.tiles || claudeOpen) claudeUsed = true }
     val claudeState = if (claudeUsed) app.claudeRepository.state.collectAsState().value else null
-    var claudeMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(claudeUsed) { if (claudeUsed) app.claudeRepository.messages.collect { claudeMessage = it } }
+    val claudeNote = if (claudeUsed) app.claudeRepository.notes.collectAsState().value.firstOrNull() else null
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(claudeMessage, resumed) {
-        val text = claudeMessage ?: return@LaunchedEffect
-        if (resumed) { say(text); claudeMessage = null }
+    LaunchedEffect(claudeNote?.id, resumed) {
+        val note = claudeNote ?: return@LaunchedEffect
+        if (!resumed) return@LaunchedEffect
+        say(note.text)
+        delay(NOT_FOUND_MS)
+        app.claudeRepository.noteShown(note.id)
     }
     var claudeMode by remember { mutableStateOf(ClaudePanelMode.LIST) }
     LaunchedEffect(claudeOpen) {
@@ -173,7 +176,8 @@ fun HomeScreen(
     val grantTermux = {
         val rationale = (context as? Activity)?.shouldShowRequestPermissionRationale(TermuxBridge.PERMISSION) ?: false
         when (claudeGrantStart(termuxPermissionDeniedBefore(context), rationale)) {
-            ClaudeGrant.ASK -> termuxPermission.launch(TermuxBridge.PERMISSION)
+            ClaudeGrant.ASK -> runCatching { termuxPermission.launch(TermuxBridge.PERMISSION) }
+                .onFailure { Log.w("HomeScreen", "could not ask for the termux permission", it) }
             ClaudeGrant.OPEN_SETTINGS -> if (openAppDetails(context)) { detailsAsked = true; detailsLeft = false }
         }
     }

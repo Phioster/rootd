@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -221,7 +222,10 @@ class MainActivity : ComponentActivity() {
             TermuxBridge.isInstalled(this)
         val termux = if (termuxMissing && markTermuxPermissionAsked(this)) listOf(TermuxBridge.PERMISSION) else emptyList()
         val ask = base + termux
-        if (ask.isNotEmpty()) requestPermissions(ask.toTypedArray(), PERMISSIONS_REQUEST)
+        if (ask.isNotEmpty()) {
+            runCatching { requestPermissions(ask.toTypedArray(), PERMISSIONS_REQUEST) }
+                .onFailure { Log.w("MainActivity", "could not ask for permissions", it) }
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {

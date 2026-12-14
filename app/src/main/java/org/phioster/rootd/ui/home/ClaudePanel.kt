@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,6 +44,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import org.phioster.rootd.core.ClaudeEntry
 import org.phioster.rootd.core.ClaudeFix
 import org.phioster.rootd.core.ClaudeListNote
@@ -62,6 +65,8 @@ import org.phioster.rootd.ui.theme.Term
 
 /** The height of every line of the claude panel (rows, buttons, fields): the 48 dp touch target. */
 internal val ClaudeRowHeight = 48.dp
+/** How often the time tags (`5m`, `2h`) move on while the panel is open. */
+private const val TAG_TICK_MS = 60_000L
 private val PanelGap = 8.dp
 
 /**
@@ -139,7 +144,14 @@ fun ClaudePanel(
     }
     // Closed by an action, Back, Home or a stop: the keyboard goes too.
     DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
-    val nowSeconds = System.currentTimeMillis() / 1000
+    // The time tags move on while the panel is open; it is composed only then, so no ticker runs while closed.
+    var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(TAG_TICK_MS)
+            nowSeconds = System.currentTimeMillis() / 1000
+        }
+    }
 
     Column(
         modifier
@@ -266,6 +278,7 @@ private fun Header(action: String, onAction: () -> Unit) {
         Box(
             Modifier
                 .heightIn(min = ClaudeRowHeight)
+                .widthIn(min = ClaudeRowHeight) // `back` is shorter than a finger
                 .pointerInput(Unit) { detectTapGestures { latestAction() } }
                 .padding(start = 16.dp),
             contentAlignment = Alignment.CenterEnd,
