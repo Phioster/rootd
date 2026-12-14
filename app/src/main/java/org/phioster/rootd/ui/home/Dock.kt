@@ -244,7 +244,8 @@ fun Dock(
                             Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    translationX = if (lifted) dragX else shift
+                                    // Nothing lifted: no shift, even in the frame before the snapped value.
+                                    translationX = if (lifted) dragX else if (liftKey != null) shift else 0f
                                     val scale = if (lifted) LIFT_SCALE else 1f
                                     scaleX = scale
                                     scaleY = scale

@@ -117,7 +117,7 @@ fun AppDrawer(
     val keyboard by rememberUpdatedState(LocalSoftwareKeyboardController.current)
     val focusManager by rememberUpdatedState(LocalFocusManager.current)
 
-    BackHandler { onClose() }
+    BackHandler(enabled = !closing) { onClose() }
     // Registered after the one above, so it wins: Back first closes the action panel, then the drawer.
     BackHandler(enabled = actionApp != null) { actionKey = null }
     LaunchedEffect(query) { if (ranked.isNotEmpty()) gridState.scrollToItem(0) }
@@ -196,6 +196,12 @@ fun AppDrawer(
                         change.consume()
                     }
                     if (!pulling) return@awaitEachGesture
+                    // Closed from outside while the finger held it (Back, Home): the finger's moves cancelled
+                    // that close, so it is run again from here; it never goes back up to open.
+                    if (latestClosing) {
+                        latestClose()
+                        return@awaitEachGesture
+                    }
                     val pull = motion.offsetPx
                     if (pull <= 0f) return@awaitEachGesture
                     // A touch on a drawer that was springing back, without a real move: let it finish going up.

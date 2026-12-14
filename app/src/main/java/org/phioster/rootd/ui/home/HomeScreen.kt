@@ -149,7 +149,11 @@ fun HomeScreen(
     var dockConfirm by remember { mutableStateOf<String?>(null) }
     val geometry = remember { HomeGeometry() }
     BackHandler(enabled = dockConfirm != null) { dockConfirm = null }
-    LaunchedEffect(promptResetTick) { dockConfirm = null } // Home pressed
+    // Home pressed: also brings the drawer to where [drawerOpen] says, whatever a gesture left it at.
+    LaunchedEffect(promptResetTick) {
+        dockConfirm = null
+        if (!latestDrawerOpen) motion.settle(false)
+    }
     val covered = drawerOpen || drawerShown || menuOpen || settingsOpen
     LaunchedEffect(covered) { if (covered) dockConfirm = null }
 
@@ -221,12 +225,12 @@ fun HomeScreen(
                                 val velocity = tracker.calculateVelocity().y
                                 val travel = (1f - motion.hidden) * motion.heightPx
                                 val open = velocity < -openFlingPx || (travel > openPx && velocity <= openFlingPx)
-                                if (open) openDrawer(true) else motion.settle(open = false)
+                                if (open) openDrawer(true) else motion.settle(open = latestDrawerOpen)
                             }
                             drawerDrag = false
                         },
                         onDragCancel = {
-                            if (drawerDrag) motion.settle(open = false)
+                            if (drawerDrag) motion.settle(open = latestDrawerOpen)
                             drawerDrag = false
                         },
                         onVerticalDrag = { change, dy ->
