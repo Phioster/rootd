@@ -40,7 +40,9 @@ import org.phioster.rootd.core.BackgroundMode
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.TileId
+import org.phioster.rootd.core.claudeFolderLabel
 import org.phioster.rootd.core.claudePinRows
+import org.phioster.rootd.core.removeClaudeFolder
 import org.phioster.rootd.core.claudeTermuxLine
 import org.phioster.rootd.core.moveDock
 import org.phioster.rootd.core.moveTile
@@ -178,7 +180,8 @@ internal fun DrawerSection(settings: RootdSettings, nameOf: (String) -> String, 
 }
 
 /**
- * The pinned claude entries, each with `[unpin]` (at once, no question), then the Termux state with `[check]`
+ * The pinned claude entries, each with `[unpin]` (at once, no question; pins only order the list), then the
+ * list's folders, each with `[remove]` (at once), then the Termux state with `[check]`
  * (asks for the list again, the one Termux call here). Composed only while the section is open, so merely
  * opening settings reads nothing. The tile itself is switched and sorted in `tiles`.
  */
@@ -199,6 +202,23 @@ internal fun ClaudeSection(settings: RootdSettings, onChange: SettingsChange) {
                 { onChange { s -> s.copy(claudePins = s.claudePins - row.key) } },
                 Modifier.heightIn(min = 48.dp),
             )
+        }
+    }
+    // The folders the list shows a project row for, pinned or not; `remove` acts at once.
+    Text(
+        "folders",
+        color = Term.InkDim,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    if (settings.claudeFolders.isEmpty()) {
+        Text("no folders", color = Term.InkDim, style = MaterialTheme.typography.bodyMedium)
+    }
+    settings.claudeFolders.forEach { dir ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppName(claudeFolderLabel(dir), Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            TerminalButton("remove", { onChange { s -> s.removeClaudeFolder(dir) } }, Modifier.heightIn(min = 48.dp))
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

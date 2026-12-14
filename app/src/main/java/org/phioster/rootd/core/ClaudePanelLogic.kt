@@ -6,7 +6,7 @@ enum class ClaudeTap {
     START_AND_OPEN,
     /** Already running: only bring the Claude app to the front, close the panel. */
     OPEN_ONLY,
-    /** Never saved: ask the repository anyway (it sends its hint), the panel stays open for a long press. */
+    /** Never saved: ask the repository anyway (it sends its hint); the panel stays open with the row's actions shown. */
     STAY_WITH_MESSAGE,
     /** A start of it is under way: nothing. */
     IGNORE,
@@ -47,7 +47,8 @@ enum class ClaudeFix(val label: String) { GRANT("grant"), RETRY("retry") }
 fun claudeFix(problem: ClaudeProblem): ClaudeFix? = when (problem) {
     ClaudeProblem.PERMISSION -> ClaudeFix.GRANT
     ClaudeProblem.NO_ANSWER, ClaudeProblem.FAILED -> ClaudeFix.RETRY
-    ClaudeProblem.SCRIPT_MISSING, ClaudeProblem.TOOL_MISSING, ClaudeProblem.EXTERNAL_APPS, ClaudeProblem.TERMUX_MISSING -> null
+    ClaudeProblem.SCRIPT_MISSING, ClaudeProblem.TOOL_MISSING, ClaudeProblem.EXTERNAL_APPS, ClaudeProblem.TERMUX_MISSING,
+    ClaudeProblem.TERMUX_ASLEEP -> null
 }
 
 /** The tile's value; running sessions are counted only from a list received in this process. */

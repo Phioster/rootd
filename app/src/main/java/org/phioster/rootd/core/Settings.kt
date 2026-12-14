@@ -28,14 +28,17 @@ data class RootdSettings(
     /** App icons with a monochrome layer are drawn in the palette accent; off = full-colour icons everywhere. */
     val tintIcons: Boolean = true,
     val backgroundMode: BackgroundMode = BackgroundMode.PRESET,
-    /** Pinned entries of the claude list: their `key`s (`p:<folder>`, `s:<id>`), in pin order. */
+    /** Pinned entries of the claude list: their `key`s (`p:<folder>`, `s:<id>`), in pin order. Order only. */
     val claudePins: List<String> = DEFAULT_CLAUDE_PINS,
+    /** The project folders the claude list shows a row for (absolute; the `list` arguments), pinned or not. */
+    val claudeFolders: List<String> = DEFAULT_CLAUDE_FOLDERS,
     /** The `claude` tile was added once for installs that predate it; afterwards the owner's choice stands. */
     val claudeTileOffered: Boolean = true,
 )
 
 private const val TERMUX_HOME = "/data/data/com.termux/files/home"
-val DEFAULT_CLAUDE_PINS: List<String> = listOf("sanctumd", "glyphsmith", "flaresmith").map { "p:$TERMUX_HOME/$it" }
+val DEFAULT_CLAUDE_FOLDERS: List<String> = listOf("sanctumd", "glyphsmith", "flaresmith").map { "$TERMUX_HOME/$it" }
+val DEFAULT_CLAUDE_PINS: List<String> = DEFAULT_CLAUDE_FOLDERS.map { "p:$it" }
 
 fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("paletteId", s.paletteId)
@@ -48,6 +51,7 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("tintIcons", s.tintIcons)
     put("backgroundMode", s.backgroundMode.id)
     put("claudePins", JSONArray(s.claudePins))
+    put("claudeFolders", JSONArray(s.claudeFolders))
     put("claudeTileOffered", s.claudeTileOffered)
 }.toString()
 
@@ -61,6 +65,10 @@ fun decodeSettings(text: String?): RootdSettings {
     if (text.isNullOrBlank()) return d
     val o = runCatching { JSONObject(text) }.getOrNull() ?: return d
     val offered = runCatching { o.opt("claudeTileOffered") as? Boolean }.getOrNull() ?: false
+    val pins = runCatching { o.strings("claudePins")?.distinct() }.getOrNull() ?: d.claudePins
+    // Before 0.3.0's folders a project row existed only while pinned: every pinned folder becomes a folder.
+    val folders = runCatching { o.strings("claudeFolders")?.filter(::isClaudeFolder)?.distinct() }.getOrNull()
+        ?: (DEFAULT_CLAUDE_FOLDERS + pinnedFolders(pins)).distinct()
     val tiles = runCatching {
         o.strings("tiles")?.mapNotNull { n -> TileId.values().firstOrNull { it.name == n } }?.distinct()
     }.getOrNull() ?: d.tiles
@@ -76,7 +84,8 @@ fun decodeSettings(text: String?): RootdSettings {
         homeCardDismissed = runCatching { o.opt("homeCardDismissed") as? Boolean }.getOrNull() ?: d.homeCardDismissed,
         tintIcons = runCatching { o.opt("tintIcons") as? Boolean }.getOrNull() ?: d.tintIcons,
         backgroundMode = BackgroundMode.from(o.opt("backgroundMode") as? String),
-        claudePins = runCatching { o.strings("claudePins")?.distinct() }.getOrNull() ?: d.claudePins,
+        claudePins = pins,
+        claudeFolders = folders,
         claudeTileOffered = true,
     )
 }
@@ -121,4 +130,26 @@ fun RootdSettings.toggleClaudePin(key: String): RootdSettings =
     copy(claudePins = if (key in claudePins) claudePins - key else claudePins + key)
 
 /** The folders of the pinned `p:` entries (the prefix removed). */
-fun RootdSettings.pinnedFolders(): List<String> = claudePins.filter { it.startsWith("p:") }.map { it.removePrefix("p:") }
+fun RootdSettings.pinnedFolders(): List<String> = pinnedFolders(claudePins)
+
+private fun pinnedFolders(pins: List<String>): List<String> = pins.filter { it.startsWith("p:") }.map { it.removePrefix("p:") }
+
+private fun isClaudeFolder(dir: String) = dir.startsWith("/")
+
+/** The arguments of `rootd-claude list`: the folders, pinned or not (pins only order the rows). */
+fun RootdSettings.claudeListArgs(): List<String> = claudeFolders
+
+/** Drops [dir] from the folders, and its pin with it (a pin without a row would only linger). */
+fun RootdSettings.removeClaudeFolder(dir: String): RootdSettings =
+    copy(claudeFolders = claudeFolders - dir, claudePins = claudePins - "p:$dir")
+
+/** Adds a new project's folder at the end, once; nothing for a blank or relative path. */
+fun RootdSettings.addClaudeFolder(dir: String): RootdSettings =
+    if (!isClaudeFolder(dir) || dir in claudeFolders) this else copy(claudeFolders = claudeFolders + dir)
+
+/** A folder as the settings show it: the Termux home as `~`. */
+fun claudeFolderLabel(dir: String): String = when {
+    dir == TERMUX_HOME -> "~"
+    dir.startsWith("$TERMUX_HOME/") -> "~" + dir.removePrefix(TERMUX_HOME)
+    else -> dir
+}

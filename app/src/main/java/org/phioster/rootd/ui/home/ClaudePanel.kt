@@ -103,7 +103,8 @@ internal fun ClaudePanelLayer(bottom: Dp, onBack: () -> Unit, onClose: () -> Uni
  *   [onNewProject] and acts on its answer ([ClaudeNewStep]); a created project goes to [onCreated].
  * A tap on a row is decided by [claudeRowTap] and forwarded to [onStart] (never for a row that is starting,
  * nor while a row shows its actions); a long press swaps a row's tag for `[terminal]` `[pin]`/`[unpin]`
- * ([onTerminal], [onPin]), one row at a time, and any tap in the panel puts the tag back. The panel takes
+ * ([onTerminal], [onPin]), one row at a time, and any tap in the panel puts the tag back, as does `[pin]`.
+ * A tap on a row never saved shows its actions right away. The panel takes
  * every touch inside it. The keyboard opens only on a tap into a field, and goes with the field (another
  * mode, the panel closing). Nothing typed is kept across a mode change or process death.
  */
@@ -254,12 +255,14 @@ private fun Rows(
                     when (val tap = claudeRowTap(entry, state.starting, shownActions)) {
                         ClaudeTap.CLOSE_ACTIONS -> setActions(null)
                         ClaudeTap.IGNORE -> Unit
+                        // A row never saved can only go to the terminal: its actions at once, plus the message.
+                        ClaudeTap.STAY_WITH_MESSAGE -> { setActions(entry.key); onStart(entry, tap) }
                         else -> onStart(entry, tap)
                     }
                 },
                 onLongPress = { setActions(entry.key) },
                 onTerminal = { setActions(null); onTerminal(entry) },
-                onPin = { onPin(entry) },
+                onPin = { setActions(null); onPin(entry) },
             )
         }
     }

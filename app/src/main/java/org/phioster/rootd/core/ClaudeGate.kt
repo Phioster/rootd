@@ -25,6 +25,19 @@ fun claudeRefreshDecision(nowMs: Long, lastRunMs: Long?, force: Boolean, inFligh
 fun mayStartClaude(key: String, starting: Set<String>, freshEntry: ClaudeEntry?): Boolean =
     key !in starting && freshEntry?.running != true && freshEntry?.waiting != true
 
+/** `[terminal]` on a row whose start is under way would race it: refused with this message, else null. */
+fun claudeTerminalRefusal(key: String, starting: Set<String>): String? = if (key in starting) "still starting" else null
+
+/** Opening the panel within this time of a list's answer asks for no second list. */
+const val CLAUDE_PANEL_FRESH_MS = 3_000L
+
+/**
+ * Whether opening the panel forces a list: not while one is running, nor within [CLAUDE_PANEL_FRESH_MS] of the
+ * last answer ([lastAnswerMs], monotonic; null = none yet).
+ */
+fun claudePanelOpenForces(nowMs: Long, inFlight: Boolean, lastAnswerMs: Long?): Boolean =
+    !inFlight && (lastAnswerMs == null || nowMs - lastAnswerMs >= CLAUDE_PANEL_FRESH_MS)
+
 /**
  * Waiting callers by request number. Each number is handed out once; [complete] delivers to the callback at
  * most once and forgets it; a number that is unknown (never handed out, already completed, or [remove]d after
@@ -74,8 +87,12 @@ data class ClaudeNote(val id: Long, val text: String)
 /** Undelivered messages kept at most; the oldest goes first. */
 const val CLAUDE_NOTES_KEPT = 3
 
-/** [note] queued behind the others, the oldest dropped beyond [CLAUDE_NOTES_KEPT]. */
-fun List<ClaudeNote>.plusNote(note: ClaudeNote): List<ClaudeNote> = (this + note).takeLast(CLAUDE_NOTES_KEPT)
+/**
+ * [note] queued behind the others, the oldest dropped beyond [CLAUDE_NOTES_KEPT]; a note with the same text as
+ * the last one waiting is not queued again (three quick taps on one row give one message).
+ */
+fun List<ClaudeNote>.plusNote(note: ClaudeNote): List<ClaudeNote> =
+    if (lastOrNull()?.text == note.text) this else (this + note).takeLast(CLAUDE_NOTES_KEPT)
 
 /** Without the note [id] (shown); a second call for the same id takes nothing else. */
 fun List<ClaudeNote>.minusNote(id: Long): List<ClaudeNote> = filterNot { it.id == id }

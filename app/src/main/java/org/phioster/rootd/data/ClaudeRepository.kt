@@ -41,7 +41,12 @@ import org.phioster.rootd.core.decodeClaudeAck
 import org.phioster.rootd.core.decodeClaudeList
 import org.phioster.rootd.core.mayStartClaude
 import org.phioster.rootd.core.minusNote
-import org.phioster.rootd.core.pinnedFolders
+import org.phioster.rootd.core.addClaudeFolder
+import org.phioster.rootd.core.claudeListArgs
+import org.phioster.rootd.core.claudeNewDir
+import org.phioster.rootd.core.claudePanelOpenForces
+import org.phioster.rootd.core.claudeTerminalRefusal
+import org.phioster.rootd.core.isTermuxAsleep
 import org.phioster.rootd.core.plusNote
 
 /**
@@ -96,6 +101,8 @@ class ClaudeRepository(
     }
 
     private var lastRunMs: Long? = null
+    /** When the last list answered (or gave up), good or not; monotonic. */
+    private var lastAnswerMs: Long? = null
     private var inFlight = false
     private var queued = false
     private val writeLock = Mutex()
@@ -127,6 +134,14 @@ class ClaudeRepository(
         }
     }
 
+    /**
+     * The panel was opened: a forced list, unless one is running or answered within 3 s
+     * ([claudePanelOpenForces]); then only the usual throttled one (which skips).
+     */
+    fun panelOpened() {
+        refresh(force = claudePanelOpenForces(SystemClock.elapsedRealtime(), inFlight, lastAnswerMs))
+    }
+
     private fun runList() {
         inFlight = true
         val before = lastRunMs
@@ -136,8 +151,9 @@ class ClaudeRepository(
         scope.launch {
             var good = false
             try {
-                good = take(bridge.run(listOf("list") + settingsStore.settings.value.pinnedFolders(), LIST_TIMEOUT_MS))
+                good = take(bridge.run(listOf("list") + settingsStore.settings.value.claudeListArgs(), LIST_TIMEOUT_MS))
             } finally {
+                lastAnswerMs = SystemClock.elapsedRealtime()
                 // A run without a good answer does not hold the next unforced one back.
                 lastRunMs = claudeThrottleMark(startedMs, before, good)
                 inFlight = false
@@ -159,7 +175,10 @@ class ClaudeRepository(
             writeCache(outcome.stdout.orEmpty())
         } else {
             val problem = claudeProblem(bridge.installed, bridge.permissionGranted, outcome) ?: ClaudeProblem.FAILED
-            mutable.update { it.copy(problem = problem) }
+            // The rows stay, but as cached ones: a failed list cannot say what runs (Review Focus 3).
+            mutable.update {
+                it.copy(problem = problem, entries = if (it.fresh) it.entries.asCached() else it.entries, fresh = false)
+            }
         }
         return doc != null
     }
@@ -181,7 +200,12 @@ class ClaudeRepository(
         mutable.update { it.copy(starting = it.starting + entry.key) }
         scope.launch {
             try {
-                val message = claudeStartMessage(decodeClaudeAck(bridge.run(listOf("start", entry.key), START_TIMEOUT_MS).stdout))
+                val outcome = bridge.run(listOf("start", entry.key), START_TIMEOUT_MS)
+                val message = if (isTermuxAsleep(outcome.errmsg)) {
+                    ClaudeProblem.TERMUX_ASLEEP.line
+                } else {
+                    claudeStartMessage(decodeClaudeAck(outcome.stdout), outcome.timedOut)
+                }
                 if (message != null) post(message) else delay(START_REFRESH_DELAY_MS)
                 refresh(force = true)
                 withTimeoutOrNull(2 * LIST_TIMEOUT_MS + 1_000) { mutable.first { !it.loading } }
@@ -192,8 +216,14 @@ class ClaudeRepository(
         return true
     }
 
-    /** Opens [entry] in a Termux terminal session; false when Termux could not be asked. */
-    fun terminal(entry: ClaudeEntry): Boolean = bridge.openTerminal(listOf("term", entry.key))
+    /**
+     * Opens [entry] in a Termux terminal session; null when Termux was asked, else the message to show: refused
+     * while a start of it is under way (the script refuses too), or Termux could not be asked.
+     */
+    fun terminal(entry: ClaudeEntry): String? {
+        claudeTerminalRefusal(entry.key, state.value.starting)?.let { return it }
+        return if (bridge.openTerminal(listOf("term", entry.key))) null else "termux not reachable"
+    }
 
     /**
      * Creates a project folder and starts claude in it; returns what the waiting form does next. The call runs
@@ -210,6 +240,8 @@ class ClaudeRepository(
         scope.launch {
             val outcome = bridge.run(listOf("new", name, description), NEW_TIMEOUT_MS)
             val ack = decodeClaudeAck(outcome.stdout)
+            // Its folder joins the list's folders (it shows as the named session's row while that line exists).
+            claudeNewDir(outcome.stdout)?.let { dir -> settingsStore.update { it.addClaudeFolder(dir) } }
             if (formGone) {
                 post(claudeNewFormlessMessage(ack, outcome.timedOut))
             } else {
@@ -266,7 +298,8 @@ class ClaudeRepository(
     private companion object {
         const val TAG = "ClaudeRepository"
         const val LIST_TIMEOUT_MS = 8_000L
-        const val START_TIMEOUT_MS = 8_000L
+        /** `claude --bg` may take a while on this phone; the script holds the session lock meanwhile. */
+        const val START_TIMEOUT_MS = 30_000L
         /** `new` starts claude and waits up to ~3 s for its id: longer than list or start. */
         const val NEW_TIMEOUT_MS = 30_000L
         const val START_REFRESH_DELAY_MS = 2_000L

@@ -39,7 +39,7 @@ class ClaudeHardeningTest {
 
     // 9. a missing claude or jq is the script's own answer, not "run install.sh"
     @Test fun missingToolAnswersAreToolMissing() {
-        assertEquals("claude or jq missing in termux", ClaudeProblem.TOOL_MISSING.line)
+        assertEquals("claude, jq or flock missing in termux", ClaudeProblem.TOOL_MISSING.line)
         assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(1, """{"ok":false,"error":"claude missing"}""")))
         assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(1, """{"ok":false,"error":"jq missing"}""" + "\n")))
         assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(127, """{"ok":false,"error":"claude missing"}""")))
@@ -68,11 +68,11 @@ class ClaudeHardeningTest {
     @Test fun startAndNewSayWhatIsMissing() {
         val claude = ClaudeAck(false, null, null, "claude missing")
         val jq = ClaudeAck(false, null, null, "jq missing")
-        assertEquals("claude or jq missing in termux", claudeStartMessage(claude))
-        assertEquals("claude or jq missing in termux", claudeStartMessage(jq))
-        assertEquals("claude or jq missing in termux", claudeNewMessage(claude))
+        assertEquals("claude, jq or flock missing in termux", claudeStartMessage(claude))
+        assertEquals("claude, jq or flock missing in termux", claudeStartMessage(jq))
+        assertEquals("claude, jq or flock missing in termux", claudeNewMessage(claude))
         assertEquals(ClaudeNewStep.STAY, claudeNewStep(jq, timedOut = false))
-        assertEquals("claude or jq missing in termux", claudeNewPromptMessage(jq, timedOut = false))
+        assertEquals("claude, jq or flock missing in termux", claudeNewPromptMessage(jq, timedOut = false))
     }
 
     // 7. up to three undelivered messages, each consumed once

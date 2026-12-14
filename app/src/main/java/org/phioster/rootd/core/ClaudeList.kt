@@ -127,10 +127,12 @@ fun claudeTileText(runningCount: Int, problem: ClaudeProblem?, agentsKnown: Bool
 enum class ClaudeProblem(val line: String) {
     TERMUX_MISSING("termux is not installed"),
     PERMISSION("termux permission missing"),
+    /** Termux is not running (after a reboot, or killed): Android refuses to start its service from RootD. */
+    TERMUX_ASLEEP("open termux once"),
     EXTERNAL_APPS("termux: open termux, run termux-reload-settings"),
     SCRIPT_MISSING("run termux/install.sh in termux"),
-    /** The script ran and said `claude missing` or `jq missing`. */
-    TOOL_MISSING("claude or jq missing in termux"),
+    /** The script ran and said `claude missing`, `jq missing` or `flock missing`. */
+    TOOL_MISSING("claude, jq or flock missing in termux"),
     NO_ANSWER("termux did not answer"),
     FAILED("claude list failed"),
 }
@@ -142,6 +144,7 @@ fun claudeProblem(termuxInstalled: Boolean, permissionGranted: Boolean, outcome:
     if (!permissionGranted) return ClaudeProblem.PERMISSION
     if (outcome == null) return null // nothing asked yet: no problem known
     val msg = outcome.errmsg.orEmpty()
+    if (isTermuxAsleep(msg)) return ClaudeProblem.TERMUX_ASLEEP
     if (msg.contains("allow-external-apps")) return ClaudeProblem.EXTERNAL_APPS
     if (decodeClaudeAck(outcome.stdout).error in TOOL_ERRORS) return ClaudeProblem.TOOL_MISSING
     // 126/127 is a missing script only when it printed nothing: a script that ran answers with its own text.
@@ -153,6 +156,16 @@ fun claudeProblem(termuxInstalled: Boolean, permissionGranted: Boolean, outcome:
     return ClaudeProblem.FAILED
 }
 
+/**
+ * Android's refusal to start Termux's service while Termux is not running (the bridge's message carries the
+ * exception's class name and text).
+ */
+fun isTermuxAsleep(errmsg: String?): Boolean = errmsg != null && (
+    errmsg.contains("app is in background") ||
+        errmsg.contains("BackgroundServiceStartNotAllowedException") ||
+        errmsg.contains("ForegroundServiceStartNotAllowedException")
+    )
+
 /** Result of start/new: parsed `{"ok":…}` document; anything else is a failure. */
 data class ClaudeAck(val ok: Boolean, val state: String?, val key: String?, val error: String?)
 
@@ -163,10 +176,19 @@ fun decodeClaudeAck(text: String?): ClaudeAck {
     return ClaudeAck(ok, o.str("state"), o.str("key"), o.str("error"))
 }
 
-/** The script's own answers for a missing tool (`{"ok":false,"error":…}`). */
-private val TOOL_ERRORS = setOf("claude missing", "jq missing")
+/** The folder of a created project (`dir` of a good `new` answer), or null. */
+fun claudeNewDir(text: String?): String? {
+    val o = if (text.isNullOrBlank()) null else runCatching { JSONObject(text) }.getOrNull()
+    return if (o?.opt("ok") == true) o.str("dir")?.takeIf { it.isNotBlank() } else null
+}
 
-fun claudeStartMessage(ack: ClaudeAck): String? = if (ack.ok) null else when (ack.error) {
+/** The script's own answers for a missing tool (`{"ok":false,"error":…}`). */
+private val TOOL_ERRORS = setOf("claude missing", "jq missing", "flock missing")
+
+/** [timedOut]: no answer in time (30 s), but the script may still be starting it. */
+fun claudeStartMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (ack.ok) null else if (timedOut) {
+    "still starting, check the list"
+} else when (ack.error) {
     in TOOL_ERRORS -> ClaudeProblem.TOOL_MISSING.line
     "unsaved" -> "never used: long press, terminal"
     "copy" -> "claude made a copy, stopped it"

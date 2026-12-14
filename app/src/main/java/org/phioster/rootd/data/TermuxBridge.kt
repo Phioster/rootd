@@ -85,8 +85,10 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
         notSent(e)
     }
 
-    private fun notSent(e: Exception) =
-        TermuxOutcome(exitCode = null, err = ERR_NOT_SENT, errmsg = e.message ?: e.javaClass.simpleName, stdout = null, timedOut = false)
+    /** The message names the exception's class, so Android's background-start refusals can be told apart. */
+    private fun notSent(e: Exception) = TermuxOutcome(
+        exitCode = null, err = ERR_NOT_SENT, errmsg = "${e.javaClass.simpleName}: ${e.message.orEmpty()}", stdout = null, timedOut = false,
+    )
 
     companion object {
         private const val TAG = "TermuxBridge"

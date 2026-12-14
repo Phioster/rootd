@@ -161,7 +161,7 @@ fun HomeScreen(
     }
     var claudeMode by remember { mutableStateOf(ClaudePanelMode.LIST) }
     LaunchedEffect(claudeOpen) {
-        if (claudeOpen) { claudeMode = ClaudePanelMode.LIST; app.claudeRepository.refresh(force = true) }
+        if (claudeOpen) { claudeMode = ClaudePanelMode.LIST; app.claudeRepository.panelOpened() }
     }
     // The panel's `[grant]`, decided before asking (claudeGrantStart): Android's question while it can still
     // show it; once denied with no rationale left (it would answer "denied" without a dialog), RootD's app page
@@ -176,8 +176,12 @@ fun HomeScreen(
     val grantTermux = {
         val rationale = (context as? Activity)?.shouldShowRequestPermissionRationale(TermuxBridge.PERMISSION) ?: false
         when (claudeGrantStart(termuxPermissionDeniedBefore(context), rationale)) {
+            // Never a dead tap: if the question cannot be shown, RootD's page in the system settings instead.
             ClaudeGrant.ASK -> runCatching { termuxPermission.launch(TermuxBridge.PERMISSION) }
-                .onFailure { Log.w("HomeScreen", "could not ask for the termux permission", it) }
+                .onFailure {
+                    Log.w("HomeScreen", "could not ask for the termux permission", it)
+                    if (openAppDetails(context)) { detailsAsked = true; detailsLeft = false }
+                }
             ClaudeGrant.OPEN_SETTINGS -> if (openAppDetails(context)) { detailsAsked = true; detailsLeft = false }
         }
     }
@@ -210,7 +214,8 @@ fun HomeScreen(
                 if (!openClaudeApp(context)) say("claude app not found")
                 setClaudeOpen(false)
             }
-            // Never saved: the repository says `never used: long press, terminal`; stays open for that.
+            // Never saved: the repository says `never used: long press, terminal`; the panel stays open with
+            // the row's actions already shown (ClaudePanel).
             ClaudeTap.STAY_WITH_MESSAGE -> claude.start(entry)
             ClaudeTap.IGNORE, ClaudeTap.CLOSE_ACTIONS -> Unit
         }
@@ -571,10 +576,11 @@ fun HomeScreen(
                     onMode = { claudeMode = it },
                     onStart = claudeTap,
                     onTerminal = { entry ->
-                        if (!app.claudeRepository.terminal(entry)) say("termux not reachable")
+                        app.claudeRepository.terminal(entry)?.let(say)
                         setClaudeOpen(false)
                     },
-                    // Arranging, not an action done: the panel stays open (the owner may pin several).
+                    // Arranging, not an action done: the panel stays open (the owner may pin several); the row's
+                    // actions close (ClaudePanel).
                     onPin = { entry -> store.update { it.toggleClaudePin(entry.key) } },
                     // The panel stays open: what the fix brings is the list it is waiting for.
                     onFix = { fix ->
