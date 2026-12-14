@@ -299,7 +299,9 @@ Ersetzt die Skizze in 7.1 und ergänzt 7.3. Vorlage: `~/downloads/rootd/rootd-wi
   aktuellen Seite; ist sie voll, auf einer neuen Seite.
 - Bearbeiten: langer Druck auf ein Element wählt es aus (Rahmen in Akzentfarbe, Griffe bei Widgets), es lässt
   sich ziehen; über den Seitenrand ziehen wechselt die Seite. Unten erscheint statt Dock und Befehlszeile das
-  Feld `+ widget · remove · done`. Größe ändern nur in den Grenzen, die das Widget selbst angibt. Elemente
+  Feld `+ widget · remove · done`. Im Bearbeiten-Modus ist das ganze Raster als einzelne 1×1-Felder zu sehen
+  (waagerechte und senkrechte Linien, nicht nur Spalten), damit klar ist, wohin ein Element fällt; das Feld
+  unter dem gezogenen Element ist hervorgehoben. Größe ändern nur in den Grenzen, die das Widget selbst angibt. Elemente
   überlappen nie; ein Ziel, das belegt ist, wird nicht angenommen.
 - Seiten entstehen und verschwinden von selbst: Es gibt immer Seite 1; eine leere letzte Seite wird entfernt.
 - Widgets mit Einrichtungsbildschirm werden nach dem Platzieren eingerichtet; bricht man ab, wird es entfernt.
