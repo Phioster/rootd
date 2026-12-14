@@ -1,9 +1,6 @@
 package org.phioster.rootd.ui.drawer
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,10 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,8 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.sign
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.MAX_DOCK
 import org.phioster.rootd.core.rankApps
@@ -108,6 +101,7 @@ fun AppDrawer(
     onToggleDock: (AppEntry) -> Unit,
     onToggleHidden: (AppEntry) -> Unit,
     onClose: () -> Unit,
+    motion: DrawerMotion,
     closing: Boolean = false,
 ) {
     var query by remember { mutableStateOf("") }
@@ -128,21 +122,9 @@ fun AppDrawer(
     BackHandler(enabled = actionApp != null) { actionKey = null }
     LaunchedEffect(query) { if (ranked.isNotEmpty()) gridState.scrollToItem(0) }
 
-    // Pull to close: how far the drawer is pulled down (px). It follows the finger 1:1; the exit slide of the
-    // drawer starts from there, so it stays put after the drawer was closed by a pull.
-    var pull by remember { mutableFloatStateOf(0f) }
-    var settleJob by remember { mutableStateOf<Job?>(null) }
-    val scope = rememberCoroutineScope()
+    // Pull to close moves the drawer's one position ([motion], shared with the swipe up on the home screen):
+    // it follows the finger 1:1, and the close or the way back up runs on from where it was let go.
     val geometry = remember { PullGeometry() }
-
-    fun springBack(velocity: Float) {
-        settleJob?.cancel()
-        settleJob = scope.launch {
-            animate(pull, 0f, velocity, spring(stiffness = Spring.StiffnessMediumLow)) { v, _ -> pull = v.coerceAtLeast(0f) }
-        }
-    }
-    // Reopened during its exit: whatever was pulled comes back up.
-    LaunchedEffect(closing) { if (!closing && pull > 0f) springBack(0f) }
 
     fun launch(app: AppEntry) {
         onLaunch(app)
@@ -169,10 +151,10 @@ fun AppDrawer(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     if (latestClosing) return@awaitEachGesture
-                    // Caught while springing back: the finger takes the drawer where it is.
-                    val grabbed = pull > 0f
+                    // Caught while springing back (or still rising): the finger takes the drawer where it is.
+                    val grabbed = motion.offsetPx > 0f
                     if (grabbed) {
-                        settleJob?.cancel()
+                        motion.stop()
                     } else if (!geometry.gridContains(down.position)) {
                         return@awaitEachGesture
                     }
@@ -210,23 +192,24 @@ fun AppDrawer(
                             keyboard?.hide()
                             focusManager.clearFocus()
                         }
-                        pull = (pull + dy).coerceAtLeast(0f)
+                        motion.dragBy(dy)
                         change.consume()
                     }
-                    if (!pulling || pull <= 0f) return@awaitEachGesture
+                    if (!pulling) return@awaitEachGesture
+                    val pull = motion.offsetPx
+                    if (pull <= 0f) return@awaitEachGesture
                     // A touch on a drawer that was springing back, without a real move: let it finish going up.
                     if (grabbed && !slopPassed) {
-                        springBack(0f)
+                        motion.settle(open = true)
                         return@awaitEachGesture
                     }
                     val velocity = tracker.calculateVelocity().y
                     val byDistance = pull > closePx && velocity > -flingPx
                     val byFling = fromStart && pull > flingMinPx && velocity > flingPx
                     if (byDistance || byFling) {
-                        settleJob?.cancel()
-                        latestClose()
+                        latestClose() // the close runs on from where the finger let go
                     } else {
-                        springBack(velocity)
+                        motion.settle(open = true)
                     }
                 }
             }
@@ -234,7 +217,7 @@ fun AppDrawer(
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationY = pull }
+                .graphicsLayer { translationY = motion.offsetPx }
                 // Opaque enough that nothing of the home screen is readable behind; the wallpaper may still tint.
                 .background(Term.Background.copy(alpha = 0.96f))
                 .systemBarsPadding()

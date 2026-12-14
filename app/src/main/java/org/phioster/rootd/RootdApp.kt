@@ -4,12 +4,16 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import android.os.Handler
+import android.os.Process
 import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import org.phioster.rootd.data.AppRepository
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.SettingsStore
@@ -17,6 +21,7 @@ import org.phioster.rootd.data.StatusSource
 import org.phioster.rootd.data.WeatherRepository
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
+import org.phioster.rootd.core.rankApps
 import org.phioster.rootd.crash.CrashHandler
 import org.phioster.rootd.crash.readCrashState
 import org.phioster.rootd.crash.saveCrashState
@@ -55,6 +60,34 @@ class RootdApp : Application() {
     fun warmUp() {
         settingsStore.settings
         appRepository.apps
+        warmDrawerIcons()
+    }
+
+    /**
+     * Renders the drawer's icons in the background, in drawer order, one at a time at the lowest thread
+     * priority, so the first open of the drawer shows them at once. Skipped with the drawer's icons off;
+     * stops when the icon cache is nearly full, so it never pushes out icons already shown.
+     */
+    private fun warmDrawerIcons() {
+        appScope.launch(Dispatchers.IO) {
+            val apps = appRepository.apps.first { it.isNotEmpty() }
+            val settings = settingsStore.settings.value
+            if (!settings.drawerIcons) return@launch
+            for (app in rankApps("", apps, settings.hidden)) {
+                if (!iconCache.hasRoom()) break
+                // icon() stays on this IO thread (same dispatcher), so the priority covers its rendering;
+                // the thread goes back to the pool with its old priority.
+                val tid = Process.myTid()
+                val before = Process.getThreadPriority(tid)
+                Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST)
+                try {
+                    iconCache.icon(app, settings.tintIcons)
+                } finally {
+                    Process.setThreadPriority(before)
+                }
+                yield()
+            }
+        }
     }
 
     private inner class ForegroundTracker : ActivityLifecycleCallbacks {

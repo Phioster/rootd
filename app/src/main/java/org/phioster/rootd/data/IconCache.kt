@@ -61,6 +61,13 @@ class IconCache(context: Context) {
         if (stale.isNotEmpty()) generation++
     }
 
+    /**
+     * Whether the cache is below 90 % of its budget. The warm-up stops there, so it never evicts icons that
+     * are on screen. An ALPHA_8 mask at 48 dp is about 20 KB at density 3 (200 of them about 4 MB); the
+     * budget (1/16 of the heap, 4 to 64 MB) holds that; full-colour icons take four times as much.
+     */
+    fun hasRoom(): Boolean = cache.size() < cache.maxSize() / 10 * 9
+
     private fun cacheKey(app: AppEntry, preferMonochrome: Boolean) = (if (preferMonochrome) "m:" else "c:") + app.key
 
     /** Already rendered icon, without waiting; lets cells show it in their first frame. */

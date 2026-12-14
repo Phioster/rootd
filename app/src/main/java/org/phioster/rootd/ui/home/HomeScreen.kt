@@ -8,14 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -35,6 +29,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +42,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -62,12 +59,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import org.phioster.rootd.data.StatusSnapshot
 import org.phioster.rootd.ui.drawer.AppDrawer
+import org.phioster.rootd.ui.drawer.rememberDrawerMotion
 import org.phioster.rootd.ui.settings.SettingsScreen
 import org.phioster.rootd.ui.settings.rememberHomeRole
 import org.phioster.rootd.ui.theme.Term
 
 private val SwipeThreshold = 64.dp
-private const val DRAWER_ANIM_MS = 180
+private val OpenDistance = 72.dp
+private val OpenFling = 600.dp // per second, upward
+private const val SETTINGS_FADE_MS = 180
 private const val NOT_FOUND_MS = 2000L
 
 /** The home screen: status tiles on top, the free wallpaper in the middle, card, dock, prompt and drawer handle at the bottom. */
@@ -121,46 +121,89 @@ fun HomeScreen(
     }
 
     val thresholdPx = with(LocalDensity.current) { SwipeThreshold.toPx() }
+    val openPx = with(LocalDensity.current) { OpenDistance.toPx() }
+    val openFlingPx = with(LocalDensity.current) { OpenFling.toPx() }
     val setDrawerOpen by rememberUpdatedState(onDrawerOpenChange)
     val setSettingsOpen by rememberUpdatedState(onSettingsOpenChange)
     val setMenuOpen by rememberUpdatedState(onMenuOpenChange)
     val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen)
+    val latestDrawerOpen by rememberUpdatedState(drawerOpen)
     val homeRole = rememberHomeRole()
 
-    // Under the drawer and the settings only the wallpaper may show: the home content fades out with the
-    // drawer's entry and back in with its exit; it stays composed, so the prompt keeps its state.
-    val homeAlpha by animateFloatAsState(
-        targetValue = if (drawerOpen || settingsOpen) 0f else 1f,
-        animationSpec = tween(DRAWER_ANIM_MS),
+    // The drawer's one position: the swipe up here, the pull down in the drawer and every settle move it.
+    // [drawerOpen] is where it is going; a change from outside (Back, Home, the settings) settles it there.
+    val motion = rememberDrawerMotion()
+    val drawerShown by remember { derivedStateOf { motion.shown } }
+    val openDrawer: (Boolean) -> Unit = remember(motion) { { open -> motion.settle(open); setDrawerOpen(open) } }
+    LaunchedEffect(drawerOpen) { motion.settle(drawerOpen) }
+
+    // Under the drawer and the settings only the wallpaper may show. Under the drawer the home content fades
+    // with the drawer's position (half up, half faded), so it never lags behind the finger; under the settings
+    // it fades on its own. It stays composed, so the prompt keeps its state.
+    val settingsAlpha by animateFloatAsState(
+        targetValue = if (settingsOpen) 0f else 1f,
+        animationSpec = tween(SETTINGS_FADE_MS),
         label = "home content",
     )
 
     // The root takes the window's initial focus. Without it Android hands the focus to the first focusable
     // child, the prompt's text field, whenever the window is focused outside touch mode (after a restart, a
     // key press), and the keyboard opens by itself.
-    Box(Modifier.fillMaxSize().focusable()) {
+    Box(Modifier.fillMaxSize().focusable().onSizeChanged { motion.heightPx = it.height.toFloat() }) {
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = homeAlpha }
+                .graphicsLayer { alpha = settingsAlpha * motion.hidden }
                 // Long press on a free spot; dock tiles and the prompt consume their own presses first.
                 .pointerInput(Unit) {
                     detectTapGestures(onLongPress = { if (!overlayOpen) setMenuOpen(true) })
                 }
-                .pointerInput(thresholdPx) {
+                // Up: the drawer rises with the finger from the first pixel past the touch slop. Down: the
+                // notification shade, once past the threshold. The direction is fixed by the first move.
+                .pointerInput(thresholdPx, openPx, openFlingPx) {
+                    val tracker = VelocityTracker()
+                    var drawerDrag = false
+                    var decided = false
                     var dragged = 0f
                     var fired = false
                     detectVerticalDragGestures(
-                        onDragStart = { dragged = 0f; fired = false },
+                        onDragStart = {
+                            tracker.resetTracking()
+                            drawerDrag = false
+                            decided = false
+                            dragged = 0f
+                            fired = false
+                        },
+                        onDragEnd = {
+                            if (drawerDrag) {
+                                // Up is negative. Far enough up, or flung up: open from where it is; a fling
+                                // down drops it back even past the distance.
+                                val velocity = tracker.calculateVelocity().y
+                                val travel = (1f - motion.hidden) * motion.heightPx
+                                val open = velocity < -openFlingPx || (travel > openPx && velocity <= openFlingPx)
+                                if (open) openDrawer(true) else motion.settle(open = false)
+                            }
+                            drawerDrag = false
+                        },
+                        onDragCancel = {
+                            if (drawerDrag) motion.settle(open = false)
+                            drawerDrag = false
+                        },
                         onVerticalDrag = { change, dy ->
                             change.consume()
-                            dragged += dy
-                            if (!fired && dragged < -thresholdPx) {
-                                fired = true
-                                setDrawerOpen(true)
-                            } else if (!fired && dragged > thresholdPx) {
-                                fired = true
-                                expandNotifications(context)
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            if (!decided) {
+                                decided = true
+                                drawerDrag = dy < 0f && !overlayOpen
+                            }
+                            if (drawerDrag) {
+                                motion.dragBy(dy)
+                            } else {
+                                dragged += dy
+                                if (!fired && dragged > thresholdPx) {
+                                    fired = true
+                                    expandNotifications(context)
+                                }
                             }
                         },
                     )
@@ -198,7 +241,8 @@ fun HomeScreen(
                 PromptLine(
                     apps = apps,
                     hidden = settings.hidden,
-                    active = !drawerOpen && !settingsOpen && !menuOpen,
+                    // Inactive from the first pixel the drawer shows, so the keyboard goes with the swipe.
+                    active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen,
                     onAction = { action ->
                         when (action) {
                             is PromptAction.Launch -> launchApp(action.app)
@@ -210,15 +254,12 @@ fun HomeScreen(
                     resetKey = promptResetTick,
                     message = if (showNotFound) "app not found" else null,
                 )
-                DrawerHandle(onClick = { setDrawerOpen(true) }, modifier = Modifier.align(Alignment.CenterHorizontally))
+                DrawerHandle(onClick = { openDrawer(true) }, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
 
-        AnimatedVisibility(
-            visible = drawerOpen,
-            enter = slideInVertically(tween(DRAWER_ANIM_MS)) { it } + fadeIn(tween(DRAWER_ANIM_MS)),
-            exit = slideOutVertically(tween(DRAWER_ANIM_MS)) { it } + fadeOut(tween(DRAWER_ANIM_MS)),
-        ) {
+        // Composed while it is open or any part of it shows (rising with a swipe, settling, closing).
+        if (drawerOpen || drawerShown) {
             AppDrawer(
                 apps = apps,
                 hidden = settings.hidden,
@@ -226,16 +267,17 @@ fun HomeScreen(
                 tintIcons = settings.tintIcons,
                 icons = app.iconCache,
                 dock = settings.dock,
-                // Taps during the exit animation would launch a second time.
-                onLaunch = { a -> if (transition.targetState == EnterExitState.Visible) launchApp(a) },
+                // Taps while it closes would launch a second time (target false = closing).
+                onLaunch = { a -> if (latestDrawerOpen && motion.target != false) launchApp(a) },
                 onInfo = { repo.openInfo(it) },
                 onUninstall = { repo.uninstall(it) },
                 onToggleDock = { a -> store.update { it.toggleDock(a.key) } },
                 onToggleHidden = { a ->
                     store.update { s -> s.copy(hidden = if (a.key in s.hidden) s.hidden - a.key else s.hidden + a.key) }
                 },
-                onClose = { setDrawerOpen(false) },
-                closing = transition.targetState != EnterExitState.Visible,
+                onClose = { openDrawer(false) },
+                motion = motion,
+                closing = !drawerOpen,
             )
         }
 
