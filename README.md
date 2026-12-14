@@ -6,6 +6,51 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
+## Stand 0.3.0
+
+0.3.0 bringt den Claude-Bereich: eine Statuskachel `claude` und eine Liste der Claude-Code-Sitzungen, die über
+dem Dock aufklappt. RootD fragt die Sitzungen über Termux ab; dafür braucht es einmal den Termux-Teil (unten).
+Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
+
+- Kachel `claude` (siebte Kachel, dritte Reihe; in `tiles` abschaltbar und sortierbar): `N run`, `N wait`, sobald
+  eine Sitzung auf eine Antwort wartet, sonst `idle`; `setup`, wenn in Termux etwas fehlt
+- Tipp auf die Kachel oder `:c` öffnet die Liste: wartende Sitzungen zuerst, dann laufende, angeheftete Projekte,
+  zuletzt benutzte; laufende Sitzungen tragen den Namen, den sie in der Claude-App haben
+- Tipp auf eine Zeile startet die Sitzung im Hintergrund und holt die Claude-App nach vorne; läuft sie schon, nur
+  die App. Nie zwei Prozesse auf einer Sitzung
+- Langer Druck: `[terminal]` (die Sitzung im Termux-Fenster) und `[pin]`/`[unpin]`
+- `[all N]`: die ganze Liste mit Filterzeile (Titel, alter Name aus `~/.claude-sessions`, Ordnername)
+- `[+ new project]`: Name und Beschreibung; legt Ordner, Sitzung und die Zeile in `~/.claude-sessions` an wie
+  „Neue Idee“ und öffnet die Claude-App
+- Fehlt etwas (Termux, Berechtigung, `allow-external-apps`, das Skript, `claude` oder `jq`), sagt eine Zeile
+  oben in der Liste, was; der Rest von RootD läuft normal weiter
+- Die Liste schließt sich nach jeder Aktion, bei Tipp daneben, Zurück und Home von selbst
+- Einstellungen, Bereich `claude`: angeheftete Einträge mit `[unpin]`, Termux-Zustand mit `[check]`
+
+### Termux-Teil einrichten
+
+Einmal in Termux (das Repo liegt unter `~/rootd`):
+
+```
+pkg install jq                      # falls noch nicht da
+bash ~/rootd/termux/install.sh
+```
+
+`install.sh` kopiert `termux/rootd-claude` nach `~/.local/bin/rootd-claude`, prüft `jq`, `claude` und die
+Zeile `allow-external-apps = true` in `~/.termux/termux.properties` und sagt, was fehlt. Es ändert sonst
+nichts, auch keine bestehenden Skripte. Nach jedem Update des Repos wieder ausführen.
+
+**Die Falle bei `allow-external-apps`:** Termux liest `termux.properties` nur neu ein, wenn sein Fenster offen
+ist. Nach dem Eintragen also Termux **öffnen** und dort `termux-reload-settings` ausführen. Zeigt RootD
+`termux: open termux, run termux-reload-settings`, obwohl die Zeile schon drinsteht, ist genau das der Grund.
+Termux nie „Beenden erzwingen“: das beendet alle laufenden Claude-Sitzungen.
+
+Beim ersten Start von 0.3.0 fragt RootD einmal nach der Berechtigung „Befehle in Termux ausführen“. Wurde sie
+verweigert, holt `[grant]` in der Liste sie nach (oder öffnet die App-Seite in den Systemeinstellungen, wenn
+Android nicht mehr fragt).
+
+Mehr zum Skript (Befehle, Ausgabe, was es nie anfasst): `termux/README.md`.
+
 ## Stand 0.2.0
 
 0.2.0 bringt Seiten zum seitlichen Wischen mit einem Raster aus vier Spalten, auf das Widgets anderer
@@ -39,11 +84,14 @@ Aus 0.1.1 bleibt:
 
 ## Was folgt
 
-- Plan 3: Claude-Bereich (Termux-Freischaltung, Liste aus Sitzungen und Projektordnern, neues Projekt)
+- Gerätetest von 0.3.0 (`docs/device-checks.md`), danach Korrekturen
+- Ein Google-Feed (Discover) links vom Startbildschirm kommt nicht: Google gibt ihn nur für ausgewählte
+  Launcher frei. Eine eigene Nachrichtenseite an dieser Stelle ist bisher nur eine Idee, nicht geplant.
 
 ## Bauen
 
 - `nice -n 19 tools/ktest.sh` – Logiktests (`core/`) auf dem Handy
+- `nice -n 19 termux/test.sh` – Tests des Termux-Skripts (nur in einem Wegwerf-HOME, mit Platzhalter-`claude`)
 - Die APK baut nur GitHub Actions (`build.yml`); ein Tag `v*` löst zusätzlich das Release aus
 
 ## Wenn es abstürzt

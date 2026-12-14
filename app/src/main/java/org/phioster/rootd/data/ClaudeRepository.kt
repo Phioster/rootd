@@ -110,7 +110,14 @@ class ClaudeRepository(
         val installed = bridge.installed
         val granted = bridge.permissionGranted
         if (!installed || !granted) {
-            mutable.update { it.copy(problem = claudeProblem(installed, granted, null)) }
+            // Without Termux nothing can say what runs any more: the rows stay, as cached ones (Review Focus 3).
+            mutable.update {
+                it.copy(
+                    problem = claudeProblem(installed, granted, null),
+                    entries = if (it.fresh) it.entries.asCached() else it.entries,
+                    fresh = false,
+                )
+            }
             return
         }
         when (claudeRefreshDecision(SystemClock.elapsedRealtime(), lastRunMs, force, inFlight)) {

@@ -163,53 +163,85 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 
 ## 0.3.0
 
-### Task 2
+Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste, Start, Terminal, Anheften, `[all N]`, neues Projekt, Fehlerfälle, dann alles aus 0.2.0.
 
-- [ ] Nach dem Update erscheint auf dem Startbildschirm eine siebte Kachel `claude` mit `idle` als letzte Kachel (dritte Reihe); sie tut beim Antippen noch nichts.
-- [ ] Alles andere wie bisher: die sechs übrigen Kacheln, ihre Reihenfolge und Einstellungen sind unverändert; die Kachel lässt sich in den Einstellungen unter `tiles` aus- und wieder einschalten und bleibt nach einem Neustart so.
-- [ ] In den Einstellungen steht zwischen `home` und `system` eine neue Zeile `claude` mit `3 pinned`; aufgeklappt ist sie noch leer.
+**Einrichtung**
 
-### Task 3
+- [ ] In Termux `bash ~/rootd/termux/install.sh` ausführen: lauter `ok:`-Zeilen, am Ende `fertig: RootD kann Claude-Sitzungen anzeigen und starten.`; danach gibt es `~/.local/bin/rootd-claude`.
+- [ ] `allow-external-apps = true` steht in `~/.termux/termux.properties`. Danach Termux **öffnen** und in seinem Fenster `termux-reload-settings` ausführen: Termux liest die Einstellung nur mit offenem Fenster neu ein. Nie „Beenden erzwingen“ – das beendet alle laufenden Claude-Sitzungen.
+- [ ] Erster Start von 0.3.0 (Update über 0.2.0 oder frische Installation, Termux installiert): die Abfrage „Befehle in Termux ausführen“ erscheint, bei einer frischen Installation zusammen mit den anderen Abfragen. Bei späteren Starts kommt sie nicht wieder von selbst.
+- [ ] (Nur einmal, dann erlauben) Die Abfrage verweigern: RootD läuft normal weiter (Seiten, Widgets, Drawer, Dock, Befehlszeile, Einstellungen), kein Absturz, auch nicht beim Zurückkehren auf den Startbildschirm.
 
-- [ ] Erster Start von 0.3.0 (Update über 0.2.0 oder frische Installation, Termux installiert): die Berechtigungsabfrage „Befehle in Termux ausführen“ erscheint, bei einer frischen Installation zusammen mit den anderen Abfragen. Bei späteren Starts kommt sie nicht wieder von selbst.
-- [ ] Die Abfrage verweigern: RootD läuft normal weiter (Seiten, Widgets, Drawer, Dock, Befehlszeile, Einstellungen), kein Absturz, auch nicht beim Zurückkehren auf den Startbildschirm.
+**Kachel**
 
-### Task 4
+- [ ] Nach dem Update steht auf dem Startbildschirm eine siebte Kachel `claude` als letzte Kachel (dritte Reihe). Die sechs übrigen Kacheln, ihre Reihenfolge und Einstellungen sind unverändert; `claude` lässt sich in den Einstellungen unter `tiles` aus- und wieder einschalten und sortieren und bleibt nach einem Neustart so.
+- [ ] Die Kachel zeigt `idle`, mit laufenden Sitzungen `N run` (z. B. `3 run`), ohne Termux-Berechtigung `setup`.
+- [ ] Wartet eine Sitzung auf eine Antwort, zeigt die Kachel `1 wait` statt `N run`; wartet keine, wieder `N run`.
 
-- [ ] Kachel `claude` zeigt `idle`, mit einer laufenden Sitzung `1 run`; ohne Termux-Berechtigung `setup`.
+**Liste**
+
 - [ ] Tipp auf die Kachel klappt die Liste über dem Dock auf (so breit wie das Dock, Dock und Befehlszeile bleiben frei, der Rest ist abgedunkelt); oben `> claude` und `close`, darunter bis zu sechs Zeilen, dann `[+ new project]` `[all N]`. Die Tastatur geht dabei nicht auf.
-- [ ] Tipp auf eine Zeile → die Claude-App kommt sofort nach vorne, die Sitzung erscheint dort nach ein paar Sekunden, die Liste ist zu, wenn man zurückkommt.
-- [ ] Laufende Zeile zeigt `running` (in der Akzentfarbe) und startet nichts Zweites: zweimal schnell auf eine nicht laufende Zeile tippen → nur ein Start (die Zeile zeigt kurz `starting`), in Termux nur eine Sitzung.
-- [ ] Langer Druck auf eine Zeile → statt der Zeit stehen `[terminal]` `[pin]` in der Zeile; beim Loslassen startet nichts. `[terminal]` öffnet Termux mit der Sitzung, die Liste ist zu.
-- [ ] `[pin]` schiebt die Zeile nach oben (unter die laufenden), die Liste bleibt offen, die Zeile zeigt jetzt `[unpin]`; Tipp irgendwo in die Liste setzt die Zeit/`pinned` wieder ein, ohne etwas zu starten.
 - [ ] `:c` und `:claude` in der Befehlszeile öffnen dieselbe Liste, die Befehlszeile ist danach leer.
-- [ ] Tipp daneben (auch auf Dock oder Befehlszeile), `close`, Zurück und Home schließen die Liste; Home schließt sie, ohne die Seite zu wechseln. In einer anderen App und zurück: die Liste ist zu.
+- [ ] Eine wartende Sitzung zeigt `waiting` (Akzentfarbe) und steht ganz oben, vor den anderen laufenden; die Kachel zeigt `1 wait`.
+- [ ] Eine laufende Sitzung zeigt den aktuellen Namen aus Claude (z. B. „Dead Drop App“, in der Claude-App umbenannt in „flipper zero handy funktionen“: die Zeile zeigt „flipper zero handy funktionen“).
+- [ ] Ein angeheftetes Projekt (z. B. Sanctumd), in dessen Ordner mehrere Sitzungen laufen: die Zeile zeigt `running`, und `waiting`, sobald irgendeine davon wartet (nicht nur die erste).
+- [ ] Liste ein, zwei Minuten offen lassen: die Zeitangaben laufen mit (aus `now` wird `1m`, aus `59m` wird `1h`), ohne dass man die Liste neu öffnet.
+- [ ] Tipp daneben (auch auf Dock oder Befehlszeile), `close`, Zurück und Home schließen die Liste; Home schließt sie, ohne die Seite zu wechseln. In einer anderen App und zurück: die Liste ist zu. `close` (bzw. später `back`) reagiert auch auf einen Tipp knapp links neben dem Wort.
 - [ ] Bei offener Liste: kein Seitenwechsel, kein Drawer-Wischen, kein Homemenü durch Wischen oder langen Druck neben der Liste.
-- [ ] Ohne Termux-Berechtigung: erste Zeile `! termux permission missing` mit `[grant]`; `[grant]` fragt die Berechtigung ab, danach lädt die Liste. Termux gestoppt / keine Antwort: `! termux did not answer` mit `[retry]`; die alten Zeilen stehen darunter und sind benutzbar.
+
+**Start**
+
+- [ ] Tipp auf eine Zeile: die Claude-App kommt sofort nach vorne, die Sitzung erscheint dort nach ein paar Sekunden; beim Zurückkommen ist die Liste zu.
+- [ ] Eine laufende Zeile zeigt `running` (Akzentfarbe); Tipp darauf (oder auf eine `waiting`-Zeile) öffnet nur die Claude-App und startet nichts. Zweimal schnell auf eine nicht laufende Zeile tippen: nur ein Start (die Zeile zeigt kurz `starting`), in Termux nur eine Sitzung.
+- [ ] Eine aus der Liste fortgesetzte Sitzung erscheint in der Claude-App unter ihrem Namen (nicht als unbenannte oder zweite Sitzung).
 - [ ] Eine Sitzung, die noch nie benutzt wurde (Zeile `new`): Tipp lässt die Liste offen und zeigt in der Befehlszeile `never used: long press, terminal`.
-- [ ] Claude-App deinstalliert (nur wenn ohnehin zur Hand): Tipp auf eine Zeile zeigt `claude app not found`, die Sitzung startet trotzdem.
-- [ ] Start schlägt fehl (z. B. Ordner gelöscht): ein paar Sekunden später, auch wenn schon die Claude-App vorne ist, steht beim Zurückkommen in der Befehlszeile die Meldung (z. B. `folder is gone`).
 
-### Task 5
+**Terminal**
 
-- [ ] `[all N]` zeigt alle Sitzungen (die Zahl N stimmt), das Feld reicht bis unter die Statusleiste, die Liste scrollt; oben steht `back` statt `close`. Unten die Zeile `> filter`; die Tastatur geht erst beim Antippen der Zeile auf. Mit offener Tastatur liegt die Filterzeile direkt über der Tastatur, die ganze Liste darüber bleibt sichtbar. Filter findet per Teilwort (Groß/Klein egal, auch über den Ordnernamen); nichts gefunden → `no match`.
+- [ ] Langer Druck auf eine Zeile: statt der Zeit stehen `[terminal]` `[pin]` in der Zeile; beim Loslassen startet nichts. `[terminal]` öffnet Termux mit der Sitzung, die Liste ist zu.
+
+**Anheften**
+
+- [ ] `[pin]` schiebt die Zeile nach oben (unter die laufenden), die Liste bleibt offen, die Zeile zeigt jetzt `[unpin]`; ein Tipp irgendwo in die Liste setzt die Zeit bzw. `pinned` wieder ein, ohne etwas zu starten.
+- [ ] Einstellungen: zwischen `home` und `system` steht die Zeile `claude` mit `N pinned`. Aufgeklappt: die angehefteten Einträge mit Namen und `[unpin]`; `unpin` wirkt sofort (Zeile weg, `N pinned` stimmt, in der Claude-Liste nicht mehr oben). Darunter `ready` (bzw. die fehlende Sache in Rot) mit `[check]`; `[check]` zeigt kurz `checking…`.
+- [ ] Einstellungen → `claude` direkt nach dem Start von RootD, ohne die Liste geöffnet zu haben (Kachel aus): `not checked`; nach `[check]` `ready`.
+
+**`[all N]` und Suche**
+
+- [ ] `[all N]` zeigt alle Sitzungen (die Zahl N stimmt), das Feld reicht bis unter die Statusleiste, die Liste scrollt; oben steht `back` statt `close`. Unten die Zeile `> filter`; die Tastatur geht erst beim Antippen der Zeile auf. Mit offener Tastatur liegt die Filterzeile direkt über der Tastatur, die Liste darüber bleibt sichtbar. Der Filter findet per Teilwort (Groß/Klein egal, auch über den Ordnernamen); nichts gefunden: `no match`.
+- [ ] Der Filter findet eine umbenannte laufende Sitzung auch über ihren alten Namen aus `~/.claude-sessions` (z. B. `dead drop` findet „flipper zero handy funktionen“).
 - [ ] In `[all N]` und im Formular: Zurück bzw. `back` führt zur kurzen Liste, ein zweites Zurück schließt sie; Home schließt sofort, auch bei offener Tastatur (Tastatur und Liste sind weg, die Seite bleibt).
 - [ ] In `[all N]` verhalten sich die Zeilen wie in der kurzen Liste (Tipp startet und öffnet die Claude-App, langer Druck `[terminal]` `[pin]`). Mit dem Finger auf einer Zeile seitlich wischen startet nichts; nach oben/unten wischen scrollt nur.
+
+**Neues Projekt**
+
 - [ ] `[+ new project]`: Felder `name` und `what is it about`, darunter `[create]` `[cancel]`; die Tastatur geht erst beim Antippen eines Feldes auf, und dann sind beide Felder und die Knöpfe über der Tastatur zu sehen. `[create]` mit leerem Namen oder nur `///`: das Namensfeld wird rot mit `name needs letters or digits`, sonst passiert nichts.
-- [ ] Neues Projekt mit Namen `Test "x" | y` und einer Beschreibung anlegen: der Knopf zeigt `creating…` (ein zweiter Tipp tut nichts), dann kommt die Claude-App nach vorne, die Liste ist zu. Ordner `~/test-x-y` existiert, `~/.claude-sessions` hat eine neue Zeile dafür, in der Claude-App läuft die Sitzung mit der Beschreibung in der ersten Nachricht.
-- [ ] Gleicher Name noch einmal: unter dem Namensfeld steht `a folder with that name exists`, das Formular bleibt mit dem Text stehen, nichts wird doppelt angelegt (kein zweiter Ordner, keine zweite Zeile in `~/.claude-sessions`); in der Befehlszeile erscheint dazu nichts.
-- [ ] Einstellungen → `claude`: die angehefteten Einträge stehen mit Namen und `[unpin]` da; `unpin` wirkt sofort (Zeile weg, Zusammenfassung `N pinned` stimmt, in der Claude-Liste nicht mehr oben). Darunter `ready` (bzw. die fehlende Sache in Rot) mit `[check]`; `[check]` zeigt kurz `checking…`.
-- [ ] Termux-Berechtigung einmal verweigert, dann `[grant]`: die Abfrage kommt noch einmal (nicht die Einstellungen). Dort wieder verweigern (Android fragt danach nicht mehr), dann `[grant]`: sofort, ohne Abfrage, öffnet sich die App-Seite von RootD in den Systemeinstellungen; die Berechtigung dort erlauben und zurück: die Liste lädt ohne weiteres Zutun (Kachel zeigt nicht mehr `setup`). Nach dem Beantworten einer Abfrage öffnet sich nie von selbst die Einstellungsseite.
-
-#### Task 5, Nachbesserung 1
-
-- [ ] Neues Projekt anlegen und während `creating…` Zurück (oder Home) drücken: das Projekt wird trotzdem angelegt, die Claude-App öffnet sich nicht; in der Befehlszeile steht kurz `project created`. Dasselbe mit einem schon vorhandenen Namen: `a folder with that name exists` in der Befehlszeile.
-- [ ] Während `creating…` lassen sich die beiden Felder nicht ändern.
 - [ ] Sehr langer Name (über 100 Buchstaben): `[create]` markiert das Namensfeld rot mit `name is too long`, es wird nichts angelegt.
-- [ ] Einstellungen → `claude` direkt nach dem Start von RootD, ohne die Liste geöffnet zu haben (Kachel aus): `not checked`; nach `[check]` `ready`.
-- [ ] Eine laufende Sitzung, die in der Claude-App umbenannt wurde (z. B. „Dead Drop App“ läuft als „flipper zero handy funktionen“): die Zeile zeigt den Namen aus der Claude-App.
-- [ ] Eine Sitzung, die auf eine Antwort wartet: die Zeile zeigt `waiting` (Akzentfarbe) und steht ganz oben, vor den anderen laufenden; die Kachel zeigt `1 wait` statt `3 run`. Tipp auf die Zeile öffnet nur die Claude-App, startet nichts. Wartet keine: Kachel wie bisher `N run`.
-- [ ] Fehlt `allow-external-apps` (bzw. hat Termux die Einstellung noch nicht neu gelesen): die Zeile lautet `! termux: open termux, run termux-reload-settings`. Termux öffnen, `termux-reload-settings` ausführen, zurück: die Liste lädt. (Termux nicht „Beenden erzwingen“ – das beendet laufende Sitzungen.)
+- [ ] Schriftgröße in den Android-Einstellungen auf 130 % (oder größer), Formular öffnen, Tastatur auf: passt es nicht, scrollt es im Feld; `[create]` und `[cancel]` sind durch Scrollen erreichbar, nichts ist abgeschnitten, nichts muss seitlich gewischt werden. Danach Schriftgröße zurückstellen.
+- [ ] Neues Projekt mit dem Namen `Test "x" | y` und einer Beschreibung anlegen: der Knopf zeigt `creating…` (ein zweiter Tipp tut nichts, die beiden Felder lassen sich nicht ändern), dann kommt die Claude-App nach vorne, die Liste ist zu. Ordner `~/test-x-y` existiert, `~/.claude-sessions` hat eine neue Zeile dafür, in der Claude-App läuft die Sitzung mit der Beschreibung in der ersten Nachricht.
+- [ ] Gleicher Name noch einmal: unter dem Namensfeld steht `a folder with that name exists`, das Formular bleibt mit dem Text stehen, nichts wird doppelt angelegt (kein zweiter Ordner, keine zweite Zeile in `~/.claude-sessions`); in der Befehlszeile erscheint dazu nichts.
+- [ ] Neues Projekt anlegen und während `creating…` Zurück (oder Home) drücken: das Projekt wird trotzdem angelegt, die Claude-App öffnet sich nicht; in der Befehlszeile steht kurz `project created`. Dasselbe mit einem schon vorhandenen Namen: `a folder with that name exists` in der Befehlszeile.
+
+**Fehlerfälle**
+
+- [ ] Ohne Termux-Berechtigung: erste Zeile `! termux permission missing` mit `[grant]`; `[grant]` fragt die Berechtigung ab, danach lädt die Liste.
+- [ ] Termux-Berechtigung einmal verweigert, dann `[grant]`: die Abfrage kommt noch einmal (nicht die Einstellungen). Dort wieder verweigern (Android fragt danach nicht mehr), dann `[grant]`: sofort, ohne Abfrage, öffnet sich die App-Seite von RootD in den Systemeinstellungen; die Berechtigung dort erlauben und zurück: die Liste lädt ohne weiteres Zutun (die Kachel zeigt nicht mehr `setup`). Nach dem Beantworten einer Abfrage öffnet sich nie von selbst die Einstellungsseite.
+- [ ] Fehlt `allow-external-apps` (bzw. hat Termux die Einstellung noch nicht neu gelesen): die Zeile lautet `! termux: open termux, run termux-reload-settings`. Termux öffnen, dort `termux-reload-settings` ausführen, zurück: die Liste lädt. (Nicht „Beenden erzwingen“.)
+- [ ] Termux antwortet nicht: `! termux did not answer` mit `[retry]`; die alten Zeilen stehen darunter und sind benutzbar.
+- [ ] Skript weg (`mv ~/.local/bin/rootd-claude ~/rootd-claude.bak`), Liste öffnen: `! run termux/install.sh in termux`. Zurückholen (`mv ~/rootd-claude.bak ~/.local/bin/rootd-claude`), `[retry]` bzw. Liste neu öffnen: sie lädt.
+- [ ] (Nur wenn ohnehin zur Hand) Fehlt in Termux `jq` oder `claude`: die Zeile lautet `! claude or jq missing in termux`, nicht `run termux/install.sh in termux`.
+- [ ] Claude-App deinstalliert (nur wenn ohnehin zur Hand): Tipp auf eine Zeile zeigt `claude app not found`, die Sitzung startet trotzdem.
+- [ ] Start schlägt fehl (z. B. Ordner gelöscht): ein paar Sekunden später, auch wenn schon die Claude-App vorne ist, steht beim Zurückkommen in der Befehlszeile die Meldung (z. B. `folder is gone`).
+- [ ] Mehrere Meldungen kurz hintereinander (z. B. dreimal schnell auf eine `new`-Zeile tippen): sie erscheinen nacheinander in der Befehlszeile, je etwa zwei Sekunden, keine wird übersprungen.
+
+**Alles aus 0.2.0 geht noch**
+
+- [ ] Seiten: seitlich wischen, Seite 1 mit den Statuskacheln, Seiten entstehen und verschwinden von selbst; die Zeilen füllen die Seite wie bisher (mit der dritten Kachelreihe auf Seite 1 entsprechend weniger).
+- [ ] Widgets: `[+ widget]` im Homemenü, Widget platzieren, im Bearbeiten-Modus ziehen, Größe ändern, `remove`; alle Widgets laden nach einem Neustart.
+- [ ] Drawer: Hochwischen öffnet ihn, Suche, langer Druck auf eine App (Info, Deinstallieren, Dock, Startseite, Verbergen); Ziehen nach unten schließt ihn.
+- [ ] Dock: Apps starten, langer Druck und seitlich ziehen sortiert um, `[from dock]`.
+- [ ] Befehlszeile: App-Suche, Websuche, `:settings`.
+- [ ] `:crashloop`: der Absturzschutz greift wie in 0.2.0 (Rückfall auf den Nothing-Launcher, Benachrichtigung `rootd crashed` mit `[retry rootd]`; danach startet RootD mit `widgets paused` und `[load widgets]`); nirgends bleibt eine Tastatur offen. Danach läuft auch die Claude-Liste wieder.
 
 ## 0.2.0
 
