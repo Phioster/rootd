@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -13,17 +12,7 @@ import org.phioster.rootd.core.afterRetry
 
 private const val CHANNEL = "crash"
 private const val NOTIFICATION_ID = 1
-
-class RetryReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        retryRootd(context)
-        runCatching {
-            context.startActivity(
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-    }
-}
+const val EXTRA_RETRY = "retry"
 
 /** Clears the crash state and the `:crashloop` flag, and removes the notification. */
 fun retryRootd(context: Context) {
@@ -34,8 +23,10 @@ fun retryRootd(context: Context) {
 fun showCrashNotification(context: Context) = runCatching {
     val nm = context.getSystemService(NotificationManager::class.java)
     nm.createNotificationChannel(NotificationChannel(CHANNEL, "crash", NotificationManager.IMPORTANCE_DEFAULT))
-    val retry = PendingIntent.getBroadcast(
-        context, 0, Intent(context, RetryReceiver::class.java),
+    // An activity PendingIntent, not a receiver: Android 12+ blocks notification trampolines.
+    val retry = PendingIntent.getActivity(
+        context, 0,
+        Intent(context, MainActivity::class.java).putExtra(EXTRA_RETRY, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val icon = Icon.createWithResource(context, android.R.drawable.stat_notify_error)

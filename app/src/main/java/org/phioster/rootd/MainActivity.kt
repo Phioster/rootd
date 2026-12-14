@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import org.phioster.rootd.core.StartDecision
 import org.phioster.rootd.core.decideStart
+import org.phioster.rootd.crash.EXTRA_RETRY
 import org.phioster.rootd.crash.crashOnNextStartRequested
 import org.phioster.rootd.crash.findFallback
 import org.phioster.rootd.crash.launchFallback
@@ -41,10 +42,9 @@ class MainActivity : ComponentActivity() {
 
     /** False when this start was forwarded to the fallback launcher and no UI should be shown. */
     private fun passCrashGuard(): Boolean {
-        // Tapping the RootD icon (not a Home press) while bypassed is a deliberate retry.
-        if (intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true && readCrashState(this).bypass) {
-            retryRootd(this)
-        }
+        // The notification's retry, or tapping the RootD icon (not a Home press) while bypassed.
+        val iconTap = intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true && readCrashState(this).bypass
+        if (iconTap || isRetry(intent)) retryRootd(this)
         val state = readCrashState(this)
         val fallbackAvailable = state.bypass && findFallback(this) != null
         if (decideStart(state, fallbackAvailable) == StartDecision.FORWARD_TO_FALLBACK && launchFallback(this)) {
@@ -55,6 +55,14 @@ class MainActivity : ComponentActivity() {
         askNotificationPermissionOnce()
         return true
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (isRetry(intent)) retryRootd(this)
+    }
+
+    private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true
 
     private fun askNotificationPermissionOnce() {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return

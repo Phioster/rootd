@@ -36,9 +36,5 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-
-        <receiver
-            android:name=".crash.RetryReceiver"
-            android:exported="false" />
     </application>
 </manifest>
