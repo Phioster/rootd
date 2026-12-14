@@ -50,4 +50,20 @@ class CrashGuardTest {
             pickFallback(listOf("com.android.settings" to "com.android.settings.FallbackHome", "x.other" to "O"), self),
         )
     }
+
+    // I3: a start right after a crash, or a retry out of the bypass, creates no widget views.
+    @Test fun widgetsPauseAfterAQuickCrash() {
+        assertTrue(widgetsPausedAtStart(CrashState(1, false), retried = false))
+        assertTrue(widgetsPausedAtStart(CrashState(2, true), retried = true))
+    }
+    @Test fun widgetsPauseOnARetryOutOfTheBypass() {
+        // The forwarded process lived past the window: the counter is 0 again, the bypass still set.
+        assertTrue(widgetsPausedAtStart(CrashState(0, true), retried = true))
+    }
+    @Test fun widgetsLoadOnANormalStart() {
+        assertFalse(widgetsPausedAtStart(CrashState(), retried = false))
+        assertFalse(widgetsPausedAtStart(CrashState(), retried = true))
+        // A healthy run reset the counter; a bypass without fallback alone does not pause.
+        assertFalse(widgetsPausedAtStart(CrashState(0, true), retried = false))
+    }
 }

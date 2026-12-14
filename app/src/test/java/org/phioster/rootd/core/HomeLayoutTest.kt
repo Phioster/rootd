@@ -300,4 +300,68 @@ class HomeLayoutTest {
         // Moved back, page 1 is empty again and goes.
         assertEquals(1, l.move(1, 0, 0, 0, rows5)?.pageCount)
     }
+
+    // Final fix wave, I1: an item that fits never moves; only misfits go to free cells.
+    @Test fun repairedNeverMovesAValidItemForAnEarlierMisfit() {
+        val l = HomeLayout(listOf(AppItem(1, 0, 0, 6, "a/.M"), AppItem(2, 0, 0, 0, "b/.M")), 3)
+        val r = l.repaired { 6 }
+        assertEquals(listOf(1L, 2L), r.items.map { it.id })
+        assertEquals(Triple(0, 0, 0), r.items.first { it.id == 2L }.let { Triple(it.page, it.col, it.row) })
+        assertEquals(Triple(0, 1, 0), r.items.first { it.id == 1L }.let { Triple(it.page, it.col, it.row) })
+    }
+
+    @Test fun repairedKeepsEveryFittingItemBeforePlacingMisfits() {
+        // The misfit widget (row 4, 2 high, 4 rows) must not take the cells of the apps listed after it.
+        val l = HomeLayout(
+            listOf(
+                WidgetItem(1, 0, 0, 3, 2, 2, 7, "w/.W"),
+                AppItem(2, 0, 0, 0, "a/.M"), AppItem(3, 0, 1, 0, "b/.M"), AppItem(4, 0, 2, 0, "c/.M"),
+            ),
+            5,
+        )
+        val r = l.repaired { 4 }
+        assertEquals(listOf(Triple(0, 0, 0), Triple(0, 1, 0), Triple(0, 2, 0)), at(r).drop(1))
+        assertEquals(Triple(0, 0, 1), at(r)[0])
+    }
+
+    @Test fun rowsGrowingBackAfterAnUnwrittenShrinkShowTheOriginalLayout() {
+        val stored = HomeLayout(
+            listOf(AppItem(1, 0, 0, 0, "a/.M"), WidgetItem(2, 0, 0, 4, 3, 2, 7, "w/.W"), AppItem(3, 0, 3, 5, "b/.M")),
+            4,
+        )
+        val shrunk = stored.repaired { 5 }
+        assertTrue(shrunk != stored)
+        // Only the view was repaired; the stored layout with its rows back is shown unchanged.
+        assertEquals(stored, stored.repaired { 6 })
+    }
+
+    @Test fun editedAppliesTheChangeToTheRepairedView() {
+        val stored = HomeLayout(listOf(AppItem(1, 0, 0, 5, "a/.M"), AppItem(2, 0, 0, 0, "b/.M")), 3)
+        val rows: Rows = { 5 }
+        assertEquals(stored.repaired(rows).remove(2), stored.edited(rows) { it.remove(2) })
+        assertEquals(Triple(0, 1, 0), stored.edited(rows) { it.remove(2) }.items.single().let { Triple(it.page, it.col, it.row) })
+    }
+
+    @Test fun editedThatChangesNothingKeepsTheStoredLayout() {
+        val stored = HomeLayout(listOf(AppItem(1, 0, 0, 5, "a/.M"), AppItem(2, 0, 0, 0, "b/.M")), 3)
+        assertEquals(stored, stored.edited({ 5 }) { it })
+        assertEquals(stored, stored.edited({ 5 }) { it.move(2, 0, 9, 9, { 5 }) ?: it })
+    }
+
+    @Test fun editedWithoutRowsChangesTheStoredLayoutAsIs() {
+        val stored = HomeLayout(listOf(AppItem(1, 0, 0, 5, "a/.M")), 2)
+        assertEquals(stored.addApp("b/.M", 0, rows5), stored.edited(null) { it.addApp("b/.M", 0, rows5) })
+    }
+
+    // I2: what counts as a layout file at all.
+    @Test fun aUsableLayoutDocumentIsAJsonObject() {
+        assertTrue(isLayoutDocument("{}"))
+        assertTrue(isLayoutDocument("""{"items":"x","nextId":"y"}"""))
+        assertTrue(isLayoutDocument(encodeLayout(apps(2))))
+        assertTrue(!isLayoutDocument(""))
+        assertTrue(!isLayoutDocument("   \n"))
+        assertTrue(!isLayoutDocument("not json"))
+        assertTrue(!isLayoutDocument("[1,2]"))
+        assertTrue(!isLayoutDocument(encodeLayout(apps(2)).dropLast(3)))
+    }
 }

@@ -160,26 +160,47 @@ fun HomeLayout.pruneWidgets(widgetIds: Set<Int>): HomeLayout {
 }
 
 /**
- * Makes the layout consistent with the current rows: an item that is out of the grid or overlaps an
- * earlier one moves to the first free spot (its own page first; span clamped like in [addWidget]). A widget
- * whose widget id an earlier one already has is dropped (one id, one view; the first keeps it).
- * Terminates for any rows; where no page has any row, items stay where they are.
+ * Makes the layout consistent with the current rows, in two passes. A widget whose widget id an earlier one
+ * already has is dropped first (one id, one view; the first in list order keeps it). Then every item that is
+ * inside the grid and does not overlap an item kept before it stays exactly where it is; only after that
+ * do the misfits (out of the grid, or overlapping) move, in list order, to the first free spot (their own
+ * page first; span clamped like in [addWidget]). So an item that fits never moves to make room for one that
+ * does not. Every item keeps its id and its place in the list. Terminates for any rows; where no page has
+ * any row, a misfit stays where it is.
  */
 fun HomeLayout.repaired(rows: Rows): HomeLayout {
-    var placed = HomeLayout(emptyList(), nextId)
     val widgetIds = HashSet<Int>()
-    for (item in items) {
-        if (item is WidgetItem && !widgetIds.add(item.widgetId)) continue
-        val fits = isFreeIn(placed, item, rows)
-        val next = if (fits) item else {
-            val s = placed.findSpot(item.page, item.spanX, item.spanY, rows)
-            if (s.page >= placed.pageCount && rows(s.page) <= 0) item
-            else item.withSpan(s.spanX, s.spanY).withPlace(s.page, s.col, s.row)
+    val unique = items.filter { it !is WidgetItem || widgetIds.add(it.widgetId) }
+    var placed = HomeLayout(emptyList(), nextId)
+    val fits = BooleanArray(unique.size)
+    for ((i, item) in unique.withIndex()) {
+        if (isFreeIn(placed, item, rows)) {
+            fits[i] = true
+            placed = placed.copy(items = placed.items + item)
         }
+    }
+    val result = unique.toMutableList()
+    for ((i, item) in unique.withIndex()) {
+        if (fits[i]) continue
+        val s = placed.findSpot(item.page, item.spanX, item.spanY, rows)
+        val next = if (s.page >= placed.pageCount && rows(s.page) <= 0) item
+        else item.withSpan(s.spanX, s.spanY).withPlace(s.page, s.col, s.row)
+        result[i] = next
         placed = placed.copy(items = placed.items + next)
     }
     val maxId = items.maxOfOrNull { it.id } ?: 0
-    return placed.copy(nextId = maxOf(nextId, maxId + 1)).compact()
+    return HomeLayout(result, maxOf(nextId, maxId + 1)).compact()
+}
+
+/**
+ * The stored layout after one of the owner's edits ([change]) made on what the home screen shows: the layout
+ * [repaired] for [rows] (null while the rows are not known: the stored layout as it is). A change that
+ * changes nothing there keeps the stored layout untouched, so only a real edit writes a repair.
+ */
+fun HomeLayout.edited(rows: Rows?, change: (HomeLayout) -> HomeLayout): HomeLayout {
+    val shown = if (rows != null) repaired(rows) else this
+    val next = change(shown)
+    return if (next == shown) this else next
 }
 
 private fun isFreeIn(layout: HomeLayout, item: GridItem, rows: Rows): Boolean =
@@ -232,6 +253,14 @@ private fun decodeItem(o: JSONObject): GridItem? {
         else -> null
     }
 }
+
+/**
+ * Whether [text] is a layout file at all: a JSON object (however broken its entries). A blank, truncated or
+ * otherwise unparsable text is not; its file counts as unreadable ([decodeLayout] would make it an empty
+ * layout, which must never be taken for the owner's real one).
+ */
+fun isLayoutDocument(text: String): Boolean =
+    text.isNotBlank() && runCatching { JSONObject(text) }.isSuccess
 
 /** Tolerant: broken entries are dropped, the rest kept. Overlaps are for [repaired] (decode does not know the rows). */
 fun decodeLayout(text: String?): HomeLayout {

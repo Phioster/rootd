@@ -36,3 +36,14 @@ fun pickFallback(homeActivities: List<Pair<String, String>>, self: String): Pair
     return usable.firstOrNull { it.first == NOTHING_LAUNCHER }
         ?: usable.firstOrNull { it.first != self }
 }
+
+/**
+ * Safe start: whether this start creates no widget views (every widget cell shows `widget paused` until the
+ * owner taps `[load widgets]`). [before] is the crash state as this start found it, before a retry cleared
+ * it; [retried] = this start is the owner's retry (the notification's `[retry rootd]` or the RootD icon).
+ * Paused right after a quick crash, and on a retry out of the bypass (by then a healthy run of the forwarding
+ * process may have reset the counter). A clean run past [QUICK_CRASH_WINDOW_MS] ([afterHealthyRun]) makes
+ * the next start normal again.
+ */
+fun widgetsPausedAtStart(before: CrashState, retried: Boolean): Boolean =
+    before.quickCrashes > 0 || (retried && before.bypass)
