@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.StartDecision
 import org.phioster.rootd.core.decideStart
 import org.phioster.rootd.ui.home.HomeScreen
+import org.phioster.rootd.ui.home.WidgetAddFlow
 import org.phioster.rootd.ui.theme.RootdTheme
 import org.phioster.rootd.ui.theme.paletteById
 import org.phioster.rootd.crash.EXTRA_RETRY
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private var settingsOpen by mutableStateOf(false)
     private var menuOpen by mutableStateOf(false)
     private var pickerOpen by mutableStateOf(false)
+    private var widgetPickerOpen by mutableStateOf(false)
     private var editOpen by mutableStateOf(false)
     private var promptResetTick by mutableIntStateOf(0)
     private var pageResetTick by mutableIntStateOf(0)
@@ -50,6 +52,9 @@ class MainActivity : ComponentActivity() {
     /** The crash guard let this start through (never on a start forwarded to the fallback launcher). */
     private var guardPassed = false
 
+    /** Adding a widget (picker → bind → configure → place); its results are forwarded to it. Normal starts only. */
+    private lateinit var widgetAdd: WidgetAddFlow
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!passCrashGuard()) {
@@ -58,13 +63,16 @@ class MainActivity : ComponentActivity() {
         }
         guardPassed = true
         (application as RootdApp).warmUp()
+        // Here, before the activity starts: it registers for the bind dialog's result and restores a pending add.
+        widgetAdd = WidgetAddFlow(this, (application as RootdApp).widgetHost, (application as RootdApp).layoutStore)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
         onBackPressedDispatcher.addCallback(this) {
-            menuOpen = false; pickerOpen = false; settingsOpen = false; drawerOpen = false; editOpen = false
+            menuOpen = false; pickerOpen = false; widgetPickerOpen = false; settingsOpen = false; drawerOpen = false
+            editOpen = false
         }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
@@ -73,17 +81,23 @@ class MainActivity : ComponentActivity() {
                     drawerOpen = drawerOpen,
                     onDrawerOpenChange = {
                         drawerOpen = it
-                        if (it) { menuOpen = false; pickerOpen = false; editOpen = false }
+                        if (it) { menuOpen = false; pickerOpen = false; widgetPickerOpen = false; editOpen = false }
                     },
                     settingsOpen = settingsOpen,
                     onSettingsOpenChange = { open ->
                         settingsOpen = open
-                        if (open) { drawerOpen = false; menuOpen = false; pickerOpen = false; editOpen = false }
+                        if (open) {
+                            drawerOpen = false; menuOpen = false; pickerOpen = false; widgetPickerOpen = false
+                            editOpen = false
+                        }
                     },
                     menuOpen = menuOpen,
                     onMenuOpenChange = { menuOpen = it },
                     pickerOpen = pickerOpen,
                     onPickerOpenChange = { pickerOpen = it; if (it) menuOpen = false },
+                    widgetPickerOpen = widgetPickerOpen,
+                    onWidgetPickerOpenChange = { widgetPickerOpen = it; if (it) menuOpen = false },
+                    widgetAdd = widgetAdd,
                     editOpen = editOpen,
                     onEditOpenChange = { editOpen = it },
                     promptResetTick = promptResetTick,
@@ -123,12 +137,13 @@ class MainActivity : ComponentActivity() {
         // Home pressed while RootD is in front: back to the bare home screen with an empty prompt. With
         // nothing open over it (the edit mode counts as open), also back to page 0. Coming back from another
         // app keeps the page.
-        val toFirstPage = inFront && !(drawerOpen || settingsOpen || menuOpen || pickerOpen || editOpen)
+        val toFirstPage = inFront && !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen)
         editOpen = false
         drawerOpen = false
         settingsOpen = false
         menuOpen = false
         pickerOpen = false
+        widgetPickerOpen = false
         promptResetTick++
         if (toFirstPage) pageResetTick++
     }
@@ -153,6 +168,13 @@ class MainActivity : ComponentActivity() {
         editOpen = false
         // Not while an add flow's bind or configure screen is in front (WidgetHost.keepListening).
         if (guardPassed) (application as RootdApp).widgetHost.stopListening()
+    }
+
+    @Deprecated("The widget host starts configure screens for a result to the activity itself.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (guardPassed) widgetAdd.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true

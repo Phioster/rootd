@@ -82,6 +82,9 @@ fun HomeScreen(
     onMenuOpenChange: (Boolean) -> Unit,
     pickerOpen: Boolean,
     onPickerOpenChange: (Boolean) -> Unit,
+    widgetPickerOpen: Boolean,
+    onWidgetPickerOpenChange: (Boolean) -> Unit,
+    widgetAdd: WidgetAddFlow,
     editOpen: Boolean,
     onEditOpenChange: (Boolean) -> Unit,
     promptResetTick: Int = 0,
@@ -136,7 +139,8 @@ fun HomeScreen(
     val setMenuOpen by rememberUpdatedState(onMenuOpenChange)
     val setPickerOpen by rememberUpdatedState(onPickerOpenChange)
     val setEditOpen by rememberUpdatedState(onEditOpenChange)
-    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen)
+    val setWidgetPickerOpen by rememberUpdatedState(onWidgetPickerOpenChange)
+    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen || widgetPickerOpen)
     val latestDrawerOpen by rememberUpdatedState(drawerOpen)
     val homeRole = rememberHomeRole()
 
@@ -172,7 +176,23 @@ fun HomeScreen(
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
     // The edit mode (EditMode.kt): on by a long press on an item, off by done, Back, Home, the drawer, a stop.
     val edit = rememberEditState()
-    val editGestures = rememberEditMode(edit, editOpen, pages, layout, layoutStore)
+    // The selected widget's resize limits (WidgetResize.kt), for its handles and their drags.
+    val selectedWidget = layout.items.firstOrNull { it.id == edit.selectedId } as? WidgetItem
+    val resizeSpec by rememberResizeSpec(app.widgetHost, if (edit.active) selectedWidget else null, pages.metrics)
+    val editGestures = rememberEditMode(edit, editOpen, pages, layout, layoutStore, resizeSpec)
+    // The widget add flow (WidgetAddFlow.kt) places its widget once the grid's rows are known, and the
+    // pages then show where it landed; added from the edit mode it comes up selected there.
+    val gridReady = pages.pageHeightPx > 0 && pages.metrics.cellPx > 0f
+    LaunchedEffect(gridReady, pages.metrics) { if (gridReady) widgetAdd.setRows(pages.metrics.rows) }
+    LaunchedEffect(widgetAdd.outcome) {
+        val placed = widgetAdd.outcome ?: return@LaunchedEffect
+        widgetAdd.consumeOutcome()
+        pages.showPage = placed.page
+        placed.selectId?.let { id ->
+            edit.select(id)
+            setEditOpen(true)
+        }
+    }
     val haptic = LocalHapticFeedback.current
     val onItemLongPress: (GridItem) -> Unit = { item ->
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -325,7 +345,7 @@ fun HomeScreen(
                 modifier = editGestures,
                 widget = widget,
                 onItemLongPress = onItemLongPress,
-                editLook = edit.look(),
+                editLook = edit.look(resizeHandles = { ResizeHandles(resizeSpec) }),
                 pageUnderlay = { page -> if (edit.active) EditGridLines(page, pages.metrics, edit.target) },
                 statusTiles = { modifier ->
                     snapshot?.let { snap ->
@@ -352,10 +372,12 @@ fun HomeScreen(
                 }
                 if (edit.active) {
                     EditPanel(
-                        onAddWidget = {},
+                        onAddWidget = { setWidgetPickerOpen(true) },
+                        // The panel was opened for this one item: removing it also ends the edit mode.
                         onRemove = {
                             edit.selectedId?.let { id -> layoutStore.update { it.remove(id) } }
-                            edit.selectedId = null
+                            edit.exit()
+                            setEditOpen(false)
                         },
                         onDone = { edit.exit(); setEditOpen(false) },
                         page = pages.pager.currentPage + 1,
@@ -378,7 +400,8 @@ fun HomeScreen(
                         apps = apps,
                         hidden = settings.hidden,
                         // Inactive from the first pixel the drawer shows, so the keyboard goes with the swipe.
-                        active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen && !pickerOpen,
+                        active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen && !pickerOpen &&
+                            !widgetPickerOpen,
                         onAction = { action ->
                             when (action) {
                                 is PromptAction.Launch -> launchApp(action.app)
@@ -421,6 +444,7 @@ fun HomeScreen(
 
         if (menuOpen && !drawerOpen && !settingsOpen) {
             HomeMenu(
+                openWidgetPicker = { setWidgetPickerOpen(true) },
                 openAppPicker = { setPickerOpen(true) },
                 openSettings = { setSettingsOpen(true) },
                 onClose = { setMenuOpen(false) },
@@ -435,6 +459,22 @@ fun HomeScreen(
                 icons = app.iconCache,
                 onPick = { a -> pages.addApp(a.key); setPickerOpen(false) },
                 onClose = { setPickerOpen(false) },
+            )
+        }
+
+        // Over the edit mode too (its `+ widget`), which stays on underneath.
+        if (widgetPickerOpen && !drawerOpen && !settingsOpen) {
+            WidgetPicker(
+                host = app.widgetHost,
+                apps = apps,
+                icons = app.iconCache,
+                tintIcons = settings.tintIcons,
+                metrics = pages.metrics,
+                rows = pages.metrics.rows(pages.pager.currentPage),
+                onPick = { provider, span ->
+                    widgetAdd.start(provider, span.x, span.y, pages.pager.currentPage, select = edit.active)
+                },
+                onClose = { setWidgetPickerOpen(false) },
             )
         }
 

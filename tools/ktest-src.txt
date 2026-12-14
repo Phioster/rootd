@@ -9,3 +9,4 @@ core/HomeLayout.kt
 core/PageSwipe.kt
 core/GridDrag.kt
 core/WidgetMath.kt
+core/WidgetSpan.kt

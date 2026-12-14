@@ -26,8 +26,11 @@ import org.phioster.rootd.ui.term.TerminalButton
 
 private class HomeMenuEntry(val label: String, val action: () -> Unit)
 
-/** The one list of home menu entries; later features add theirs here (`+ widget` goes first). */
-private fun homeMenuEntries(context: Context, openAppPicker: () -> Unit, openSettings: () -> Unit): List<HomeMenuEntry> = listOf(
+/** The one list of home menu entries; later features add theirs here. */
+private fun homeMenuEntries(
+    context: Context, openWidgetPicker: () -> Unit, openAppPicker: () -> Unit, openSettings: () -> Unit,
+): List<HomeMenuEntry> = listOf(
+    HomeMenuEntry("+ widget", openWidgetPicker),
     HomeMenuEntry("+ app", openAppPicker),
     HomeMenuEntry("wallpaper") { openWallpaperPicker(context) },
     HomeMenuEntry("settings", openSettings),
@@ -54,10 +57,10 @@ private fun openWallpaperPicker(context: Context) {
 
 /** Small panel centred in the free area, opened by a long press on a free spot of the home screen. */
 @Composable
-fun HomeMenu(openAppPicker: () -> Unit, openSettings: () -> Unit, onClose: () -> Unit) {
+fun HomeMenu(openWidgetPicker: () -> Unit, openAppPicker: () -> Unit, openSettings: () -> Unit, onClose: () -> Unit) {
     BackHandler { onClose() }
     val context = LocalContext.current
-    val entries = homeMenuEntries(context, openAppPicker, openSettings)
+    val entries = homeMenuEntries(context, openWidgetPicker, openAppPicker, openSettings)
     Box(
         Modifier
             .fillMaxSize()

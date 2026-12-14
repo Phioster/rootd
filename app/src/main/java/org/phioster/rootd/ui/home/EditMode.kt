@@ -38,7 +38,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -65,6 +67,10 @@ import org.phioster.rootd.core.edgeTarget
 import org.phioster.rootd.core.itemAt
 import org.phioster.rootd.core.move
 import org.phioster.rootd.core.pageCount
+import org.phioster.rootd.core.ResizeEdge
+import org.phioster.rootd.core.SpanRect
+import org.phioster.rootd.core.resize
+import org.phioster.rootd.core.resizedRect
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.ui.theme.Term
@@ -119,6 +125,13 @@ class EditState internal constructor() {
         liftArmed = true
     }
 
+    /** On with [id] selected, without a lift armed: a widget the add flow just placed. */
+    fun select(id: Long) {
+        active = true
+        selectedId = id
+        liftArmed = false
+    }
+
     fun exit() {
         active = false
         selectedId = null
@@ -149,7 +162,7 @@ class EditState internal constructor() {
 @Composable
 fun rememberEditState(): EditState = remember { EditState() }
 
-/** How the pages show the items in the edit mode; null when it is off. Task 5 passes the resize handles. */
+/** How the pages show the items in the edit mode; null when it is off. */
 fun EditState.look(resizeHandles: @Composable (WidgetItem) -> Unit = {}): GridEditLook? =
     if (active) GridEditLook(selectedId, dragItem?.id, resizeHandles) else null
 
@@ -167,6 +180,7 @@ internal fun rememberEditMode(
     pages: HomePages,
     layout: HomeLayout,
     store: LayoutStore,
+    resizeSpec: WidgetResizeSpec?,
 ): Modifier {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -196,6 +210,8 @@ internal fun rememberEditMode(
         }
     }
     val edgePx = with(LocalDensity.current) { EdgeDistance.toPx() }
+    val handlePx = with(LocalDensity.current) { HandleTouch.toPx() }
+    val latestSpec by rememberUpdatedState(resizeSpec)
 
     fun computeTarget(): DropTarget? {
         val item = edit.dragItem ?: return null
@@ -277,8 +293,55 @@ internal fun rememberEditMode(
         return latestLayout.itemAt(page, c.col, c.row)
     }
 
-    return Modifier.editGestures(edit, ::hitItem, ::computeTarget, ::originOf, ::drop, ::springBack) { latestLayout }
+    /** A handle of the selected widget under [position], on a page at rest; null when none. */
+    fun handleAt(position: Offset): Resize? {
+        val spec = latestSpec ?: return null
+        val item = latestLayout.items.firstOrNull { it.id == edit.selectedId } as? WidgetItem ?: return null
+        val pager = pages.pager
+        if (pager.currentPageOffsetFraction != 0f || pager.currentPage != item.page) return null
+        val edge = resizeEdgeAt(position, item, spec, pages.metrics, handlePx) ?: return null
+        val range = if (edge == ResizeEdge.Left || edge == ResizeEdge.Right) spec.xRange else spec.yRange
+        return Resize(item, edge, range)
+    }
+
+    /** The handle moved by [moved] px: the new span snapped to cells shows as the target (free or refused). */
+    fun resizeTo(r: Resize, moved: Offset) {
+        val m = pages.metrics
+        if (m.cellPx <= 0f) return
+        val along = if (r.edge == ResizeEdge.Left || r.edge == ResizeEdge.Right) moved.x else moved.y
+        val start = SpanRect(r.item.col, r.item.row, r.item.spanX, r.item.spanY)
+        val n = resizedRect(start, r.edge, (along / m.cellPx).roundToInt(), r.range, m.rows(r.item.page))
+        edit.target = if (n == start) null else DropTarget(
+            r.item.page, n.col, n.row, n.spanX, n.spanY,
+            free = latestLayout.resize(r.item.id, n.col, n.row, n.spanX, n.spanY, m.rows) != null,
+        )
+    }
+
+    /** Lifted: an accepted new span is written; a refused one (or none) changes nothing. */
+    fun resizeDrop(r: Resize) {
+        val t = edit.target
+        edit.target = null
+        if (t == null || !t.free) return
+        val rows = pages.metrics.rows
+        store.update { it.resize(r.item.id, t.col, t.row, t.spanX, t.spanY, rows) ?: it }
+    }
+
+    return Modifier.editGestures(
+        edit, ::hitItem, ::computeTarget, ::originOf, ::drop, ::springBack,
+        ResizeHooks(::handleAt, ::resizeTo, ::resizeDrop) { edit.target = null },
+    ) { latestLayout }
 }
+
+/** A handle drag under way: the widget as it was at the down, the edge, the spans allowed on that axis. */
+internal class Resize(val item: WidgetItem, val edge: ResizeEdge, val range: IntRange)
+
+/** The resize handles' part of [editGestures]: find a handle, preview, write on lift, clear on cancel. */
+internal class ResizeHooks(
+    val handleAt: (Offset) -> Resize?,
+    val move: (Resize, Offset) -> Unit,
+    val drop: (Resize) -> Unit,
+    val cancel: () -> Unit,
+)
 
 /**
  * The edit mode's touch handling on the pager, in the Initial pass, so it sees every touch before the items
@@ -288,7 +351,9 @@ internal fun rememberEditMode(
  * without moving it selects that item; moved past the touch slop it lifts it, and the item follows the
  * finger 1:1. Only a real finger lift drops it ([drop]); a system cancel (a Home gesture, another window),
  * a lost pointer or a stopped detector puts it back at its origin ([springBack]). A touch on free space is
- * left alone (page swipe, tap to deselect, notification shade).
+ * left alone (page swipe, tap to deselect, notification shade). A touch on a resize handle of the selected
+ * widget ([ResizeHooks]) drags that edge instead: the new span previews as the target, a real lift writes it
+ * when accepted, a cancel drops it.
  */
 private fun Modifier.editGestures(
     edit: EditState,
@@ -297,6 +362,7 @@ private fun Modifier.editGestures(
     originOf: (GridItem) -> Offset,
     drop: () -> Unit,
     springBack: () -> Unit,
+    resize: ResizeHooks,
     layout: () -> HomeLayout,
 ): Modifier = pointerInput(edit) {
     awaitEachGesture {
@@ -305,6 +371,14 @@ private fun Modifier.editGestures(
         val item: GridItem
         val tapSelects: Boolean
         if (edit.active) {
+            if (!edit.settling && !edit.dragging) {
+                val r = resize.handleAt(down.position)
+                if (r != null) {
+                    down.consume()
+                    resizeGesture(down.id, down.position, r, resize)
+                    return@awaitEachGesture
+                }
+            }
             item = hitItem(down.position) ?: return@awaitEachGesture
             down.consume()
             tapSelects = true
@@ -364,6 +438,27 @@ private fun Modifier.editGestures(
             // item goes back to where it came from.
             if (dragging && !done && edit.dragItem?.id == item.id) springBack()
         }
+    }
+}
+
+/** One handle drag, from the down at [downPos] until a lift (writes) or a cancel (nothing changes). */
+private suspend fun AwaitPointerEventScope.resizeGesture(pointer: PointerId, downPos: Offset, r: Resize, hooks: ResizeHooks) {
+    var lifted = false
+    try {
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == pointer } ?: break
+            val cancelled = !change.pressed && change.isConsumed // see editGestures
+            change.consume()
+            if (cancelled) break
+            if (!change.pressed) {
+                lifted = true
+                hooks.drop(r)
+                break
+            }
+            hooks.move(r, change.position - downPos)
+        }
+    } finally {
+        if (!lifted) hooks.cancel()
     }
 }
 
@@ -442,7 +537,7 @@ fun EditPanel(
     canRemove: Boolean,
     dockShown: Boolean,
     modifier: Modifier = Modifier,
-    addWidgetEnabled: Boolean = false,
+    addWidgetEnabled: Boolean = true,
 ) {
     val buttons = @Composable {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
