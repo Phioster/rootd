@@ -7,8 +7,10 @@ import android.os.Handler
 import android.os.Process
 import android.os.SystemClock
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
@@ -20,9 +22,12 @@ import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.data.SettingsStore
 import org.phioster.rootd.data.StatusSource
 import org.phioster.rootd.data.WeatherRepository
+import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
 import org.phioster.rootd.core.rankApps
+import org.phioster.rootd.core.releasedWidgetIds
+import org.phioster.rootd.core.widgetIds
 import org.phioster.rootd.crash.CrashHandler
 import org.phioster.rootd.crash.readCrashState
 import org.phioster.rootd.crash.saveCrashState
@@ -37,6 +42,10 @@ class RootdApp : Application() {
     val iconCache by lazy { IconCache(this) }
     val weatherRepository by lazy { WeatherRepository(this, appScope) }
     val statusSource by lazy { StatusSource(this, weatherRepository) }
+    val widgetHost by lazy { WidgetHost(this) }
+
+    private val widgetReleaseStarted = AtomicBoolean(false)
+    private val orphansReleased = AtomicBoolean(false)
 
     // Activities between onStart and onStop, plus those inside onCreate (a start that crashes there is
     // still a start in front of the user). Read by the crash handler from any thread.
@@ -60,9 +69,35 @@ class RootdApp : Application() {
 
     /** Starts loading settings and the app list; called on a normal start only, before the first frame. */
     fun warmUp() {
+        // First: the app list's first load may already drop widgets of removed apps from the layout.
+        releaseRemovedWidgets()
         settingsStore.settings
         appRepository.apps
         warmDrawerIcons()
+    }
+
+    /**
+     * The one place where widget ids are given back: every change of the layout that drops widget items (the
+     * edit mode's `remove`, `widget unavailable`'s `remove`, an uninstalled app, a repair) deletes their ids
+     * from the widget host. Subscribed before this returns, so no removal is missed; normal start only.
+     */
+    private fun releaseRemovedWidgets() {
+        if (!widgetReleaseStarted.compareAndSet(false, true)) return
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            layoutStore.removed.collect { gone ->
+                val ids = releasedWidgetIds(gone, layoutStore.layout.value)
+                if (ids.isNotEmpty()) launch(Dispatchers.IO) { ids.forEach(widgetHost::delete) }
+            }
+        }
+    }
+
+    /**
+     * Once per process, after the layout was loaded and the widget host listens: deletes the host's widget ids
+     * that the layout does not hold (left behind by a crash or a lost write), sparing [WidgetHost.pendingIds].
+     */
+    fun releaseWidgetOrphansOnce() {
+        if (!widgetHost.isListening || !orphansReleased.compareAndSet(false, true)) return
+        appScope.launch(Dispatchers.IO) { widgetHost.releaseOrphans(widgetIds(layoutStore.layout.value)) }
     }
 
     /**

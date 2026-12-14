@@ -332,10 +332,10 @@ private fun Modifier.editGestures(
         try {
             while (true) {
                 val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                // Compose's synthetic cancel event (onCancelPointerInput) arrives already consumed, with the
-                // last event's time as both its times; a real lift is neither. Read before consuming.
-                val cancelled = !change.pressed &&
-                    (change.isConsumed || change.uptimeMillis == change.previousUptimeMillis)
+                // Compose's synthetic cancel event (onCancelPointerInput) arrives already consumed; a real lift
+                // reaches this Initial-pass detector unconsumed. Only that tells them apart (a lift may share
+                // its time with the last move, so the times do not). Read before consuming.
+                val cancelled = !change.pressed && change.isConsumed
                 change.consume()
                 // Ended from outside (Home, Back, the app stopped): exit() already put everything back.
                 if (!edit.active) {
@@ -403,7 +403,10 @@ internal fun BoxScope.EditGridLines(page: Int, metrics: GridMetrics, target: Dro
     }
 }
 
-/** The dragged item, above everything on the page, where the finger has it (same coordinates as the pager). */
+/**
+ * The dragged item, above everything on the page, where the finger has it (same coordinates as the pager).
+ * A widget is drawn by [widget], which moves its one view here from its cell (the cell is left out meanwhile).
+ */
 @Composable
 internal fun EditDragOverlay(
     edit: EditState,
@@ -411,13 +414,14 @@ internal fun EditDragOverlay(
     appFor: (String) -> AppEntry?,
     icons: IconCache,
     tintIcons: Boolean,
+    widget: @Composable (WidgetItem) -> Unit,
 ) {
     val item = edit.dragItem ?: return
     GridItemBody(
         item, metrics, (item as? AppItem)?.let { appFor(it.appKey) }, icons, tintIcons,
         selected = true,
         resizeHandles = {},
-        widget = { WidgetPlaceholder() },
+        widget = widget,
         modifier = Modifier.offset { IntOffset(edit.dragPos.x.roundToInt(), edit.dragPos.y.roundToInt()) },
     )
 }

@@ -47,12 +47,16 @@ class MainActivity : ComponentActivity() {
      */
     private var inFront = false
 
+    /** The crash guard let this start through (never on a start forwarded to the fallback launcher). */
+    private var guardPassed = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!passCrashGuard()) {
             finish()
             return
         }
+        guardPassed = true
         (application as RootdApp).warmUp()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -129,6 +133,14 @@ class MainActivity : ComponentActivity() {
         if (toFirstPage) pageResetTick++
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!guardPassed) return
+        val app = application as RootdApp
+        app.widgetHost.startListening()
+        app.releaseWidgetOrphansOnce()
+    }
+
     override fun onResume() {
         super.onResume()
         inFront = true
@@ -139,6 +151,8 @@ class MainActivity : ComponentActivity() {
         inFront = false
         // Leaving the app ends the edit mode (a move already dropped is written; one mid-drag goes back).
         editOpen = false
+        // Not while an add flow's bind or configure screen is in front (WidgetHost.keepListening).
+        if (guardPassed) (application as RootdApp).widgetHost.stopListening()
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true

@@ -202,3 +202,20 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Während des Ziehens (Finger noch auf dem Glas) die Home-Geste bzw. Home drücken: die App liegt danach wieder auf ihrem alten Platz, nicht auf der Zelle, über der sie gerade war.
 - [ ] Dock leer (alle Apps aus dem Dock nehmen), Bearbeiten-Modus: unten steht nur eine Zeile mit `+ widget`, `remove`, `done` in der Höhe der Befehlszeile (ohne `edit page N`); die unterste Rasterzeile ist ganz sichtbar, ihre Apps lassen sich antippen und ziehen. Mit Dock: das Feld nimmt genau den Platz von Dock und Befehlszeile ein, keine Rasterzelle liegt darunter.
 - [ ] Nach dem Beenden des Bearbeiten-Modus (done, Zurück, Home) ist die Tastatur zu und öffnet sich nicht von selbst; erst ein Tipp in die Befehlszeile öffnet sie.
+
+### Task 4
+
+**Erst prüfbar, wenn Task 5 installiert ist** (vorher gibt es keinen Weg, ein Widget hinzuzufügen). Bis dahin nur: RootD startet und verhält sich wie nach Task 3.
+
+- [ ] Widget zeigt sich: ein Widget hinzufügen (z. B. eine Sanctumd-Kachel, ein Kalender- oder Uhr-Widget): es erscheint mit seinem eigenen Aussehen in seinen Zellen, rundum mit dem gleichen Abstand zum Zellrand wie ein Widget im Nothing-Launcher; sein Inhalt passt zur Größe (keine abgeschnittene oder winzige Darstellung).
+- [ ] Tippen: Knöpfe im Widget funktionieren (öffnen ihre App bzw. lösen ihre Aktion aus), genau einmal pro Tipp.
+- [ ] Liste: in einem Widget mit Liste (z. B. Kalender-Agenda, Aufgabenliste) lässt sich die Liste hoch und runter scrollen; dabei öffnet sich weder der Drawer noch die Benachrichtigungsleiste, und die Seite wechselt nicht.
+- [ ] Langer Druck auf ein Widget (auch mitten auf eine Liste oder einen Knopf, Finger still halten): das Gerät vibriert, der Bearbeiten-Modus beginnt mit diesem Widget ausgewählt; der Knopf darunter löst beim Loslassen nicht aus. Gleich weiterziehen: das Widget folgt dem Finger und sieht dabei aus wie es selbst (kein grauer Platzhalter), ablegen funktioniert wie bei Apps.
+- [ ] Im Bearbeiten-Modus reagiert kein Widget auf Tipps oder Wischen (Tipp wählt es nur aus); nach `done` funktionieren seine Knöpfe wieder.
+- [ ] Seite wechseln vom Widget aus: auf einem Widget ohne Liste seitlich wischen: die Seite wechselt (nach einem kurzen Stück Weg folgt sie dem Finger). Auf einem Listen-Widget seitlich wischen wechselt ebenfalls die Seite.
+- [ ] Auf einem Widget ohne Liste hochwischen öffnet den Drawer, runterwischen die Benachrichtigungen. Auf einem Listen-Widget scrollt dabei die Liste (Drawer nur von außerhalb des Widgets).
+- [ ] Deinstallieren: die App eines Widgets deinstallieren: das Widget verschwindet von der Fläche (war es das Einzige auf der letzten Seite, auch die Seite). RootD läuft weiter.
+- [ ] Neustart: RootD in den App-Einstellungen beenden („Beenden erzwingen“), dann Home drücken: alle Widgets sind an derselben Stelle und zeigen ihren Inhalt.
+- [ ] App-Update: die App eines Widgets aktualisieren (Play Store): das Widget zeigt danach wieder seinen Inhalt, ohne dass RootD neu gestartet werden muss.
+- [ ] Kaputtes Widget: zeigt ein Widget statt seines Inhalts das Feld `widget unavailable` mit `remove`, läuft RootD weiter; `remove` entfernt es (auch ohne Bearbeiten-Modus), langer Druck darauf startet den Bearbeiten-Modus.
+- [ ] Absturz-Rückfall: `:crash` in der Befehlszeile: der Nothing-Launcher öffnet sich wie in 0.1.1; danach Home: RootD startet frisch und zeigt die Widgets.

@@ -8,3 +8,4 @@ core/IconMask.kt
 core/HomeLayout.kt
 core/PageSwipe.kt
 core/GridDrag.kt
+core/WidgetMath.kt

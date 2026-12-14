@@ -1,0 +1,408 @@
+package org.phioster.rootd.ui.home
+
+import android.annotation.SuppressLint
+import android.appwidget.AppWidgetHostView
+import android.content.Context
+import android.graphics.Canvas
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.util.SizeF
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.math.hypot
+import org.phioster.rootd.core.WidgetDrag
+import org.phioster.rootd.core.WidgetItem
+import org.phioster.rootd.core.spanDp
+import org.phioster.rootd.core.widgetDragStep
+import org.phioster.rootd.data.RootdWidgetHostView
+import org.phioster.rootd.data.WidgetHost
+import org.phioster.rootd.ui.theme.Term
+
+private const val TAG = "WidgetCell"
+
+/**
+ * How a touch that starts on a widget is shared with the home screen's drag detector ([detectHomeDrags]).
+ * The widget's [WidgetFrame] gets the down first and marks it here; the detector then leaves the gesture to
+ * the widget until the frame [released] it (a drag the widget did not claim). Main thread only.
+ */
+class WidgetTouchGate {
+    private var downOnWidget = false
+
+    /** The current widget gesture was handed to the home screen's gestures. */
+    var released = false
+        private set
+
+    internal fun widgetDown() {
+        downOnWidget = true
+        released = false
+    }
+
+    internal fun release() {
+        released = true
+    }
+
+    /** Whether the gesture whose down is being handled began on a widget; clears the mark. */
+    fun takeDown(): Boolean = downOnWidget.also { downOnWidget = false }
+}
+
+/**
+ * The widget views of the home screen, one [WidgetFrame] per widget id, kept across recompositions and
+ * across the places one widget is drawn (its cell, the edit mode's drag overlay): never two views for one id.
+ * A frame goes when its id leaves the layout ([retain]); a failed one is made anew when a provider changes.
+ */
+@Stable
+class WidgetViews internal constructor(private val host: WidgetHost) {
+    val gate = WidgetTouchGate()
+    private val frames = HashMap<Int, WidgetFrame>()
+
+    /** Bumped when frames were dropped to be made anew. */
+    internal var revision by mutableIntStateOf(0)
+        private set
+
+    internal fun frame(context: Context, widgetId: Int): WidgetFrame = frames.getOrPut(widgetId) {
+        WidgetFrame(context, gate).also { it.attach(host.createView(context, widgetId)) }
+    }
+
+    internal fun retain(ids: Set<Int>) {
+        val gone = frames.keys.filter { it !in ids }
+        for (id in gone) frames.remove(id)?.dispose()
+    }
+
+    /** A provider changed: cells that show `widget unavailable` try again. */
+    internal fun retryFailed() {
+        val failed = frames.filterValues { it.broken }.keys
+        if (failed.isEmpty()) return
+        for (id in failed) frames.remove(id)?.dispose()
+        revision++
+    }
+
+    internal fun clear() {
+        frames.values.forEach { it.dispose() }
+        frames.clear()
+    }
+}
+
+@Composable
+fun rememberWidgetViews(host: WidgetHost): WidgetViews {
+    val views = remember(host) { WidgetViews(host) }
+    LaunchedEffect(views) { host.providerChanges.collect { views.retryFailed() } }
+    DisposableEffect(views) { onDispose { views.clear() } }
+    return views
+}
+
+/**
+ * One widget in its cell (the span less the inset, as laid out by [GridItemBody]): the provider's own view,
+ * with its size told to the provider in dp whenever it changes. In normal mode the widget gets its touches;
+ * a long press on it calls [onLongPress] (the edit mode), a drag it does not claim goes to the home screen
+ * (see [WidgetFrame]). In the edit mode ([editMode]) it gets no touch at all. A widget whose provider is
+ * gone or that throws shows `widget unavailable` with `remove` ([onRemove]) instead.
+ */
+@Composable
+fun WidgetCell(
+    item: WidgetItem,
+    views: WidgetViews,
+    metrics: GridMetrics,
+    editMode: Boolean,
+    onLongPress: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val context = LocalContext.current
+    val frame = remember(item.widgetId, views.revision) { views.frame(context, item.widgetId) }
+    if (frame.broken) {
+        WidgetUnavailable(onRemove)
+        return
+    }
+    val density = LocalDensity.current.density
+    val cellDp = metrics.cellPx / density
+    val insetDp = metrics.insetPx / density
+    val widthDp = spanDp(item.spanX, cellDp, insetDp)
+    val heightDp = spanDp(item.spanY, cellDp, insetDp)
+    val latestLongPress by rememberUpdatedState(onLongPress)
+    key(frame) {
+        AndroidView(
+            factory = { frame.takeFromParent() },
+            modifier = Modifier.fillMaxSize(),
+            update = { f ->
+                f.editMode = editMode
+                f.onLongPress = { latestLongPress() }
+                f.reportSize(widthDp, heightDp)
+            },
+        )
+    }
+}
+
+/** A widget that cannot be shown: a filled panel with `widget unavailable` and `remove` (also outside the edit mode). */
+@Composable
+private fun WidgetUnavailable(onRemove: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .border(1.dp, Term.InkFaint, RectangleShape)
+            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+            .padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "widget unavailable",
+            color = Term.InkDim,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Box(
+            Modifier
+                .border(1.dp, Term.Ink, RectangleShape)
+                .clickable(onClick = onRemove)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            Text("remove", color = Term.Ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * Holds one widget's [AppWidgetHostView] and stands between it and the touches and frames Compose gives it.
+ *
+ * Touch, normal mode: every gesture that goes down here is taken (so Compose keeps sending it) and passed
+ * to the widget, while this frame watches it in [dispatchTouchEvent] (not only in onInterceptTouchEvent,
+ * which Android skips once a child disallowed intercepting and while no child holds the touch):
+ * - held still for the long-press timeout: the widget's touch is cancelled and [onLongPress] runs;
+ * - moved past the touch slop: no long press; a child that claimed the gesture (requestDisallowIntercept-
+ *   TouchEvent, a list scrolling) keeps it; otherwise, past twice the slop and one more move for the
+ *   child, the widget's touch is cancelled and the gesture handed to the home screen through
+ *   [WidgetTouchGate.release] (see [widgetDragStep]).
+ * Edit mode: nothing reaches the widget, and the down is not taken, so Compose's edit gestures own it.
+ *
+ * Failures: measuring, laying out, drawing or touching the widget that throws marks the frame [broken]
+ * (the cell then shows `widget unavailable`); so does the widget's own error view, until a good update.
+ */
+@SuppressLint("ViewConstructor")
+internal class WidgetFrame(context: Context, private val gate: WidgetTouchGate) : FrameLayout(context) {
+    var broken by mutableStateOf(false)
+        private set
+
+    var onLongPress: () -> Unit = {}
+
+    var editMode = false
+        set(value) {
+            if (value && !field && (phase == Phase.Watching || phase == Phase.ChildOwns)) takeAway(release = false)
+            field = value
+        }
+
+    private var hostView: AppWidgetHostView? = null
+
+    /** Threw while measured, laid out, drawn or touched: stays unavailable until a provider change retries it. */
+    private var crashed = false
+    private val main = Handler(Looper.getMainLooper())
+    private var sizeDp: SizeF? = null
+
+    private enum class Phase { Idle, Watching, ChildOwns, TakenAway }
+
+    private var phase = Phase.Idle
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private var childClaimed = false
+    private var graced = false
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    private val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
+    private val longPress = Runnable {
+        if (phase == Phase.Watching && !editMode && !crashed) {
+            takeAway(release = false)
+            onLongPress()
+        }
+    }
+
+    fun attach(view: AppWidgetHostView?) {
+        if (view == null) {
+            broken = true
+            return
+        }
+        hostView = view
+        (view.parent as? ViewGroup)?.removeView(view)
+        addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (view is RootdWidgetHostView) {
+            view.onFailedChange = { failed -> broken = failed || crashed }
+            if (view.failed) broken = true
+        }
+    }
+
+    /** Off whatever holds it now (the cell or the drag overlay), for the one about to show it. */
+    fun takeFromParent(): WidgetFrame {
+        (parent as? ViewGroup)?.removeView(this)
+        return this
+    }
+
+    /** Tells the provider the size it is shown at, in dp; only when it changed and is known. */
+    fun reportSize(widthDp: Float, heightDp: Float) {
+        if (widthDp <= 0f || heightDp <= 0f) return
+        val size = SizeF(widthDp, heightDp)
+        if (size == sizeDp) return
+        val view = hostView ?: return
+        sizeDp = size
+        runCatching { view.updateAppWidgetSize(Bundle(), listOf(size)) }
+            .onFailure { Log.w(TAG, "could not report the size of widget ${view.appWidgetId}", it) }
+    }
+
+    fun dispose() {
+        removeCallbacks(longPress)
+        main.removeCallbacksAndMessages(null)
+        (hostView as? RootdWidgetHostView)?.onFailedChange = null
+        hostView = null
+        removeAllViews()
+        (parent as? ViewGroup)?.removeView(this)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val action = ev.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
+            endGesture()
+            // Edit mode or nothing to show: not taken, the widget sees nothing, Compose's gestures decide.
+            if (editMode || broken || crashed) return false
+            phase = Phase.Watching
+            downX = ev.x
+            downY = ev.y
+            downTime = ev.downTime
+            gate.widgetDown()
+            postDelayed(longPress, longPressMs)
+        } else if (action == MotionEvent.ACTION_MOVE && phase == Phase.Watching) {
+            val distance = hypot(ev.x - downX, ev.y - downY)
+            when (widgetDragStep(distance, slop, childClaimed, graced)) {
+                WidgetDrag.Wait -> if (distance > slop) removeCallbacks(longPress)
+                WidgetDrag.ChildOwns -> {
+                    removeCallbacks(longPress)
+                    phase = Phase.ChildOwns
+                }
+                WidgetDrag.Grace -> {
+                    removeCallbacks(longPress)
+                    graced = true
+                }
+                WidgetDrag.Release -> takeAway(release = true)
+            }
+        }
+        val handled = when (phase) {
+            Phase.Idle -> false
+            Phase.TakenAway -> true
+            Phase.Watching, Phase.ChildOwns -> try {
+                super.dispatchTouchEvent(ev)
+            } catch (e: Exception) {
+                fail("touch", e)
+                true
+            }
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) endGesture()
+        return handled
+    }
+
+    /** Takes every touch it is given while a gesture is watched, so Compose keeps sending the rest of it. */
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean = phase != Phase.Idle
+
+    override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+        if (disallowIntercept && phase == Phase.Watching) childClaimed = true
+        // Up to Compose too: from now on it sends the moves to this view before its own gestures see them.
+        super.requestDisallowInterceptTouchEvent(disallowIntercept)
+    }
+
+    /** The widget loses the gesture (a cancel, so a pressed button does not click); with [release] the home screen gets it. */
+    private fun takeAway(release: Boolean) {
+        removeCallbacks(longPress)
+        phase = Phase.TakenAway
+        if (release) gate.release()
+        val cancel = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, downX, downY, 0)
+        try {
+            super.dispatchTouchEvent(cancel)
+        } catch (e: Exception) {
+            fail("touch", e)
+        } finally {
+            cancel.recycle()
+        }
+    }
+
+    private fun endGesture() {
+        removeCallbacks(longPress)
+        phase = Phase.Idle
+        childClaimed = false
+        graced = false
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (!crashed) {
+            try {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                return
+            } catch (e: Exception) {
+                fail("measure", e)
+            }
+        }
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        if (crashed) return
+        try {
+            super.onLayout(changed, left, top, right, bottom)
+        } catch (e: Exception) {
+            fail("lay out", e)
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (crashed) return
+        val save = canvas.save()
+        try {
+            super.dispatchDraw(canvas)
+        } catch (e: Exception) {
+            fail("draw", e)
+        } finally {
+            canvas.restoreToCount(save)
+        }
+    }
+
+    /**
+     * Stops measuring, laying out and drawing the widget at once; the cell switches to `widget unavailable`
+     * a moment later (the state change is posted, never made inside Compose's own measure or draw).
+     */
+    private fun fail(what: String, e: Exception) {
+        Log.w(TAG, "widget ${hostView?.appWidgetId} failed to $what", e)
+        crashed = true
+        main.post { broken = true }
+    }
+}

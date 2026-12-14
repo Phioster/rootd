@@ -20,6 +20,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Widget providers (receivers of this action): the widget host lists them, also those of apps
+             without a launcher entry. Binding needs no permission here: it goes through the system's
+             consent dialog (ACTION_APPWIDGET_BIND). -->
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent>
     </queries>
 
     <application

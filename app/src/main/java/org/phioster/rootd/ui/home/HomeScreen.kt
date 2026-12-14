@@ -46,6 +46,9 @@ import kotlinx.coroutines.delay
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
+import org.phioster.rootd.core.GridItem
+import org.phioster.rootd.core.WidgetItem
+import org.phioster.rootd.core.widgetIds
 import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.moveDockTo
 import org.phioster.rootd.core.remove
@@ -171,6 +174,23 @@ fun HomeScreen(
     val edit = rememberEditState()
     val editGestures = rememberEditMode(edit, editOpen, pages, layout, layoutStore)
     val haptic = LocalHapticFeedback.current
+    val onItemLongPress: (GridItem) -> Unit = { item ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        edit.enter(item.id)
+        setEditOpen(true)
+    }
+    // The widgets' views (WidgetCell.kt): one per widget id, dropped when the id leaves the layout. Removing
+    // a widget gives its id back in RootdApp (on the layout's removals), not here.
+    val widgetViews = rememberWidgetViews(app.widgetHost)
+    LaunchedEffect(layout) { widgetViews.retain(widgetIds(layout)) }
+    val widget: @Composable (WidgetItem) -> Unit = { item ->
+        WidgetCell(
+            item, widgetViews, pages.metrics,
+            editMode = edit.active,
+            onLongPress = { if (!edit.active) onItemLongPress(item) },
+            onRemove = { layoutStore.update { it.remove(item.id) } },
+        )
+    }
 
     // Under the drawer and the settings only the wallpaper may show. Under the drawer the home content fades
     // with the drawer's position (half up, half faded), so it never lags behind the finger; under the settings
@@ -225,7 +245,7 @@ fun HomeScreen(
                 // Sideways: the pages (see detectHomeDrags for how the axis is chosen). Up: the drawer rises
                 // with the finger from the first pixel past the touch slop. Down: the notification shade, once
                 // past the threshold. The direction is fixed by the first move.
-                .pointerInput(thresholdPx, openPx, openFlingPx, pageSwipe) {
+                .pointerInput(thresholdPx, openPx, openFlingPx, pageSwipe, widgetViews) {
                     val tracker = VelocityTracker()
                     var drawerDrag = false
                     var decided = false
@@ -233,6 +253,7 @@ fun HomeScreen(
                     var fired = false
                     var paging = false
                     detectHomeDrags(
+                        gate = widgetViews.gate,
                         onStart = { axis ->
                             if (axis == DragAxis.Horizontal) {
                                 paging = !overlayOpen
@@ -302,11 +323,8 @@ fun HomeScreen(
                 tintIcons = settings.tintIcons,
                 onLaunch = launchApp,
                 modifier = editGestures,
-                onItemLongPress = { item ->
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    edit.enter(item.id)
-                    setEditOpen(true)
-                },
+                widget = widget,
+                onItemLongPress = onItemLongPress,
                 editLook = edit.look(),
                 pageUnderlay = { page -> if (edit.active) EditGridLines(page, pages.metrics, edit.target) },
                 statusTiles = { modifier ->
@@ -374,7 +392,7 @@ fun HomeScreen(
                     )
                 }
             }
-            EditDragOverlay(edit, pages.metrics, { appsByKey[it] }, app.iconCache, settings.tintIcons)
+            EditDragOverlay(edit, pages.metrics, { appsByKey[it] }, app.iconCache, settings.tintIcons, widget)
         }
 
         // Composed while it is open or any part of it shows (rising with a swipe, settling, closing).

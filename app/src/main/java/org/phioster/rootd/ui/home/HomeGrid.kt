@@ -1,7 +1,6 @@
 package org.phioster.rootd.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -254,6 +251,7 @@ fun HomePager(
     onLaunch: (AppEntry) -> Unit,
     statusTiles: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    widget: @Composable (WidgetItem) -> Unit,
     onItemLongPress: ((GridItem) -> Unit)? = null,
     editLook: GridEditLook? = null,
     pageUnderlay: @Composable BoxScope.(page: Int) -> Unit = {},
@@ -269,7 +267,7 @@ fun HomePager(
             if (page == 0) statusTiles(Modifier.align(Alignment.TopStart))
             this.pageUnderlay(page)
             HomeGridPage(
-                page, layout, metrics, appFor, icons, tintIcons, onLaunch,
+                page, layout, metrics, appFor, icons, tintIcons, onLaunch, widget,
                 onItemLongPress = onItemLongPress,
                 editLook = editLook,
             )
@@ -290,7 +288,8 @@ class GridEditLook(
 internal val SelectedOutline = 2.dp
 
 /**
- * The items of one page at their cells (see [GridItemBody]). A tap on an app launches it. [onItemLongPress]
+ * The items of one page at their cells (see [GridItemBody]), a widget drawn by [widget]. A tap on an app
+ * launches it. [onItemLongPress]
  * is the hook for the edit mode; null, a long press on an item does nothing: no launch on release, no
  * haptic, and never the home menu (the item takes the press). In the edit mode ([editLook] set) the edit
  * mode's gesture takes every touch on an item before it gets here.
@@ -304,10 +303,10 @@ fun HomeGridPage(
     icons: IconCache,
     tintIcons: Boolean,
     onLaunch: (AppEntry) -> Unit,
+    widget: @Composable (WidgetItem) -> Unit,
     modifier: Modifier = Modifier,
     onItemLongPress: ((GridItem) -> Unit)? = null,
     editLook: GridEditLook? = null,
-    widget: @Composable (WidgetItem) -> Unit = { WidgetPlaceholder() },
 ) {
     val top = metrics.topPx(page)
     Box(modifier.fillMaxSize()) {
@@ -338,7 +337,7 @@ fun HomeGridPage(
 /**
  * One item at its span's size (placed by [modifier]). An app: a filled 60 dp tile with its icon and name,
  * centred in its cell ([app] null while the app list loads: an empty tile). A widget: [widget] inside its
- * span, inset on every side (until the widget host exists, a placeholder). [selected]: a 2 dp accent
+ * span, inset on every side (a widget's own view takes its touches first, see [WidgetCell]). [selected]: a 2 dp accent
  * outline around the tile's cell or the widget, and on a widget [resizeHandles] on top of it.
  */
 @Composable
@@ -396,32 +395,27 @@ private fun Modifier.itemPress(onTap: () -> Unit, onLongPress: () -> Unit): Modi
     }
 }
 
-/** Stands in for a widget until the widget host draws it. */
-@Composable
-fun WidgetPlaceholder() {
-    Box(
-        Modifier.fillMaxSize().background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("widget", color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
 /**
  * The home screen's one drag detector, in the Main pass (so children that consume a gesture, like a lifted
  * dock tile, keep it). Waits until the finger has moved past the touch slop in any direction; the larger
  * component of that move fixes the axis for the whole gesture (a diagonal drag goes to whichever axis led
  * at that moment, the other component is ignored from then on). From then on every move is consumed, which
  * cancels taps and long presses underneath. A gesture whose moves a child consumes before the slop is left
- * alone; one a child takes over later ends in [onCancel].
+ * alone; one a child takes over later ends in [onCancel]. A gesture that went down on a widget ([gate]) is
+ * the widget's: its moves are only counted until the widget's frame hands it over ([WidgetTouchGate.released],
+ * a drag the widget did not claim); then the axis is chosen from the whole move since the down, as usual.
+ * A widget that claims the drag (a list scrolling) has Compose consume its moves, which ends it here.
  */
 internal suspend fun PointerInputScope.detectHomeDrags(
+    gate: WidgetTouchGate?,
     onStart: (DragAxis) -> Unit,
     onDrag: (axis: DragAxis, change: PointerInputChange, delta: Offset) -> Unit,
     onEnd: (DragAxis) -> Unit,
     onCancel: (DragAxis) -> Unit,
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
+    // Read in the Main pass of the down: the widget's frame got the down in the Initial pass before.
+    val onWidget = gate?.takeDown() == true
     val slop = viewConfiguration.touchSlop
     var total = Offset.Zero
     var axis: DragAxis? = null
@@ -429,6 +423,7 @@ internal suspend fun PointerInputScope.detectHomeDrags(
         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
         if (!change.pressed || change.isConsumed) return@awaitEachGesture
         total += change.positionChange()
+        if (onWidget && gate?.released != true) continue
         val a = dragAxis(total.x, total.y, slop) ?: continue
         axis = a
         change.consume()
