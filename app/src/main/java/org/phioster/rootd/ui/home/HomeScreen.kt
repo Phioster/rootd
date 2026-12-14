@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -134,7 +135,10 @@ fun HomeScreen(
         label = "home content",
     )
 
-    Box(Modifier.fillMaxSize()) {
+    // The root takes the window's initial focus. Without it Android hands the focus to the first focusable
+    // child, the prompt's text field, whenever the window is focused outside touch mode (after a restart, a
+    // key press), and the keyboard opens by itself.
+    Box(Modifier.fillMaxSize().focusable()) {
         Box(
             Modifier
                 .fillMaxSize()
