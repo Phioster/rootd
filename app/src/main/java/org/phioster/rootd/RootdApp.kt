@@ -11,6 +11,7 @@ import android.util.Log
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -29,10 +30,12 @@ import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.data.SettingsStore
 import org.phioster.rootd.data.StatusSource
 import org.phioster.rootd.data.TermuxBridge
+import org.phioster.rootd.data.TermuxResults
 import org.phioster.rootd.data.WeatherRepository
 import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
+import org.phioster.rootd.core.healthyRunDue
 import org.phioster.rootd.core.pruneWidgets
 import org.phioster.rootd.core.rankApps
 import org.phioster.rootd.core.uninstalledWidgetIds
@@ -76,15 +79,32 @@ class RootdApp : Application() {
     private val startedActivities = AtomicInteger(0)
     private val creatingActivities = AtomicInteger(0)
 
+    /**
+     * When this process created its first activity (elapsedRealtime), [NO_ACTIVITY] until then. The crash guard
+     * measures from it, not from process start: a process Android started only for Termux's late answer (the
+     * receiver) does no guard bookkeeping until an activity of its own is created (C1).
+     */
+    private val firstActivityAt = AtomicLong(NO_ACTIVITY)
+
     override fun onCreate() {
         super.onCreate()
         // First, so that any failure after this still reaches the crash fallback.
-        CrashHandler.install(this, SystemClock.elapsedRealtime()) {
-            startedActivities.get() > 0 || creatingActivities.get() > 0
-        }
+        CrashHandler.install(
+            this,
+            firstActivityAtMs = { firstActivityAt.get().takeIf { it != NO_ACTIVITY } },
+            inForeground = { startedActivities.get() > 0 || creatingActivities.get() > 0 },
+            cancelPending = { TermuxResults.cancelPending() },
+        )
         registerActivityLifecycleCallbacks(ForegroundTracker())
+    }
+
+    /** At the first activity creation of this process: the healthy-run reset, a quick-crash window later. */
+    private fun firstActivityCreated() {
+        val at = SystemClock.elapsedRealtime()
+        if (!firstActivityAt.compareAndSet(NO_ACTIVITY, at)) return
         Handler(mainLooper).postDelayed({
             runCatching {
+                if (!healthyRunDue(at, SystemClock.elapsedRealtime())) return@runCatching
                 val state = readCrashState(this)
                 if (state.quickCrashes != 0) saveCrashState(this, afterHealthyRun(state))
             }
@@ -206,6 +226,7 @@ class RootdApp : Application() {
     private inner class ForegroundTracker : ActivityLifecycleCallbacks {
         override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
             creatingActivities.incrementAndGet()
+            firstActivityCreated()
         }
         override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
             creatingActivities.decrementAndGet()
@@ -221,5 +242,9 @@ class RootdApp : Application() {
         override fun onActivityPaused(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
         override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+
+    private companion object {
+        const val NO_ACTIVITY = -1L
     }
 }

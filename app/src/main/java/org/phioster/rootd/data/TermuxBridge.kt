@@ -37,6 +37,7 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
                 Intent(app, TermuxResultReceiver::class.java).setData(Uri.parse(termuxResultUri(TermuxResults.token, id))),
                 PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_MUTABLE, // Termux fills in the result
             )
+            TermuxResults.pending[id] = pending
             val sent = startService(commandIntent(args, background = true).putExtra(EXTRA_PENDING_INTENT, pending))
             if (sent != null) return sent
             // A result that comes after this is dropped: the number is no longer in the table.
@@ -49,6 +50,7 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
             return notSent(e)
         } finally {
             TermuxResults.table.remove(id)
+            TermuxResults.pending.remove(id)
             runCatching { pending?.cancel() }
         }
     }

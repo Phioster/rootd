@@ -1,10 +1,12 @@
 package org.phioster.rootd.data
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import org.phioster.rootd.core.ResultTable
 import org.phioster.rootd.core.TermuxOutcome
 import org.phioster.rootd.core.termuxResultId
@@ -13,6 +15,18 @@ import org.phioster.rootd.core.termuxResultId
 internal object TermuxResults {
     val token: String = UUID.randomUUID().toString().replace("-", "")
     val table = ResultTable<TermuxOutcome>()
+
+    /** The result `PendingIntent`s handed to Termux and not yet answered or given up, by request number. */
+    val pending = ConcurrentHashMap<Int, PendingIntent>()
+
+    /**
+     * Called by the crash handler: withdraws every result still owed to this process, so Termux's answer cannot
+     * start a fresh RootD process for the receiver after this one died (C1). Never throws.
+     */
+    fun cancelPending() {
+        for (p in pending.values) runCatching { p.cancel() }
+        pending.clear()
+    }
 }
 
 /**

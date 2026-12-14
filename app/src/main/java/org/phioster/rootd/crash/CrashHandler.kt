@@ -8,7 +8,7 @@ import android.os.SystemClock
 import java.io.File
 import kotlin.system.exitProcess
 import org.phioster.rootd.core.CrashState
-import org.phioster.rootd.core.afterCrash
+import org.phioster.rootd.core.afterCrashInProcess
 
 private const val PREFS = "crash"
 private const val KEY_QUICK = "quick_crashes"
@@ -73,18 +73,23 @@ object CrashHandler {
      * [inForeground] says whether an activity of ours is on screen or being created; only then is the
      * fallback launcher opened. A crash in the background just records the crash and ends the process,
      * so it never pulls the user out of the app they are using.
+     * [firstActivityAtMs]: the process's first activity creation (elapsedRealtime), null while none was created;
+     * the quick-crash window is measured from it, and a process without one does no bookkeeping
+     * ([afterCrashInProcess]). [cancelPending] withdraws the answers still owed to this process (Termux's
+     * result PendingIntents), so none of them starts a fresh process after this one died.
      */
-    fun install(app: Application, startedAtMs: Long, inForeground: () -> Boolean) {
+    fun install(app: Application, firstActivityAtMs: () -> Long?, inForeground: () -> Boolean, cancelPending: () -> Unit) {
         this.app = app
         Thread.setDefaultUncaughtExceptionHandler { _, error ->
             runCatching {
-                val state = afterCrash(readCrashState(app), startedAtMs, SystemClock.elapsedRealtime())
-                saveCrashState(app, state)
+                val state = afterCrashInProcess(readCrashState(app), firstActivityAtMs(), SystemClock.elapsedRealtime())
+                if (state != null) saveCrashState(app, state)
             }
             runCatching {
                 val bytes = error.stackTraceToString().encodeToByteArray()
                 File(app.filesDir, "last-crash.txt").writeBytes(bytes.copyOf(minOf(bytes.size, MAX_TRACE_BYTES)))
             }
+            runCatching { cancelPending() }
             runCatching { if (inForeground()) launchFallback(app) }
             runCatching { Process.killProcess(Process.myPid()) }
             runCatching { exitProcess(10) }

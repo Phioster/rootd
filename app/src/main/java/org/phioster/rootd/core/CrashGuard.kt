@@ -18,6 +18,18 @@ fun afterCrash(state: CrashState, startedAtMs: Long, crashedAtMs: Long): CrashSt
 
 fun afterHealthyRun(state: CrashState): CrashState = state.copy(quickCrashes = 0)
 
+/**
+ * The guard's clock in a process: it starts at the process's first activity creation ([firstActivityAtMs]),
+ * not at process start. A process that never created an activity (Android started it only for a broadcast,
+ * e.g. Termux's late answer) gives null: no bookkeeping at all. Otherwise as [afterCrash].
+ */
+fun afterCrashInProcess(state: CrashState, firstActivityAtMs: Long?, crashedAtMs: Long): CrashState? =
+    firstActivityAtMs?.let { afterCrash(state, it, crashedAtMs) }
+
+/** The healthy-run reset ([afterHealthyRun]) is due only [QUICK_CRASH_WINDOW_MS] after the first activity creation. */
+fun healthyRunDue(firstActivityAtMs: Long?, nowMs: Long): Boolean =
+    firstActivityAtMs != null && nowMs - firstActivityAtMs >= QUICK_CRASH_WINDOW_MS
+
 fun afterRetry(state: CrashState): CrashState = CrashState()
 
 fun decideStart(state: CrashState, fallbackAvailable: Boolean): StartDecision =
