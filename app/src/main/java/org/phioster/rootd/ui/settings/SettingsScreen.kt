@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -17,18 +18,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -94,6 +99,7 @@ fun rememberHomeRole(): HomeRole {
 private const val CRASH_FILE = "last-crash.txt"
 private const val CRASH_MAX_CHARS = 4000
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     settings: RootdSettings,
@@ -247,8 +253,16 @@ fun SettingsScreen(
             },
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
         )
+        // The revealed crash text is scrolled into view, it usually lies below the screen's edge.
+        val crashView = remember { BringIntoViewRequester() }
+        LaunchedEffect(crashText) {
+            if (crashText != null) {
+                withFrameNanos { } // the panel is laid out by then
+                crashView.bringIntoView()
+            }
+        }
         crashText?.let {
-            TermPanel(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            TermPanel(Modifier.fillMaxWidth().padding(top = 6.dp).bringIntoViewRequester(crashView)) {
                 Text(it, color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
             }
         }

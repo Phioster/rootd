@@ -24,7 +24,7 @@ val Mono: FontFamily = FontFamily(
 )
 
 private val LocalPalette = staticCompositionLocalOf { paletteById(DEFAULT_PALETTE_ID) }
-private val LocalTileAlpha = staticCompositionLocalOf { 0.72f }
+private val LocalTileAlpha = staticCompositionLocalOf { 0.86f }
 
 /** Reads the active palette; only usable inside composables. */
 object Term {

@@ -11,7 +11,7 @@
 
 Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlszeile verdrahtet). RootD dafür als Standard-Start-App setzen.
 
-- [ ] Beim ersten normalen Start fragt RootD einmal nach den Berechtigungen (Benachrichtigungen, dann Standort; siehe Task 8), danach nie wieder.
+- [ ] Beim ersten normalen Start fragt RootD einmal nach den Berechtigungen (Android fragt zuerst nach dem Standort, dann nach Benachrichtigungen; siehe Task 8), danach nie wieder.
 - [ ] `:crash` eingeben → der Nothing-Launcher erscheint; Home drücken → RootD startet danach normal.
 - [ ] `:crashloop` eingeben → der Nothing-Launcher erscheint. Home drücken: RootD stürzt sofort wieder ab. Nach dem zweiten schnellen Absturz (innerhalb von 10 s nach Start; der eingetippte zählt nur, wenn RootD da erst kürzer als 10 s lief) leitet jeder Home-Druck sofort zum Nothing-Launcher weiter.
 - [ ] Im Umleitungszustand steht die Benachrichtigung `rootd crashed` mit `[retry rootd]`; Antippen (Aktion oder Benachrichtigung selbst) öffnet RootD direkt, RootD läuft normal, die Benachrichtigung verschwindet, und der nächste Home-Druck öffnet wieder RootD.
@@ -31,7 +31,7 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 
 ## Task 6
 
-- [ ] Auf dem Startbildschirm nach oben wischen: der Drawer fährt von unten ein; `︿ apps` antippen öffnet ihn ebenfalls.
+- [ ] Auf dem Startbildschirm nach oben wischen: der Drawer fährt von unten ein; der Pfeil (Chevron) ganz unten öffnet ihn ebenfalls.
 - [ ] Flüssig durch alle Apps scrollen: Symbole dürfen nachladen, die Liste darf nicht ruckeln.
 - [ ] Suchen: Treffer erscheinen beim Tippen, Enter startet den obersten Treffer; die Tastatur öffnet sich beim Öffnen des Drawers nicht von selbst.
 - [ ] App per Tipp starten: sie öffnet sich, der Drawer ist danach geschlossen.
@@ -44,25 +44,25 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 
 ## Task 7
 
-- [ ] Vier Apps über den Drawer (langer Druck, `[to dock]`) ans Dock legen: sie erscheinen gleichmäßig verteilt als quadratische Felder mit Symbol; bei leerem Dock steht `> dock empty: long-press an app in the drawer`.
-- [ ] Mit belegtem Dock RootD zwangsbeenden und neu öffnen: der Hinweis `> dock empty …` blitzt nicht auf; die Felder stehen sofort (kurz evtl. ohne Symbol), nichts springt.
-- [ ] Tipp auf ein Dock-Symbol startet die App; langer Druck zeigt darunter `[from dock]`, Tipp darauf entfernt sie aus dem Dock.
+- [ ] Vier Apps über den Drawer (langer Druck, `[to dock]`) ans Dock legen: sie erscheinen gleichmäßig verteilt als quadratische Felder mit Symbol; bei leerem Dock wird nichts angezeigt (kein Hinweistext).
+- [ ] Mit belegtem Dock RootD zwangsbeenden und neu öffnen: das Dock verschwindet nicht kurz; die Felder stehen sofort (kurz evtl. ohne Symbol), nichts springt.
+- [ ] Tipp auf ein Dock-Symbol startet die App; langer Druck zeigt darunter ein kleines Feld `> <app> [from dock]`, Tipp darauf entfernt sie aus dem Dock.
 - [ ] `spo` in die Befehlszeile tippen: darüber erscheinen bis zu vier Treffer, der erste mit `▸`; Enter öffnet Spotify; ein Tipp auf einen Treffer startet ihn. Danach ist das Feld leer und die Tastatur zu.
 - [ ] `wetter morgen` + Enter öffnet die Websuche (Fallback: Google im Browser).
-- [ ] Die Tastatur verdeckt die Befehlszeile nicht; ohne Eingabe zeigt das Feld `_`.
-- [ ] Ein nicht startbarer Dock- oder Prompt-Treffer zeigt kurz `> app not found`.
+- [ ] Die Tastatur verdeckt die Befehlszeile nicht; ohne Eingabe (und ohne Fokus) zeigt das Feld blass `search or :command`.
+- [ ] Ein nicht startbarer Dock- oder Prompt-Treffer zeigt für 2 s `> app not found` im Feld der Befehlszeile.
 - [ ] `:crash` öffnet den Nothing-Launcher; RootD danach erneut öffnen startet normal. `:crashloop` siehe Task 4 (Rückfall-Prüfungen sind jetzt prüfbar). `:xyz` leert nur das Feld; `:settings` öffnet die Einstellungen (seit Task 9).
 - [ ] Eine versteckte App (`[hide]` im Drawer) lässt sich über die Befehlszeile finden: Name tippen zeigt sie als Treffer, Enter startet sie.
 - [ ] Tastatur offen in der Befehlszeile, dann nach oben wischen: der Drawer öffnet sich ohne offene Tastatur. Text in der Befehlszeile tippen, Home drücken und zurückkehren: Feld leer, keine Tastatur. Text tippen und Home drücken, während RootD vorne ist: Feld leer, Tastatur zu. Ein einzelnes `:` + Enter leert nur das Feld.
 
 ## Task 8
 
-- [ ] Oben unter der Statusleiste stehen die Kacheln `10:34`, `mon 14.12.`, Wetter, `BAT 76%`, `RAM 4.1G`, `SD 61%` in der Reihenfolge der Einstellungen, umbrechend, mit 1-dp-Rahmen und durchscheinender Füllung.
-- [ ] Werte gegen die Systemeinstellungen prüfen: Akku, freier RAM, belegter Speicher; `BAT 76%+` beim Laden.
+- [ ] Oben unter der Statusleiste stehen die Kacheln `time 10:34`, `date mon 14.12`, `weather …`, `battery 76%`, `ram 4.1G`, `storage 61%` (Beschriftung klein oben, Wert darunter) in der Reihenfolge der Einstellungen, im Raster mit drei Spalten, ohne Rahmen, mit gefüllter Fläche (Stand seit der Überarbeitung, siehe unten).
+- [ ] Werte gegen die Systemeinstellungen prüfen: Akku, freier RAM, belegter Speicher; `76%+` in der Akku-Kachel beim Laden.
 - [ ] Die Uhr springt genau zur vollen Minute; nach Home-Drücken und Zurückkehren stimmt sie sofort.
 - [ ] Tipp auf Uhr oder Datum öffnet die Uhr-App (Wecker-Liste), auf Akku die Akkunutzung, auf Speicher die Speichereinstellungen; die RAM-Kachel tut nichts.
 - [ ] Wischen nach oben und unten, die an einer Kachel beginnen, öffnet weiter Drawer und Benachrichtigungen.
-- [ ] Erster normaler Start (Daten löschen oder frisch installieren): Android fragt nacheinander in zwei Dialogen nach Benachrichtigungen und Standort; nach Erlauben erscheint das Wetter innerhalb von etwa einer Minute (`<temp>° <wort>`). Bei späteren Starts kommt keine Anfrage mehr.
+- [ ] Erster normaler Start (Daten löschen oder frisch installieren): Android fragt nacheinander in zwei Dialogen, zuerst nach dem Standort, dann nach Benachrichtigungen; nach Erlauben erscheint das Wetter innerhalb von etwa einer Minute (`<temp>° <wort>`). Bei späteren Starts kommt keine Anfrage mehr.
 - [ ] Standort beim ersten Start verweigern: Wetterkachel zeigt `--°`, nichts hängt; Tipp auf die Kachel fragt erneut, nach Erlauben erscheint das Wetter.
 - [ ] Update von einem früheren Build, bei dem die Benachrichtigung schon gefragt wurde: Standort wird einmalig gefragt.
 - [ ] Flugmodus an und Wetterkachel antippen: `--°` oder der alte Wert, nichts hängt, kein Absturz.
@@ -74,8 +74,32 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] `:settings` in der Befehlszeile öffnet die Einstellungen direkt; Zurück-Taste schließt sie, ohne RootD zu beenden; Home-Taste (bei offenen Einstellungen) schließt sie ebenfalls.
 - [ ] Jede Einstellung ändern: Palette (aktive hervorgehoben), Kacheln ein/aus und `[↑]`/`[↓]`, Deckkraft, Dock-Reihenfolge und `[x]`, Drawer-Icons, versteckte App mit `[show]` zurückholen.
 - [ ] RootD über die Einstellungen der App zwangsbeenden und neu öffnen: alle Änderungen sind erhalten.
-- [ ] Nicht als Start-App gesetzt: Zeile `> rootd is not the home app  [set]` über dem Dock; Tipp darauf (oder `[set as home app]`) öffnet den System-Dialog. Nach Bestätigung verschwindet die Zeile sofort.
+- [ ] Nicht als Start-App gesetzt: über dem Dock steht die Karte `rootd is not your home app yet` (siehe „Startseite (Überarbeitung)“); `set as home` (oder `[set as home app]` in den Einstellungen) öffnet den System-Dialog. Nach Bestätigung verschwindet die Karte sofort.
 - [ ] RootD als Start-App gesetzt: Home-Taste/Geste führt aus jeder App zurück zu RootD, die Übersicht der letzten Apps funktioniert.
 - [ ] Abschnitt `system`: `fallback: <package>` zeigt ein anderes Launcher-Paket (oder rot `fallback: none found`); `[last crash]` zeigt `no crash recorded` bzw. den letzten Absturztext; unten steht `rootd <version>`.
 - [ ] Das `home`-Menü erscheint mittig im freien Bereich (nicht hinter Tastatur oder Dock). Menü öffnen, während die Tastatur oben ist: die Tastatur verschwindet.
-- [ ] Tipp auf `[set]` in der Zeile über dem Dock trifft auch knapp daneben (mindestens 48 dp hohe Fläche).
+- [ ] (entfällt: die Zeile mit `[set]` ist durch die Karte ersetzt.)
+
+## Startseite (Überarbeitung)
+
+Vorlage: Entwurf A („Raster“) in `.superpowers/sdd/2026-12-14-rootd-kern/mockup-home.png`. Mit dem echten, hellen Hintergrundbild prüfen.
+
+- [ ] Gesamteindruck wie Entwurf A: oben die Kacheln, die Mitte bleibt frei, unten Karte (falls sichtbar), Dock, Befehlszeile, Pfeil. Nirgends lose Textzeilen direkt auf dem Hintergrundbild; jeder Text steht auf einer gefüllten dunklen Fläche.
+- [ ] Seitenränder überall 16 dp, Abstände zwischen den Elementen 8 dp; Kacheln, Dock und Befehlszeile schließen links und rechts bündig miteinander ab.
+- [ ] Kacheln: drei gleich breite Spalten, alle gleich hoch (auch die Uhr: nicht größer, nicht fett); oben klein und blasser die Beschriftung (`time`, `date`, `weather`, `battery`, `ram`, `storage`), darunter der Wert ohne Vorsilbe (`13:35`, `mon 14.12`, `8° rain`, `48%`, `4.1G`, `75%`). Keine Rahmen, keine runden Ecken.
+- [ ] Frische Installation (Daten löschen): sechs Kacheln in zwei vollen Reihen, das Datum ist an; Deckkraft in den Einstellungen 0.86. Ein Update über einen alten Build lässt gespeicherte Kacheln und Deckkraft unverändert.
+- [ ] Kacheln ein-/ausschalten: bei z. B. vier Kacheln steht die zweite Reihe linksbündig, die Kacheln bleiben gleich breit. Werte passen in die Kachel (Datum, Wetter wie `-10° storm` notfalls mit `…` gekürzt, nicht umgebrochen).
+- [ ] Deckkraft-Regler ändert Kacheln, Dock-Felder, Befehlszeile und Karte gleichermaßen.
+- [ ] Dock: quadratische Felder (60 dp) ohne Rahmen, Symbole gut sichtbar; das erste Feld bündig am linken, das letzte am rechten Rand, gleichmäßige Lücken. Ein einzelnes Dock-Symbol steht mittig.
+- [ ] Dock leeren (in den Einstellungen alle `[x]`): an seiner Stelle ist nichts, auch kein Leerraum; die Befehlszeile rückt nach unten.
+- [ ] Langer Druck auf ein Dock-Feld: darunter erscheint ein kleines gefülltes Feld `> <app> [from dock]`; Tipp darauf entfernt die App.
+- [ ] Befehlszeile: ein gefülltes Feld, 48 dp hoch, ohne Rahmen; `>` in der Akzentfarbe, dahinter blass `search or :command`. Tipp irgendwo ins Feld öffnet die Tastatur, der Platzhalter verschwindet. Trefferliste darüber im gleichen Stil.
+- [ ] Ein nicht startbarer Treffer zeigt `> app not found` in Rot im Feld der Befehlszeile, 2 s lang, danach wieder den Platzhalter.
+- [ ] Ganz unten nur ein Pfeil nach oben (kein Wort `apps`), mittig; Tipp darauf (auch knapp daneben) öffnet den Drawer.
+- [ ] Solange RootD nicht Start-App ist: über dem Dock die Karte mit Rahmen, `rootd is not your home app yet`, darunter klein `the home button still opens the old launcher`, dann zwei gleich breite Knöpfe `set as home` (gefüllt) und `later` (nur Rahmen). `set as home` öffnet den System-Dialog; nach Bestätigung verschwindet die Karte.
+- [ ] `later` antippen: die Karte verschwindet und kommt auch nach Neustart von RootD nicht wieder; `[set as home app]` in den Einstellungen bleibt.
+- [ ] Alle neun Paletten durchschalten: Kacheln, Dock, Befehlszeile, Pfeil und Karte nehmen jeweils Akzent- und Flächenfarbe der Palette an; nirgends bleibt Grün hängen.
+- [ ] Drawer öffnen: hinter der Suchzeile und der Liste ist von Kacheln und Dock nichts mehr lesbar; das Hintergrundbild darf schwach durchschimmern.
+- [ ] Verhalten unverändert: Wischen nach oben/unten, das auf einer Kachel, einem Dock-Feld oder der Karte beginnt, öffnet Drawer bzw. Benachrichtigungen; langer Druck auf eine freie Stelle öffnet das Menü `home`; Home leert die Befehlszeile; die Tastatur verdeckt die Befehlszeile nicht; nichts liegt unter Statusleiste oder Navigationsleiste.
+- [ ] Kaltstart mit belegtem Dock (RootD zwangsbeenden, neu öffnen): die Dock-Felder stehen sofort (kurz evtl. ohne Symbol), nichts springt.
+- [ ] Einstellungen: `[last crash]` antippen scrollt so weit, dass der aufgeklappte Text sichtbar ist.

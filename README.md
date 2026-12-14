@@ -11,14 +11,15 @@ alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe er
 Version 0.1.0 ist im Code vollständig, aber noch nicht am Gerät abgenommen. Die offenen Prüfpunkte
 stehen in `docs/device-checks.md`.
 
-- Statuskacheln: Uhr, Datum, Wetter (Open-Meteo, grober Standort), Akku, RAM, Speicher; Reihenfolge und Deckkraft einstellbar
-- Dock mit bis zu fünf Apps
+- Statuskacheln im Raster mit drei Spalten: Uhr, Datum, Wetter (Open-Meteo, grober Standort), Akku, RAM, Speicher; Reihenfolge und Deckkraft einstellbar
+- Dock mit bis zu fünf Apps; leeres Dock wird nicht angezeigt
 - Befehlszeile: App-Suche, sonst Websuche; dazu `:settings`, `:crash` und `:crashloop` (die beiden letzten nur zum Testen des Absturzschutzes)
-- App-Drawer: Wischen nach oben oder `︿ apps`; je App Info, Deinstallieren, Dock, Verbergen
+- App-Drawer: Wischen nach oben oder Tipp auf den Pfeil ganz unten; je App Info, Deinstallieren, Dock, Verbergen
 - Homemenü per langem Druck: Einstellungen und Hintergrundbild
 - Neun Farbschemas
 - Einstellungen: Schema, Kacheln, Dock, Drawer-Symbole, verborgene Apps, Standard-Start-App, letzter Absturz
-- Alle Berechtigungen (Benachrichtigungen, Standort) werden beim ersten Start einmalig abgefragt
+- Hinweiskarte, solange RootD nicht Start-App ist (`set as home` / `later`)
+- Alle Berechtigungen werden beim ersten Start einmalig abgefragt (Android fragt zuerst nach dem Standort, dann nach Benachrichtigungen)
 
 ## Was folgt
 

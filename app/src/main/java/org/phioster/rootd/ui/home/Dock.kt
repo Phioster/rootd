@@ -3,7 +3,6 @@ package org.phioster.rootd.ui.home
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -31,13 +31,14 @@ import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.ui.theme.Term
 
-private val TileSize = 56.dp
-private val IconSize = 32.dp
+private val TileSize = 60.dp
+private val IconSize = 38.dp
 
 /**
- * One row of dock apps, one slot per dock entry. A null slot (app list still loading) is an empty tile,
- * so the layout does not jump. A tap launches. A long press shows an inline `[from dock]` under the row;
- * tapping that calls [onLongPress] (the confirmed removal), so no dialog is needed.
+ * One row of dock apps, one slot per dock entry, spread over the full width. A null slot (app list
+ * still loading) is an empty tile, so the layout does not jump. No entries at all: nothing is drawn.
+ * A tap launches. A long press shows a small `[from dock]` panel under the row; tapping that calls
+ * [onLongPress] (the confirmed removal), so no dialog is needed.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -48,24 +49,17 @@ fun Dock(
     onLongPress: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (apps.isEmpty()) return
     var confirm by remember { mutableStateOf<AppEntry?>(null) }
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (apps.isEmpty()) {
-            Text(
-                "> dock empty: long-press an app in the drawer",
-                color = Term.InkDim,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            return@Column
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            // First and last tile sit on the margins; a single tile is centred.
+            horizontalArrangement = if (apps.size > 1) Arrangement.SpaceBetween else Arrangement.Center,
+        ) {
             apps.forEach { app ->
-                val tile = Modifier
-                    .size(TileSize)
-                    .border(1.dp, Term.InkFaint, RectangleShape)
-                    .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+                val tile = Modifier.size(TileSize).background(fill, RectangleShape)
                 if (app == null) {
                     Box(tile)
                 } else {
@@ -82,16 +76,23 @@ fun Dock(
             }
         }
         confirm?.takeIf { it in apps }?.let { app ->
-            Text(
-                "> ${app.displayName} [from dock]",
-                color = Term.Ink,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .background(fill, RectangleShape)
                     .clickable { confirm = null; onLongPress(app) }
-                    .padding(vertical = 8.dp, horizontal = 2.dp),
-            )
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "> ${app.displayName} [from dock]",
+                    color = Term.Ink,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

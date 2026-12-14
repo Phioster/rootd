@@ -124,7 +124,8 @@ fun AppDrawer(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Term.Background.copy(alpha = 0.92f))
+            // Opaque enough that nothing of the home screen is readable behind; the wallpaper may still tint.
+            .background(Term.Background.copy(alpha = 0.96f))
             // Swallows touches so nothing underneath the drawer reacts to them.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .systemBarsPadding()

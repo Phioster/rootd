@@ -6,11 +6,13 @@ import android.provider.AlarmClock
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,16 +20,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.phioster.rootd.core.TileId
+import org.phioster.rootd.core.tileLabel
 import org.phioster.rootd.data.StatusSnapshot
 import org.phioster.rootd.ui.theme.Term
 
+private const val COLUMNS = 3
+private val TileHeight = 62.dp
+private val Gap = 8.dp
+
 /**
- * The status tiles in the order of [tiles]. [onWeatherTap] handles the weather tile
- * (permission request or refresh); the other tiles open system screens.
+ * The status tiles in the order of [tiles], as a grid of three equal columns; a short last row stays
+ * left-aligned. [onWeatherTap] handles the weather tile (permission request or refresh); the other
+ * tiles open system screens.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatusRow(
     snapshot: StatusSnapshot,
@@ -36,37 +46,57 @@ fun StatusRow(
     onWeatherTap: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        for (id in tiles) {
-            when (id) {
-                TileId.CLOCK -> Tile(snapshot.clock, big = true) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
-                TileId.DATE -> Tile(snapshot.date) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
-                TileId.WEATHER -> Tile(snapshot.weather, onClick = onWeatherTap)
-                TileId.BATTERY -> Tile(snapshot.battery) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
-                TileId.RAM -> Tile(snapshot.ram, onClick = null)
-                TileId.STORAGE -> Tile(snapshot.storage) { open(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
+        tiles.chunked(COLUMNS).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                row.forEach { id ->
+                    val cell = Modifier.weight(1f)
+                    when (id) {
+                        TileId.CLOCK -> Tile(id, snapshot.clock, cell) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+                        TileId.DATE -> Tile(id, snapshot.date, cell) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+                        TileId.WEATHER -> Tile(id, snapshot.weather, cell, onClick = onWeatherTap)
+                        TileId.BATTERY -> Tile(id, snapshot.battery, cell) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
+                        TileId.RAM -> Tile(id, snapshot.ram, cell, onClick = null)
+                        TileId.STORAGE -> Tile(id, snapshot.storage, cell) {
+                            open(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+                        }
+                    }
+                }
+                repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
+/** Label on top, value below; filled with the surface colour at the tile opacity, no border. */
 @Composable
-private fun Tile(text: String, big: Boolean = false, onClick: (() -> Unit)?) {
-    val base = Modifier
-        .border(1.dp, Term.InkFaint, RectangleShape)
+private fun Tile(id: TileId, value: String, modifier: Modifier, onClick: (() -> Unit)?) {
+    val base = modifier
+        .height(TileHeight)
         .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
-    Text(
-        text,
-        color = Term.Ink,
-        style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-        maxLines = 1,
-        modifier = (if (onClick != null) base.clickable(onClick = onClick) else base)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-    )
+    Column(
+        (if (onClick != null) base.clickable(onClick = onClick) else base).padding(10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            tileLabel(id),
+            color = Term.Ink.copy(alpha = 0.70f),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            value,
+            color = Term.Ink,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 18.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Normal,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 private fun open(context: Context, intent: Intent) {

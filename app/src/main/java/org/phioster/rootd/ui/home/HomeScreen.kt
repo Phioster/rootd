@@ -16,21 +16,19 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,9 +40,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.phioster.rootd.RootdApp
@@ -64,7 +66,7 @@ private val SwipeThreshold = 64.dp
 private const val DRAWER_ANIM_MS = 180
 private const val NOT_FOUND_MS = 2000L
 
-/** First version of the home screen: swipe up or tap the hint for the drawer. */
+/** The home screen: status tiles on top, the free wallpaper in the middle, card, dock, prompt and drawer handle at the bottom. */
 @Composable
 fun HomeScreen(
     drawerOpen: Boolean,
@@ -154,50 +156,27 @@ fun HomeScreen(
                     snapshot = snap,
                     tiles = settings.tiles,
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp).padding(top = 16.dp),
                     onWeatherTap = onWeatherTap,
                 )
             }
+            // Children that draw nothing (empty dock, no card) take no space and no gap.
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()
-                    .padding(horizontal = 16.dp).padding(bottom = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (showNotFound) {
-                    Text(
-                        "> app not found",
-                        color = Term.Danger,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 6.dp),
+                if (!homeRole.held && !settings.homeCardDismissed) {
+                    HomeAppCard(
+                        onSet = { homeRole.request() },
+                        onLater = { store.update { it.copy(homeCardDismissed = true) } },
                     )
-                }
-                if (!homeRole.held) {
-                    Row(
-                        Modifier.padding(bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "> rootd is not the home app  ",
-                            color = Term.InkDim,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            "[set]",
-                            color = Term.Ink,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier
-                                .clickable { homeRole.request() }
-                                .heightIn(min = 48.dp)
-                                .wrapContentHeight(Alignment.CenterVertically),
-                        )
-                    }
                 }
                 Dock(
                     apps = dockApps,
                     icons = app.iconCache,
                     onLaunch = launchApp,
                     onLongPress = { a -> store.update { it.toggleDock(a.key) } },
-                    modifier = Modifier.padding(bottom = 8.dp),
                 )
                 PromptLine(
                     apps = apps,
@@ -212,16 +191,9 @@ fun HomeScreen(
                     },
                     onCommand = { name -> runPromptCommand(name) { setSettingsOpen(true) } },
                     resetKey = promptResetTick,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    message = if (showNotFound) "app not found" else null,
                 )
-                Text(
-                    "︿ apps",
-                    color = Term.InkDim,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .clickable { setDrawerOpen(true) }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
-                )
+                DrawerHandle(onClick = { setDrawerOpen(true) }, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
 
@@ -257,6 +229,26 @@ fun HomeScreen(
                 onChange = { change -> store.update(change) },
                 onClose = { setSettingsOpen(false) },
             )
+        }
+    }
+}
+
+/** The drawer handle: a chevron drawn with two strokes, on a touch target 48 dp high. */
+@Composable
+private fun DrawerHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = Term.Ink
+    Box(
+        modifier
+            .size(width = 96.dp, height = 48.dp)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "apps" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(width = 24.dp, height = 10.dp)) {
+            val stroke = 2.dp.toPx()
+            val tip = Offset(size.width / 2f, 0f)
+            drawLine(ink, Offset(0f, size.height), tip, strokeWidth = stroke, cap = StrokeCap.Square)
+            drawLine(ink, tip, Offset(size.width, size.height), strokeWidth = stroke, cap = StrokeCap.Square)
         }
     }
 }

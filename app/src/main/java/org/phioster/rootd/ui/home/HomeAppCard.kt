@@ -1,0 +1,80 @@
+package org.phioster.rootd.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.phioster.rootd.ui.theme.Term
+
+private val ButtonHeight = 36.dp
+
+/** Shown above the dock while RootD is not the home app: [onSet] asks for the role, [onLater] hides it for good. */
+@Composable
+fun HomeAppCard(onSet: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
+            .border(1.dp, Term.Ink.copy(alpha = 0.35f), RectangleShape)
+            .padding(12.dp),
+    ) {
+        Text(
+            "rootd is not your home app yet",
+            color = Term.Ink,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "the home button still opens the old launcher",
+            color = Term.InkDim,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 14.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CardButton(
+                "set as home",
+                textColor = Term.Background,
+                modifier = Modifier.weight(1f).background(Term.Ink, RectangleShape),
+                onClick = onSet,
+            )
+            CardButton(
+                "later",
+                textColor = Term.Ink,
+                modifier = Modifier.weight(1f).border(1.dp, Term.Ink, RectangleShape),
+                onClick = onLater,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardButton(label: String, textColor: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(ButtonHeight).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = textColor, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+    }
+}

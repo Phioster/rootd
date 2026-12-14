@@ -9,6 +9,29 @@ class SettingsTest {
         assertEquals(s, decodeSettings(encodeSettings(s)))
     }
 
+    @Test fun roundTripKeepsHomeCardDismissed() {
+        val s = RootdSettings(homeCardDismissed = true)
+        assertEquals(s, decodeSettings(encodeSettings(s)))
+    }
+
+    @Test fun defaultsShowSixTilesAndHomeCard() {
+        val d = RootdSettings()
+        assertEquals(TileId.values().toList(), d.tiles)
+        assertEquals(0.86f, d.tileAlpha)
+        assertEquals(false, d.homeCardDismissed)
+    }
+
+    @Test fun homeCardDismissedIsTolerant() {
+        assertEquals(false, decodeSettings("""{"paletteId":"amber"}""").homeCardDismissed)
+        assertEquals(false, decodeSettings("""{"homeCardDismissed":"yes"}""").homeCardDismissed)
+        assertEquals(true, decodeSettings("""{"homeCardDismissed":true}""").homeCardDismissed)
+    }
+
+    @Test fun savedTilesAndOpacityStayAsSaved() {
+        val s = decodeSettings("""{"tiles":["CLOCK","WEATHER"],"tileAlpha":0.72}""")
+        assertEquals(listOf(TileId.CLOCK, TileId.WEATHER), s.tiles); assertEquals(0.72f, s.tileAlpha)
+    }
+
     @Test fun garbageGivesDefaults() {
         for (t in listOf(null, "", "   ", "{", "[1,2]", "null", "{\"dock\":")) assertEquals(RootdSettings(), decodeSettings(t))
     }
@@ -16,7 +39,7 @@ class SettingsTest {
     @Test fun wrongTypesFallBackPerField() {
         val s = decodeSettings("""{"paletteId":"amber","dock":"oops","tileAlpha":"x","drawerIcons":7,"tiles":["RAM","NOPE"]}""")
         assertEquals("amber", s.paletteId); assertEquals(emptyList<String>(), s.dock)
-        assertEquals(0.72f, s.tileAlpha); assertEquals(true, s.drawerIcons); assertEquals(listOf(TileId.RAM), s.tiles)
+        assertEquals(0.86f, s.tileAlpha); assertEquals(true, s.drawerIcons); assertEquals(listOf(TileId.RAM), s.tiles)
     }
 
     @Test fun clampsAndDedupes() {

@@ -1,10 +1,14 @@
 package org.phioster.rootd.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -20,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -36,10 +42,10 @@ import org.phioster.rootd.core.parseCommand
 import org.phioster.rootd.core.rankApps
 import org.phioster.rootd.core.resolvePrompt
 import org.phioster.rootd.crash.triggerCrash
-import org.phioster.rootd.ui.term.TermPanel
 import org.phioster.rootd.ui.theme.Term
 
 private const val MAX_SUGGESTIONS = 4
+private val PanelHeight = 48.dp
 
 /** The only place that knows the `:commands`; add new ones here. Returns whether the command did something. */
 private fun commandTable(openSettings: () -> Unit): Map<String, () -> Boolean> = mapOf(
@@ -51,6 +57,10 @@ private fun commandTable(openSettings: () -> Unit): Map<String, () -> Boolean> =
 /** Runs the `:command` [name]; false for unknown commands. [openSettings] shows the settings screen. */
 fun runPromptCommand(name: String, openSettings: () -> Unit): Boolean = commandTable(openSettings)[name]?.invoke() ?: false
 
+/**
+ * The prompt: one filled panel (`>` and the field), hits in a filled panel above it. [message], if set,
+ * is shown in the empty field instead of the placeholder (e.g. `app not found`).
+ */
 @Composable
 fun PromptLine(
     apps: List<AppEntry>,
@@ -60,8 +70,10 @@ fun PromptLine(
     hidden: Set<String> = emptySet(),
     active: Boolean = true,
     resetKey: Int = 0,
+    message: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
     val ranked = remember(query, apps, hidden) { rankApps(query, apps, hidden) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -114,10 +126,11 @@ fun PromptLine(
     }
 
     val top = if (query.isBlank() || parseCommand(query) != null) emptyList() else ranked.take(MAX_SUGGESTIONS)
+    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
 
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (top.isNotEmpty()) {
-            TermPanel(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            Column(Modifier.fillMaxWidth().background(fill, RectangleShape).padding(horizontal = 12.dp, vertical = 6.dp)) {
                 top.forEachIndexed { i, app ->
                     Text(
                         (if (i == 0) "▸ " else "  ") + app.displayName,
@@ -133,32 +146,50 @@ fun PromptLine(
                 }
             }
         }
-        TermPanel(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("> ", color = Term.Ink, style = MaterialTheme.typography.bodyLarge)
-                BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Term.Ink),
-                    cursorBrush = SolidColor(Term.Ink),
-                    keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        capitalization = KeyboardCapitalization.None,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { submit() }),
-                    decorationBox = { inner ->
-                        Box {
-                            if (query.isEmpty()) {
-                                Text("_", color = Term.InkDim, style = MaterialTheme.typography.bodyLarge)
+        Row(
+            Modifier.fillMaxWidth().height(PanelHeight).background(fill, RectangleShape).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("> ", color = Term.Ink, style = MaterialTheme.typography.bodyLarge)
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused = it.isFocused },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Term.Ink),
+                cursorBrush = SolidColor(Term.Ink),
+                keyboardOptions = KeyboardOptions(
+                    autoCorrectEnabled = false,
+                    capitalization = KeyboardCapitalization.None,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(onGo = { submit() }),
+                decorationBox = { inner ->
+                    // Fills the panel's height, so a tap anywhere on it reaches the field.
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            when {
+                                // A short-lived message takes the placeholder's place, inside the panel.
+                                message != null -> Text(
+                                    message,
+                                    color = Term.Danger,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                !focused -> Text(
+                                    "search or :command",
+                                    color = Term.Ink.copy(alpha = 0.35f),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
-                            inner()
                         }
-                    },
-                )
-            }
+                        inner()
+                    }
+                },
+            )
         }
     }
 }

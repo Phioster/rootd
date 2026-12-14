@@ -11,9 +11,11 @@ data class RootdSettings(
     val paletteId: String = "matrix",
     val dock: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
-    val tiles: List<TileId> = listOf(TileId.CLOCK, TileId.WEATHER, TileId.BATTERY, TileId.RAM, TileId.STORAGE),
-    val tileAlpha: Float = 0.72f,
+    val tiles: List<TileId> = listOf(TileId.CLOCK, TileId.DATE, TileId.WEATHER, TileId.BATTERY, TileId.RAM, TileId.STORAGE),
+    val tileAlpha: Float = 0.86f,
     val drawerIcons: Boolean = true,
+    /** The "not your home app" card on the home screen was put away with `later`. */
+    val homeCardDismissed: Boolean = false,
 )
 
 fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
@@ -23,6 +25,7 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("tiles", JSONArray(s.tiles.map { it.name }))
     put("tileAlpha", s.tileAlpha.toDouble())
     put("drawerIcons", s.drawerIcons)
+    put("homeCardDismissed", s.homeCardDismissed)
 }.toString()
 
 private fun JSONObject.strings(name: String): List<String>? {
@@ -45,6 +48,7 @@ fun decodeSettings(text: String?): RootdSettings {
             (o.opt("tileAlpha") as? Number)?.toFloat()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
         }.getOrNull() ?: d.tileAlpha,
         drawerIcons = runCatching { o.opt("drawerIcons") as? Boolean }.getOrNull() ?: d.drawerIcons,
+        homeCardDismissed = runCatching { o.opt("homeCardDismissed") as? Boolean }.getOrNull() ?: d.homeCardDismissed,
     )
 }
 

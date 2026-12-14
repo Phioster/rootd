@@ -243,6 +243,19 @@ Ein Bildschirm im Terminal-Stil, erreichbar über langen Druck auf eine freie St
 Farbschema, sichtbare Statuskacheln, Dock-Apps, versteckte Apps, Deckkraft, Symbole im
 Drawer an/aus, Termux-Einrichtung prüfen. [V]
 
+### 7.10 Startseite (überarbeitet 2026-12-14)
+
+Philip hat das Aussehen der ersten Startseite verworfen und Entwurf A („Raster“) gewählt:
+- Wenige gefüllte dunkle Flächen rahmen das Hintergrundbild oben und unten, die Mitte bleibt frei; keine losen Textzeilen auf dem Bild.
+- Ränder 16 dp, Abstände 8 dp, eckig, Flächen in der Flächenfarbe mit der eingestellten Deckkraft (Standard 0.86), ohne Rahmen.
+- Statuskacheln: Raster mit drei gleichen Spalten, alle 62 dp hoch; oben klein die Beschriftung (`time`, `date` …), darunter der Wert ohne Vorsilbe in 18 sp, auch die Uhr nicht größer oder fett. Datum standardmäßig an (sechs Kacheln, zwei Reihen).
+- Dock: quadratische Felder 60 dp über die volle Breite verteilt; leeres Dock zeigt gar nichts.
+- Befehlszeile: ein gefülltes Feld, 48 dp, Platzhalter `search or :command`; `> app not found` erscheint darin statt als eigene Zeile.
+- Drawer-Griff: nur ein gezeichneter Pfeil, das Wort `apps` entfällt.
+- Ist RootD nicht Start-App, steht über dem Dock eine Karte mit `set as home` und `later`; `later` blendet sie dauerhaft aus.
+- Der Drawer deckt die Startseite fast ganz ab (Hintergrund 0.96), damit nichts durchscheint.
+- Terminal-Kennung bleibt: DejaVu Sans Mono, Akzentfarbe der Palette, alle neun Paletten.
+
 ## 8. Technik – meine Festlegungen [V]
 
 - Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
