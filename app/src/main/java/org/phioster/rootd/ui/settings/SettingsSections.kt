@@ -3,9 +3,12 @@ package org.phioster.rootd.ui.settings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -62,6 +65,7 @@ private val BACKGROUND_LABELS = listOf(
 )
 
 /** The palette list, then `background` with its three choices and what they do. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ThemeSection(settings: RootdSettings, onChange: SettingsChange) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -81,13 +85,18 @@ internal fun ThemeSection(settings: RootdSettings, onChange: SettingsChange) {
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
     )
-    // One row, the widths after the labels' lengths, so all three fit side by side.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Each button as wide as its label, never cut; side by side at 420 dp, what does not fit (a larger
+    // system font) wraps onto a second line. 48 dp touch height each.
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         BACKGROUND_LABELS.forEach { (mode, label) ->
             TerminalButton(
                 label = label,
                 onClick = { onChange { it.copy(backgroundMode = mode) } },
-                modifier = Modifier.weight(label.length + 2f),
+                modifier = Modifier.heightIn(min = 48.dp),
                 filled = mode == settings.backgroundMode,
             )
         }

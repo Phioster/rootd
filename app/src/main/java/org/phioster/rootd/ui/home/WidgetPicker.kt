@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.CellSpan
@@ -52,7 +51,7 @@ import org.phioster.rootd.core.widgetCountLabel
 import org.phioster.rootd.core.widgetSections
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.WidgetHost
-import org.phioster.rootd.ui.term.ACCORDION_MS
+import org.phioster.rootd.ui.term.scrollOpenedToTop
 import org.phioster.rootd.ui.term.AccordionBody
 import org.phioster.rootd.ui.term.AccordionGap
 import org.phioster.rootd.ui.term.AccordionRow
@@ -62,8 +61,6 @@ import org.phioster.rootd.ui.theme.Term
 private const val TAG = "WidgetPicker"
 private val Margin = 16.dp
 private val SectionIcon = 28.dp
-private val Gap = AccordionGap
-private const val OPEN_MS = ACCORDION_MS
 
 /**
  * `[+ widget]` (home menu) and `+ widget` (edit panel): every widget of every app, over the whole screen in
@@ -119,11 +116,7 @@ fun WidgetPicker(
         val pkg = open ?: return@LaunchedEffect
         val index = sections?.indexOfFirst { it.packageName == pkg } ?: -1
         if (index < 0) return@LaunchedEffect
-        // Header to the top (after the title item); once more when it has opened, for a row near the end
-        // that could not go up before its entries were there.
-        listState.animateScrollToItem(index + 1)
-        delay(OPEN_MS.toLong())
-        listState.animateScrollToItem(index + 1)
+        listState.scrollOpenedToTop(index + 1) // after the title item
     }
 
     Box(
@@ -138,7 +131,7 @@ fun WidgetPicker(
             Modifier.fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(Margin),
-            verticalArrangement = Arrangement.spacedBy(Gap),
+            verticalArrangement = Arrangement.spacedBy(AccordionGap),
         ) {
             item(key = "title") {
                 Text("widgets", color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
@@ -163,7 +156,10 @@ fun WidgetPicker(
                         open = toggledSection(open, section.packageName)
                     }
                     AccordionBody(visible = isOpen) {
-                        Column(Modifier.padding(top = Gap), verticalArrangement = Arrangement.spacedBy(Gap)) {
+                        Column(
+                            Modifier.padding(top = AccordionGap),
+                            verticalArrangement = Arrangement.spacedBy(AccordionGap),
+                        ) {
                             for (choice in section.choices) {
                                 val span = spanOf(choice)
                                 WidgetEntry(choice, span) { pick(choice, span) }

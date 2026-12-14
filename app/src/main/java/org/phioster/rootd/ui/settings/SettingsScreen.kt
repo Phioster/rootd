@@ -53,11 +53,11 @@ import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.SettingsSection
 import org.phioster.rootd.core.sectionSummary
-import org.phioster.rootd.ui.term.ACCORDION_MS
 import org.phioster.rootd.ui.term.AccordionBody
 import org.phioster.rootd.ui.term.AccordionGap
 import org.phioster.rootd.ui.term.AccordionRow
 import org.phioster.rootd.ui.term.TerminalButton
+import org.phioster.rootd.ui.term.scrollOpenedToTop
 import org.phioster.rootd.ui.theme.Term
 import org.phioster.rootd.ui.theme.paletteById
 
@@ -141,11 +141,7 @@ fun SettingsScreen(
     val listState = rememberLazyListState()
     LaunchedEffect(open) {
         val section = open ?: return@LaunchedEffect
-        // Header to the top (after the title item); once more when it has opened, for a row near the end
-        // that could not go up before its content was there.
-        listState.animateScrollToItem(section.ordinal + 1)
-        delay(ACCORDION_MS.toLong())
-        listState.animateScrollToItem(section.ordinal + 1)
+        listState.scrollOpenedToTop(section.ordinal + 1) // after the title item
     }
 
     Box(

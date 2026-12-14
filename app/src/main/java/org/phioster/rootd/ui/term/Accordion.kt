@@ -9,6 +9,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +26,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.phioster.rootd.ui.theme.Term
 
 /** Open/close time of an accordion section; no bounce. */
@@ -83,5 +88,25 @@ private fun Chevron(open: Boolean) {
             drawLine(ink, Offset(w * 0.3f, h * 0.1f), Offset(w * 0.75f, h * 0.5f), stroke)
             drawLine(ink, Offset(w * 0.75f, h * 0.5f), Offset(w * 0.3f, h * 0.9f), stroke)
         }
+    }
+}
+
+/**
+ * Scrolls a just opened row ([index]) to the top of the list; once more when it has opened ([ACCORDION_MS]),
+ * for a row near the end that could not go up before its content was there. The second scroll is left out
+ * when the user has dragged the list meanwhile (it would snap the list back); a drag during the first one
+ * cancels it.
+ */
+suspend fun LazyListState.scrollOpenedToTop(index: Int) = coroutineScope {
+    var touched = false
+    val watch = launch {
+        interactionSource.interactions.collect { if (it is DragInteraction.Start) touched = true }
+    }
+    try {
+        animateScrollToItem(index)
+        delay(ACCORDION_MS.toLong())
+        if (!touched && !isScrollInProgress) animateScrollToItem(index)
+    } finally {
+        watch.cancel()
     }
 }
