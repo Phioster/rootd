@@ -36,6 +36,8 @@ fun showCrashNotification(context: Context) = runCatching {
         .setContentIntent(retry)
         .addAction(Notification.Action.Builder(icon, "[retry rootd]", retry).build())
         .setAutoCancel(true)
+        // Re-posted on every forwarded Home press; only the first one may sound or vibrate.
+        .setOnlyAlertOnce(true)
         .build()
     nm.notify(NOTIFICATION_ID, n)
 }

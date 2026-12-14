@@ -37,6 +37,10 @@ fun saveCrashState(context: Context, state: CrashState, clearCrashNext: Boolean 
 fun crashOnNextStartRequested(context: Context): Boolean =
     crashPrefs(context).getBoolean(KEY_CRASH_NEXT, false)
 
+fun clearCrashOnNextStart(context: Context) {
+    crashPrefs(context).edit().remove(KEY_CRASH_NEXT).commit()
+}
+
 /** Returns true exactly once: the first time it is called it marks all runtime permissions as asked. */
 fun markPermissionsAsked(context: Context): Boolean {
     val p = crashPrefs(context)
@@ -48,7 +52,12 @@ fun markPermissionsAsked(context: Context): Boolean {
 object CrashHandler {
     @Volatile private var app: Application? = null
 
-    fun install(app: Application, startedAtMs: Long) {
+    /**
+     * [inForeground] says whether an activity of ours is on screen or being created; only then is the
+     * fallback launcher opened. A crash in the background just records the crash and ends the process,
+     * so it never pulls the user out of the app they are using.
+     */
+    fun install(app: Application, startedAtMs: Long, inForeground: () -> Boolean) {
         this.app = app
         Thread.setDefaultUncaughtExceptionHandler { _, error ->
             runCatching {
@@ -59,7 +68,7 @@ object CrashHandler {
                 val bytes = error.stackTraceToString().encodeToByteArray()
                 File(app.filesDir, "last-crash.txt").writeBytes(bytes.copyOf(minOf(bytes.size, MAX_TRACE_BYTES)))
             }
-            runCatching { launchFallback(app) }
+            runCatching { if (inForeground()) launchFallback(app) }
             runCatching { Process.killProcess(Process.myPid()) }
             runCatching { exitProcess(10) }
         }

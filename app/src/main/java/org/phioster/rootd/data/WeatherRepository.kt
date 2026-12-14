@@ -36,9 +36,11 @@ class WeatherRepository(context: Context, private val scope: CoroutineScope) {
     private val prefs = appContext.getSharedPreferences("weather", Context.MODE_PRIVATE)
     private val busy = AtomicBoolean(false)
     private val pendingForce = AtomicBoolean(false)
-    private val client = OkHttpClient.Builder()
-        .callTimeout(TIMEOUT_S, TimeUnit.SECONDS)
-        .build()
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .callTimeout(TIMEOUT_S, TimeUnit.SECONDS)
+            .build()
+    }
 
     private val _now = MutableStateFlow(loadStored())
     val now: StateFlow<WeatherNow?> = _now

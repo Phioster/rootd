@@ -28,8 +28,8 @@ class SettingsStore(private val file: File, private val scope: CoroutineScope) {
         state.update(change)
         scope.launch(Dispatchers.IO) {
             writeLock.withLock {
-                val json = encodeSettings(state.value)
                 runCatching {
+                    val json = encodeSettings(state.value)
                     val tmp = File(file.parentFile, file.name + ".tmp")
                     tmp.writeText(json)
                     Files.move(

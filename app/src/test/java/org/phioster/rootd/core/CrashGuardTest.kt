@@ -1,7 +1,9 @@
 package org.phioster.rootd.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CrashGuardTest {
@@ -32,5 +34,20 @@ class CrashGuardTest {
         assertEquals("x.other" to "O", pickFallback(listOf(self to "M", "x.other" to "O"), self))
         assertNull(pickFallback(listOf(self to "M"), self))
         assertNull(pickFallback(emptyList(), self))
+    }
+    @Test fun stubHomesAreRecognised() {
+        assertTrue(isStubHome("com.android.settings", "com.android.settings.FallbackHome"))
+        assertTrue(isStubHome("com.android.settings", "com.android.settings.Settings"))
+        assertTrue(isStubHome("x.oem", "x.oem.FallbackHome"))
+        assertFalse(isStubHome("com.nothing.launcher", "com.nothing.launcher.Launcher"))
+    }
+    @Test fun stubHomesAreNeverPicked() {
+        val self = "org.phioster.rootd"
+        assertNull(pickFallback(listOf(self to "M", "com.android.settings" to "com.android.settings.FallbackHome"), self))
+        assertNull(pickFallback(listOf("x.oem" to "x.oem.FallbackHome"), self))
+        assertEquals(
+            "x.other" to "O",
+            pickFallback(listOf("com.android.settings" to "com.android.settings.FallbackHome", "x.other" to "O"), self),
+        )
     }
 }

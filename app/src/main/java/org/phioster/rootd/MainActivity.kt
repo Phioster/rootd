@@ -3,13 +3,16 @@ package org.phioster.rootd
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.addCallback
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.StartDecision
@@ -18,6 +21,7 @@ import org.phioster.rootd.ui.home.HomeScreen
 import org.phioster.rootd.ui.theme.RootdTheme
 import org.phioster.rootd.ui.theme.paletteById
 import org.phioster.rootd.crash.EXTRA_RETRY
+import org.phioster.rootd.crash.clearCrashOnNextStart
 import org.phioster.rootd.crash.crashOnNextStartRequested
 import org.phioster.rootd.crash.findFallback
 import org.phioster.rootd.crash.launchFallback
@@ -30,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private var drawerOpen by mutableStateOf(false)
     private var settingsOpen by mutableStateOf(false)
     private var menuOpen by mutableStateOf(false)
+    private var promptResetTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +42,11 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
-        enableEdgeToEdge()
+        (application as RootdApp).warmUp()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
         onBackPressedDispatcher.addCallback(this) { menuOpen = false; settingsOpen = false; drawerOpen = false }
         setContent {
@@ -53,12 +62,16 @@ class MainActivity : ComponentActivity() {
                     },
                     menuOpen = menuOpen,
                     onMenuOpenChange = { menuOpen = it },
+                    promptResetTick = promptResetTick,
                 )
             }
         }
     }
 
-    /** False when this start was forwarded to the fallback launcher and no UI should be shown. */
+    /**
+     * False when this start was forwarded to the fallback launcher and no UI should be shown.
+     * Touches only the crash prefs and the package manager, never the stores in [RootdApp].
+     */
     private fun passCrashGuard(): Boolean {
         // The notification's retry, or tapping the RootD icon (not a Home press) while bypassed.
         val iconTap = intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true && readCrashState(this).bypass
@@ -69,7 +82,11 @@ class MainActivity : ComponentActivity() {
             showCrashNotification(this)
             return false
         }
-        if (crashOnNextStartRequested(this)) throw IllegalStateException("manual crash loop")
+        if (crashOnNextStartRequested(this)) {
+            // Without a launcher to fall back to, `:crashloop` would trap the user in a crashing home app.
+            if (findFallback(this) != null) throw IllegalStateException("manual crash loop")
+            clearCrashOnNextStart(this)
+        }
         askPermissionsOnce()
         return true
     }
@@ -78,10 +95,11 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (isRetry(intent)) retryRootd(this)
-        // Home pressed while RootD is in front: back to the bare home screen.
+        // Home pressed while RootD is in front: back to the bare home screen with an empty prompt.
         drawerOpen = false
         settingsOpen = false
         menuOpen = false
+        promptResetTick++
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true

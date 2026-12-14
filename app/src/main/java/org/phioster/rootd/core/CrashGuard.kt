@@ -3,6 +3,7 @@ package org.phioster.rootd.core
 const val QUICK_CRASH_WINDOW_MS = 10_000L   // a crash within 10 s of start counts as "quick"
 const val LOOP_THRESHOLD = 2                // this many quick crashes in a row = crash loop
 const val NOTHING_LAUNCHER = "com.nothing.launcher"
+private const val SETTINGS_PACKAGE = "com.android.settings"
 
 data class CrashState(val quickCrashes: Int = 0, val bypass: Boolean = false)
 
@@ -22,7 +23,16 @@ fun afterRetry(state: CrashState): CrashState = CrashState()
 fun decideStart(state: CrashState, fallbackAvailable: Boolean): StartDecision =
     if (state.bypass && fallbackAvailable) StartDecision.FORWARD_TO_FALLBACK else StartDecision.RUN
 
-/** Picks the launcher to fall back to: the Nothing launcher, else the first one that isn't us. */
-fun pickFallback(homeActivities: List<Pair<String, String>>, self: String): Pair<String, String>? =
-    homeActivities.firstOrNull { it.first == NOTHING_LAUNCHER }
-        ?: homeActivities.firstOrNull { it.first != self }
+/**
+ * Home activities that are no launcher: the Settings `FallbackHome` (shown while the device is locked
+ * after boot) finishes itself right away, so forwarding there would loop straight back to us.
+ */
+fun isStubHome(packageName: String, className: String): Boolean =
+    packageName == SETTINGS_PACKAGE || className.endsWith("FallbackHome")
+
+/** Picks the launcher to fall back to: the Nothing launcher, else the first one that isn't us; never a stub. */
+fun pickFallback(homeActivities: List<Pair<String, String>>, self: String): Pair<String, String>? {
+    val usable = homeActivities.filterNot { (pkg, cls) -> isStubHome(pkg, cls) }
+    return usable.firstOrNull { it.first == NOTHING_LAUNCHER }
+        ?: usable.firstOrNull { it.first != self }
+}

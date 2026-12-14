@@ -51,4 +51,13 @@ class AppSearchTest {
     @Test fun appsRoundTrip() { val l = listOf(app("Spotify"), app("Über 🚀", "x.u")); assertEquals(l, decodeApps(encodeApps(l))) }
 
     @Test fun appsGarbageIsEmpty() { for (t in listOf(null, "", "{", "{}", "[1,\"x\",{}]")) assertEquals(emptyList<AppEntry>(), decodeApps(t)) }
+    @Test fun appsDuplicateKeyKeepsFirst() {
+        val a = app("Spotify")
+        assertEquals(listOf(a), decodeApps(encodeApps(listOf(a, a.copy(label = "Spotify 2")))))
+    }
+    @Test fun appsMixedArrayKeepsValidEntries() {
+        val t = """[{"label":"A","package":"p.a","activity":"p.a.Main"},1,"x",{"label":"B"},""" +
+            """{"label":"C","package":"","activity":"p.c.Main"},{"label":"D","package":"p.d","activity":"p.d.Main"}]"""
+        assertEquals(listOf(AppEntry("A", "p.a", "p.a.Main"), AppEntry("D", "p.d", "p.d.Main")), decodeApps(t))
+    }
 }

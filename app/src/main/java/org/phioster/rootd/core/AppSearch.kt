@@ -45,7 +45,7 @@ fun encodeApps(apps: List<AppEntry>): String = JSONArray().apply {
     }
 }.toString()
 
-/** Tolerant like [decodeSettings]: anything unreadable yields an empty list or is skipped. */
+/** Tolerant like [decodeSettings]: anything unreadable yields an empty list or is skipped; a repeated key keeps the first. */
 fun decodeApps(text: String?): List<AppEntry> {
     if (text.isNullOrBlank()) return emptyList()
     val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
@@ -57,5 +57,5 @@ fun decodeApps(text: String?): List<AppEntry> {
             val activity = (o.opt("activity") as? String)?.takeIf { it.isNotBlank() } ?: return@runCatching null
             AppEntry(label, pkg, activity)
         }.getOrNull()
-    }
+    }.distinctBy { it.key }
 }
