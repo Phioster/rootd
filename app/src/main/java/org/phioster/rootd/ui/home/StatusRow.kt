@@ -2,6 +2,7 @@ package org.phioster.rootd.ui.home
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.util.Log
@@ -53,7 +54,7 @@ fun StatusRow(
                     val cell = Modifier.weight(1f)
                     when (id) {
                         TileId.CLOCK -> Tile(id, snapshot.clock, cell) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
-                        TileId.DATE -> Tile(id, snapshot.date, cell) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+                        TileId.DATE -> Tile(id, snapshot.date, cell) { openCalendar(context) }
                         TileId.WEATHER -> Tile(id, snapshot.weather, cell, onClick = onWeatherTap)
                         TileId.BATTERY -> Tile(id, snapshot.battery, cell) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
                         TileId.RAM -> Tile(id, snapshot.ram, cell, onClick = null)
@@ -102,4 +103,14 @@ private fun Tile(id: TileId, value: String, modifier: Modifier, onClick: (() -> 
 private fun open(context: Context, intent: Intent) {
     runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { Log.w("StatusRow", "could not open ${intent.action}", it) }
+}
+
+/** The calendar on today's date; failing that, whatever app is the calendar. */
+private fun openCalendar(context: Context) {
+    val today = Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/" + System.currentTimeMillis()))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(today) }.onFailure { first ->
+        Log.w("StatusRow", "could not open the calendar on today", first)
+        open(context, Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
+    }
 }

@@ -194,6 +194,7 @@ fun SettingsScreen(
 
         SectionHeader("drawer")
         TerminalToggle("icons", settings.drawerIcons, { v -> onChange { it.copy(drawerIcons = v) } })
+        TerminalToggle("tint icons", settings.tintIcons, { v -> onChange { it.copy(tintIcons = v) } })
         Text(
             "hidden apps",
             color = Term.InkDim,

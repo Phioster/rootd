@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -175,6 +176,7 @@ fun HomeScreen(
                 Dock(
                     apps = dockApps,
                     icons = app.iconCache,
+                    tintIcons = settings.tintIcons,
                     onLaunch = launchApp,
                     onLongPress = { a -> store.update { it.toggleDock(a.key) } },
                 )
@@ -206,8 +208,11 @@ fun HomeScreen(
                 apps = apps,
                 hidden = settings.hidden,
                 showIcons = settings.drawerIcons,
+                tintIcons = settings.tintIcons,
+                icons = app.iconCache,
                 dock = settings.dock,
-                onLaunch = launchApp,
+                // Taps during the exit animation would launch a second time.
+                onLaunch = { a -> if (transition.targetState == EnterExitState.Visible) launchApp(a) },
                 onInfo = { repo.openInfo(it) },
                 onUninstall = { repo.uninstall(it) },
                 onToggleDock = { a -> store.update { it.toggleDock(a.key) } },

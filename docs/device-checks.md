@@ -32,14 +32,14 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 ## Task 6
 
 - [ ] Auf dem Startbildschirm nach oben wischen: der Drawer fährt von unten ein; der Pfeil (Chevron) ganz unten öffnet ihn ebenfalls.
-- [ ] Flüssig durch alle Apps scrollen: Symbole dürfen nachladen, die Liste darf nicht ruckeln.
+- [ ] Flüssig durch alle Apps scrollen: Raster mit vier Spalten, Symbole dürfen nachladen, das Raster darf nicht ruckeln (Stand seit der Drawer-Überarbeitung, siehe unten).
 - [ ] Suchen: Treffer erscheinen beim Tippen, Enter startet den obersten Treffer; die Tastatur öffnet sich beim Öffnen des Drawers nicht von selbst.
 - [ ] App per Tipp starten: sie öffnet sich, der Drawer ist danach geschlossen.
 - [ ] Zurück-Taste und Herunterziehen am oberen Rand schließen den Drawer; Zurück auf dem Startbildschirm tut nichts.
 - [ ] Home drücken, während der Drawer offen ist: der Drawer schließt sich.
 - [ ] Eine Test-App installieren und deinstallieren, während RootD läuft: die Liste folgt ohne Neustart.
-- [ ] Langer Druck auf eine App: `[info] [uninstall] [to dock] [hide]` klappt darunter auf; `[info]` und `[uninstall]` öffnen die Systemdialoge.
-- [ ] `[hide]`: die App verschwindet aus der Liste, ist über die Suche wiederzufinden und zeigt dort `[show]`.
+- [ ] Langer Druck auf eine App: unten über dem Suchfeld erscheint ein gefülltes Feld mit dem App-Namen und `[info] [uninstall] [to dock] [hide]`; `[info]` und `[uninstall]` öffnen die Systemdialoge.
+- [ ] `[hide]`: die App verschwindet aus dem Raster, ist über die Suche wiederzufinden und zeigt dort `[show]`.
 - [ ] Nach unten wischen auf dem Startbildschirm: öffnet sich die Benachrichtigungsleiste? Falls nein, melden (dann fliegen Geste und Berechtigung `EXPAND_STATUS_BAR` wieder raus).
 
 ## Task 7
@@ -60,7 +60,7 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] Oben unter der Statusleiste stehen die Kacheln `time 10:34`, `date mon 14.12`, `weather …`, `battery 76%`, `ram 4.1G`, `storage 61%` (Beschriftung klein oben, Wert darunter) in der Reihenfolge der Einstellungen, im Raster mit drei Spalten, ohne Rahmen, mit gefüllter Fläche (Stand seit der Überarbeitung, siehe unten).
 - [ ] Werte gegen die Systemeinstellungen prüfen: Akku, freier RAM, belegter Speicher; `76%+` in der Akku-Kachel beim Laden.
 - [ ] Die Uhr springt genau zur vollen Minute; nach Home-Drücken und Zurückkehren stimmt sie sofort.
-- [ ] Tipp auf Uhr oder Datum öffnet die Uhr-App (Wecker-Liste), auf Akku die Akkunutzung, auf Speicher die Speichereinstellungen; die RAM-Kachel tut nichts.
+- [ ] Tipp auf die Uhr öffnet die Uhr-App (Wecker-Liste), auf das Datum den Kalender (siehe unten), auf Akku die Akkunutzung, auf Speicher die Speichereinstellungen; die RAM-Kachel tut nichts.
 - [ ] Wischen nach oben und unten, die an einer Kachel beginnen, öffnet weiter Drawer und Benachrichtigungen.
 - [ ] Erster normaler Start (Daten löschen oder frisch installieren): Android fragt nacheinander in zwei Dialogen, zuerst nach dem Standort, dann nach Benachrichtigungen; nach Erlauben erscheint das Wetter innerhalb von etwa einer Minute (`<temp>° <wort>`). Bei späteren Starts kommt keine Anfrage mehr.
 - [ ] Standort beim ersten Start verweigern: Wetterkachel zeigt `--°`, nichts hängt; Tipp auf die Kachel fragt erneut, nach Erlauben erscheint das Wetter.
@@ -99,7 +99,25 @@ Vorlage: Entwurf A („Raster“) in `.superpowers/sdd/2026-12-14-rootd-kern/moc
 - [ ] Solange RootD nicht Start-App ist: über dem Dock die Karte mit Rahmen, `rootd is not your home app yet`, darunter klein `the home button still opens the old launcher`, dann zwei gleich breite Knöpfe `set as home` (gefüllt) und `later` (nur Rahmen). `set as home` öffnet den System-Dialog; nach Bestätigung verschwindet die Karte.
 - [ ] `later` antippen: die Karte verschwindet und kommt auch nach Neustart von RootD nicht wieder; `[set as home app]` in den Einstellungen bleibt.
 - [ ] Alle neun Paletten durchschalten: Kacheln, Dock, Befehlszeile, Pfeil und Karte nehmen jeweils Akzent- und Flächenfarbe der Palette an; nirgends bleibt Grün hängen.
-- [ ] Drawer öffnen: hinter der Suchzeile und der Liste ist von Kacheln und Dock nichts mehr lesbar; das Hintergrundbild darf schwach durchschimmern.
+- [ ] Drawer öffnen: hinter dem Suchfeld und dem Raster ist von Kacheln und Dock nichts mehr lesbar; das Hintergrundbild darf schwach durchschimmern.
 - [ ] Verhalten unverändert: Wischen nach oben/unten, das auf einer Kachel, einem Dock-Feld oder der Karte beginnt, öffnet Drawer bzw. Benachrichtigungen; langer Druck auf eine freie Stelle öffnet das Menü `home`; Home leert die Befehlszeile; die Tastatur verdeckt die Befehlszeile nicht; nichts liegt unter Statusleiste oder Navigationsleiste.
 - [ ] Kaltstart mit belegtem Dock (RootD zwangsbeenden, neu öffnen): die Dock-Felder stehen sofort (kurz evtl. ohne Symbol), nichts springt.
 - [ ] Einstellungen: `[last crash]` antippen scrollt so weit, dass der aufgeklappte Text sichtbar ist.
+- [ ] Tipp auf die Datumskachel öffnet den Kalender (auf dem heutigen Tag); die Uhrkachel öffnet weiter die Uhr-App.
+
+## Drawer (Überarbeitung)
+
+Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-kern/current-nothing-drawer.png`.
+
+- [ ] Raster mit vier Spalten, Seitenränder 16 dp: je App ein quadratisches gefülltes Feld (60 dp, ohne Rahmen, wie die Dock-Felder) mit dem Symbol in der Mitte, darunter der Name klein in der Akzentfarbe, einzeilig, mittig, zu lange Namen mit `…`. Alphabetisch wie bisher.
+- [ ] Mit etwa 200 Apps schnell auf und ab scrollen: kein Ruckeln; Symbole dürfen kurz nachladen.
+- [ ] Ganz unten das Suchfeld wie die Befehlszeile auf dem Startbildschirm: gefüllt, 48 dp, `>` und blass `search apps`. Es liegt über der Navigationsleiste; beim Öffnen des Drawers geht die Tastatur nicht von selbst auf.
+- [ ] Ins Suchfeld tippen: die Tastatur öffnet sich und das Suchfeld steht direkt darüber; die Treffer erscheinen im selben Raster, Enter startet den ersten Treffer.
+- [ ] Langer Druck auf ein Feld: über dem Suchfeld erscheint ein gefülltes Feld mit dem App-Namen als Titel und `[info] [uninstall] [to dock] [hide]` (bzw. `[from dock]`, `[show]`). Tipp daneben schließt es; Zurück schließt zuerst nur dieses Feld, ein zweites Zurück den Drawer.
+- [ ] Alle vier Aktionen wie bisher: `[info]` und `[uninstall]` öffnen die Systemdialoge, `[to dock]`/`[from dock]` ändert das Dock (bei vollem Dock blass und ohne Wirkung), `[hide]` verbirgt die App, die über die Suche mit `[show]` wiederkommt.
+- [ ] Schnell zweimal auf eine App tippen: sie startet nur einmal.
+- [ ] Einstellungen, Abschnitt DRAWER: `ICONS` aus zeigt statt des Rasters eine schlichte Liste `> appname` (eine Spalte, ohne Felder); wieder an zeigt das Raster.
+- [ ] Einfarbige Symbole: Apps mit einfarbigem Symbol (z. B. Google-Apps, Nothing-Apps) erscheinen im Drawer und im Dock in der Akzentfarbe, ähnlich groß wie die weißen Glyphen im bisherigen Drawer (nicht winzig, nicht abgeschnitten).
+- [ ] Apps ohne einfarbiges Symbol bleiben bunt (unverändert). Bitte notieren, wie viele das ungefähr sind und wie es wirkt.
+- [ ] Palette wechseln: die einfarbigen Symbole nehmen sofort die neue Akzentfarbe an, ohne Nachladen oder Flackern.
+- [ ] Einstellungen, Abschnitt DRAWER: neben `ICONS` der Schalter `TINT ICONS` (an nach frischer Installation und nach Update). Aus: alle Symbole in Drawer und Dock wieder bunt; an: wieder einfarbig.

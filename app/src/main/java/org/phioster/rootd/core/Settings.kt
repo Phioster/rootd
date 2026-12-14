@@ -16,6 +16,8 @@ data class RootdSettings(
     val drawerIcons: Boolean = true,
     /** The "not your home app" card on the home screen was put away with `later`. */
     val homeCardDismissed: Boolean = false,
+    /** App icons with a monochrome layer are drawn in the palette accent; off = full-colour icons everywhere. */
+    val tintIcons: Boolean = true,
 )
 
 fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
@@ -26,6 +28,7 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("tileAlpha", s.tileAlpha.toDouble())
     put("drawerIcons", s.drawerIcons)
     put("homeCardDismissed", s.homeCardDismissed)
+    put("tintIcons", s.tintIcons)
 }.toString()
 
 private fun JSONObject.strings(name: String): List<String>? {
@@ -49,6 +52,7 @@ fun decodeSettings(text: String?): RootdSettings {
         }.getOrNull() ?: d.tileAlpha,
         drawerIcons = runCatching { o.opt("drawerIcons") as? Boolean }.getOrNull() ?: d.drawerIcons,
         homeCardDismissed = runCatching { o.opt("homeCardDismissed") as? Boolean }.getOrNull() ?: d.homeCardDismissed,
+        tintIcons = runCatching { o.opt("tintIcons") as? Boolean }.getOrNull() ?: d.tintIcons,
     )
 }
 

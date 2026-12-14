@@ -84,4 +84,17 @@ class SettingsTest {
         assertEquals(setOf("b"), s.hidden)
         assertEquals(s, s.unhide("zzz"))
     }
+
+    @Test fun tintIconsDefaultsOnAndRoundTrips() {
+        assertEquals(true, RootdSettings().tintIcons)
+        val s = RootdSettings(tintIcons = false)
+        assertEquals(s, decodeSettings(encodeSettings(s)))
+    }
+
+    @Test fun tintIconsIsTolerant() {
+        assertEquals(true, decodeSettings("""{"paletteId":"amber"}""").tintIcons)
+        assertEquals(true, decodeSettings("""{"tintIcons":"no"}""").tintIcons)
+        assertEquals(true, decodeSettings("""{"tintIcons":0}""").tintIcons)
+        assertEquals(false, decodeSettings("""{"tintIcons":false}""").tintIcons)
+    }
 }

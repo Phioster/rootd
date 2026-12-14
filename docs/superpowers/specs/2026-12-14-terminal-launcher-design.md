@@ -158,6 +158,11 @@ Suchfeld, das sofort filtert. Kleine App-Symbole neben dem Namen, abschaltbar. [
 Langer Druck auf eine App: `[info] [deinstallieren] [ans dock] [verstecken]`.
 Neu installierte und entfernte Apps erscheinen bzw. verschwinden ohne Neustart.
 
+Geändert am 2026-12-14 (Entscheidung des Besitzers): Der Drawer ist jetzt ein Raster mit vier
+Spalten (gefüllte quadratische Felder wie im Dock, Name darunter), das Suchfeld steht unten wie
+die Befehlszeile. Die Aktionen nach langem Druck erscheinen als Feld über dem Suchfeld. App-Symbole
+mit einfarbiger Ebene werden in der Akzentfarbe gezeichnet, die übrigen bleiben bunt (abschaltbar).
+
 ### 7.5 Befehlszeile
 
 Ein Eingabefeld über dem unteren Rand. Tippen zeigt passende Apps direkt darüber, Enter

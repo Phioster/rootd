@@ -1,7 +1,6 @@
 package org.phioster.rootd.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -18,17 +17,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.data.IconCache
+import org.phioster.rootd.ui.term.AppIconImage
 import org.phioster.rootd.ui.theme.Term
 
 private val TileSize = 60.dp
@@ -45,6 +43,7 @@ private val IconSize = 38.dp
 fun Dock(
     apps: List<AppEntry?>,
     icons: IconCache,
+    tintIcons: Boolean,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
@@ -70,7 +69,7 @@ fun Dock(
                         ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        DockIcon(app, icons)
+                        AppIconImage(app, icons, tintIcons, IconSize)
                     }
                 }
             }
@@ -93,18 +92,6 @@ fun Dock(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun DockIcon(app: AppEntry, icons: IconCache) {
-    val icon by produceState(initialValue = icons.peek(app), app.key) {
-        if (value == null) value = icons.icon(app)
-    }
-    Box(Modifier.size(IconSize)) {
-        icon?.let {
-            Image(it, contentDescription = null, modifier = Modifier.size(IconSize), filterQuality = FilterQuality.Medium)
         }
     }
 }
