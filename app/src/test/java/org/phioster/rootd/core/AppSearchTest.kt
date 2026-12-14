@@ -1,0 +1,50 @@
+package org.phioster.rootd.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private fun app(label: String, pkg: String = "p.${label.lowercase()}") = AppEntry(label, pkg, "$pkg.Main")
+private val apps = listOf(app("Spotify"), app("YouTube"), app("Brave"), app("WhatsApp"),
+    app("Claude"), app("Play Store"), app("Sanctumd"), app("Termux"))
+
+class AppSearchTest {
+    @Test fun prefixWins() = assertEquals("Spotify", rankApps("spo", apps).first().label)
+
+    @Test fun wordPrefixBeatsSubstring() {
+        val r = rankApps("st", apps + app("Instagram")).map { it.label }
+        assertEquals(listOf("Play Store", "Instagram", "Sanctumd", "Spotify"), r)
+    }
+
+    @Test fun subsequenceMatchesLast() = assertEquals(listOf("YouTube"), rankApps("ytb", apps).map { it.label })
+
+    @Test fun noMatchIsEmpty() = assertTrue(rankApps("zzzq", apps).isEmpty())
+
+    @Test fun blankListsAllAlphabetically() =
+        assertEquals(listOf("Brave", "Claude", "Play Store", "Sanctumd", "Spotify", "Termux", "WhatsApp", "YouTube"),
+            rankApps("  ", apps).map { it.label })
+
+    @Test fun hiddenOnlyAffectsBlankQuery() {
+        val h = setOf(app("Termux").key)
+        assertFalse(rankApps("", apps, h).any { it.label == "Termux" })
+        assertEquals("Termux", rankApps("ter", apps, h).first().label)
+    }
+
+    @Test fun sameLabelKeepsBoth() {
+        val two = listOf(app("Files", "a.files"), app("Files", "b.files"))
+        assertEquals(listOf("a.files", "b.files"), rankApps("fil", two).map { it.packageName })
+    }
+
+    @Test fun emptyLabelFallsBackToPackage() {
+        val e = AppEntry("  ", "org.example.tool", "org.example.tool.Main")
+        assertEquals("org.example.tool", e.displayName)
+        assertEquals(listOf(e), rankApps("example", listOf(e)))
+    }
+
+    @Test fun emojiAndUmlautsDoNotThrow() {
+        val odd = listOf(app("Über 🚀", "x.uber"), app("ÄÖÜ", "x.aou"))
+        assertEquals(1, rankApps("üb", odd).size)
+        rankApps("🚀", odd); rankApps("\\", odd); rankApps("a".repeat(500), odd)
+    }
+}
