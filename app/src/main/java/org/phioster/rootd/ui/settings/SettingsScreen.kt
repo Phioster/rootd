@@ -2,6 +2,7 @@ package org.phioster.rootd.ui.settings
 
 import android.app.role.RoleManager
 import android.content.Context
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,7 +86,7 @@ fun rememberHomeRole(): HomeRole {
                 val intent = context.getSystemService(RoleManager::class.java)
                     .createRequestRoleIntent(RoleManager.ROLE_HOME)
                 launcher.launch(intent)
-            }
+            }.onFailure { Log.w("SettingsScreen", "could not request the home role", it) }
         }
     }
 }

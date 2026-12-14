@@ -1,8 +1,7 @@
 package org.phioster.rootd.ui.home
 
 import android.content.Context
-import android.content.ContextWrapper
-import android.app.Activity
+import android.util.Log
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,21 +29,14 @@ private class HomeMenuEntry(val label: String, val action: () -> Unit)
 private fun homeMenuEntries(context: Context, openSettings: () -> Unit): List<HomeMenuEntry> = listOf(
     HomeMenuEntry("settings", openSettings),
     HomeMenuEntry("wallpaper") {
+        // LocalContext is the activity here, so no NEW_TASK flag is needed.
         runCatching {
-            val chooser = Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null)
-            if (context.findActivity() == null) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(chooser)
-        }
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null))
+        }.onFailure { Log.w("HomeMenu", "could not start wallpaper chooser", it) }
     },
 )
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/** Small panel above the dock, opened by a long press on a free spot of the home screen. */
+/** Small panel centred in the free area, opened by a long press on a free spot of the home screen. */
 @Composable
 fun HomeMenu(openSettings: () -> Unit, onClose: () -> Unit) {
     BackHandler { onClose() }
@@ -54,12 +46,12 @@ fun HomeMenu(openSettings: () -> Unit, onClose: () -> Unit) {
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { onClose() } } // tap outside closes
-            .systemBarsPadding(),
+            .systemBarsPadding()
+            .imePadding(),
     ) {
         TermPanel(
             Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 180.dp)
+                .align(Alignment.Center)
                 .width(220.dp)
                 .pointerInput(Unit) { detectTapGestures { } },
             title = "home",

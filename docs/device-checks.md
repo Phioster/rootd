@@ -72,3 +72,5 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] Nicht als Start-App gesetzt: Zeile `> rootd is not the home app  [set]` über dem Dock; Tipp darauf (oder `[set as home app]`) öffnet den System-Dialog. Nach Bestätigung verschwindet die Zeile sofort.
 - [ ] RootD als Start-App gesetzt: Home-Taste/Geste führt aus jeder App zurück zu RootD, die Übersicht der letzten Apps funktioniert.
 - [ ] Abschnitt `system`: `fallback: <package>` zeigt ein anderes Launcher-Paket (oder rot `fallback: none found`); `[last crash]` zeigt `no crash recorded` bzw. den letzten Absturztext; unten steht `rootd <version>`.
+- [ ] Das `home`-Menü erscheint mittig im freien Bereich (nicht hinter Tastatur oder Dock). Menü öffnen, während die Tastatur oben ist: die Tastatur verschwindet.
+- [ ] Tipp auf `[set]` in der Zeile über dem Dock trifft auch knapp daneben (mindestens 48 dp hohe Fläche).
