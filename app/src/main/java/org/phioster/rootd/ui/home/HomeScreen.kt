@@ -1,13 +1,7 @@
 package org.phioster.rootd.ui.home
 
-import android.annotation.SuppressLint
-import android.app.SearchManager
-import android.content.Context
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -37,16 +31,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.phioster.rootd.RootdApp
@@ -54,6 +48,7 @@ import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
 import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.moveDockTo
+import org.phioster.rootd.core.remove
 import org.phioster.rootd.core.toggleDock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -84,6 +79,8 @@ fun HomeScreen(
     onMenuOpenChange: (Boolean) -> Unit,
     pickerOpen: Boolean,
     onPickerOpenChange: (Boolean) -> Unit,
+    editOpen: Boolean,
+    onEditOpenChange: (Boolean) -> Unit,
     promptResetTick: Int = 0,
     pageResetTick: Int = 0,
 ) {
@@ -135,6 +132,7 @@ fun HomeScreen(
     val setSettingsOpen by rememberUpdatedState(onSettingsOpenChange)
     val setMenuOpen by rememberUpdatedState(onMenuOpenChange)
     val setPickerOpen by rememberUpdatedState(onPickerOpenChange)
+    val setEditOpen by rememberUpdatedState(onEditOpenChange)
     val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen)
     val latestDrawerOpen by rememberUpdatedState(drawerOpen)
     val homeRole = rememberHomeRole()
@@ -157,7 +155,7 @@ fun HomeScreen(
         if (!latestDrawerOpen) motion.settle(false)
     }
     val covered = drawerOpen || drawerShown || menuOpen || settingsOpen || pickerOpen
-    LaunchedEffect(covered) { if (covered) dockConfirm = null }
+    LaunchedEffect(covered) { if (covered) { dockConfirm = null; setEditOpen(false) } }
 
     // The pages: the pager, the grid's metrics and adding apps (HomeGrid.kt).
     val pages = rememberHomePages(
@@ -169,6 +167,10 @@ fun HomeScreen(
     )
     val pageSwipe = pages.swipe
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    // The edit mode (EditMode.kt): on by a long press on an item, off by done, Back, Home, the drawer, a stop.
+    val edit = rememberEditState()
+    val editGestures = rememberEditMode(edit, editOpen, pages, layout, layoutStore)
+    val haptic = LocalHapticFeedback.current
 
     // Under the drawer and the settings only the wallpaper may show. Under the drawer the home content fades
     // with the drawer's position (half up, half faded), so it never lags behind the finger; under the settings
@@ -207,13 +209,18 @@ fun HomeScreen(
                 }
             }
     ) {
+        EditDim(edit)
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = settingsAlpha * motion.hidden }
-                // Long press on a free spot; dock tiles and the prompt consume their own presses first.
+                // Long press on a free spot (not in the edit mode, where a tap there deselects); dock tiles,
+                // the prompt and the edit mode's touches on items consume their own presses first.
                 .pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { if (!overlayOpen) setMenuOpen(true) })
+                    detectTapGestures(
+                        onLongPress = { if (!overlayOpen && !edit.active) setMenuOpen(true) },
+                        onTap = { if (edit.active) edit.selectedId = null },
+                    )
                 }
                 // Sideways: the pages (see detectHomeDrags for how the axis is chosen). Up: the drawer rises
                 // with the finger from the first pixel past the touch slop. Down: the notification shade, once
@@ -269,7 +276,7 @@ fun HomeScreen(
                                 tracker.addPosition(change.uptimeMillis, change.position)
                                 if (!decided) {
                                     decided = true
-                                    drawerDrag = dy < 0f && !overlayOpen
+                                    drawerDrag = dy < 0f && !overlayOpen && !edit.active
                                 }
                                 if (drawerDrag) {
                                     motion.dragBy(dy)
@@ -294,6 +301,14 @@ fun HomeScreen(
                 icons = app.iconCache,
                 tintIcons = settings.tintIcons,
                 onLaunch = launchApp,
+                modifier = editGestures,
+                onItemLongPress = { item ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    edit.enter(item.id)
+                    setEditOpen(true)
+                },
+                editLook = edit.look(),
+                pageUnderlay = { page -> if (edit.active) EditGridLines(page, pages.metrics, edit.target) },
                 statusTiles = { modifier ->
                     snapshot?.let { snap ->
                         StatusRow(
@@ -317,34 +332,48 @@ fun HomeScreen(
                         onLater = { store.update { it.copy(homeCardDismissed = true) } },
                     )
                 }
-                Dock(
-                    apps = dockApps,
-                    icons = app.iconCache,
-                    tintIcons = settings.tintIcons,
-                    confirmKey = dockConfirm,
-                    onConfirmChange = { dockConfirm = it },
-                    onLaunch = launchApp,
-                    onRemove = { a -> store.update { it.toggleDock(a.key) } },
-                    onMove = { key, to -> store.update { it.moveDockTo(key, to) } },
-                    onPanelPositioned = { geometry.panel = it },
-                )
-                PromptLine(
-                    apps = apps,
-                    hidden = settings.hidden,
-                    // Inactive from the first pixel the drawer shows, so the keyboard goes with the swipe.
-                    active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen && !pickerOpen,
-                    onAction = { action ->
-                        when (action) {
-                            is PromptAction.Launch -> launchApp(action.app)
-                            is PromptAction.WebSearch -> webSearch(context, action.query)
-                            PromptAction.None -> Unit
-                        }
-                    },
-                    onCommand = { name -> runPromptCommand(name) { setSettingsOpen(true) } },
-                    resetKey = promptResetTick,
-                    message = if (showNotFound) "app not found" else null,
-                )
+                if (edit.active) {
+                    EditPanel(
+                        onAddWidget = {},
+                        onRemove = {
+                            edit.selectedId?.let { id -> layoutStore.update { it.remove(id) } }
+                            edit.selectedId = null
+                        },
+                        onDone = { edit.exit(); setEditOpen(false) },
+                        page = pages.pager.currentPage + 1,
+                        canRemove = edit.selectedId != null && !edit.dragging,
+                    )
+                } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Dock(
+                        apps = dockApps,
+                        icons = app.iconCache,
+                        tintIcons = settings.tintIcons,
+                        confirmKey = dockConfirm,
+                        onConfirmChange = { dockConfirm = it },
+                        onLaunch = launchApp,
+                        onRemove = { a -> store.update { it.toggleDock(a.key) } },
+                        onMove = { key, to -> store.update { it.moveDockTo(key, to) } },
+                        onPanelPositioned = { geometry.panel = it },
+                    )
+                    PromptLine(
+                        apps = apps,
+                        hidden = settings.hidden,
+                        // Inactive from the first pixel the drawer shows, so the keyboard goes with the swipe.
+                        active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen && !pickerOpen,
+                        onAction = { action ->
+                            when (action) {
+                                is PromptAction.Launch -> launchApp(action.app)
+                                is PromptAction.WebSearch -> webSearch(context, action.query)
+                                PromptAction.None -> Unit
+                            }
+                        },
+                        onCommand = { name -> runPromptCommand(name) { setSettingsOpen(true) } },
+                        resetKey = promptResetTick,
+                        message = if (showNotFound) "app not found" else null,
+                    )
+                }
             }
+            EditDragOverlay(edit, pages.metrics, { appsByKey[it] }, app.iconCache, settings.tintIcons)
         }
 
         // Composed while it is open or any part of it shows (rising with a swipe, settling, closing).
@@ -398,37 +427,5 @@ fun HomeScreen(
                 onClose = { setSettingsOpen(false) },
             )
         }
-    }
-}
-
-/** Where the home root and the dock's panel are, for the gesture that closes the panel (not read by composition). */
-private class HomeGeometry {
-    var root: LayoutCoordinates? = null
-    var panel: LayoutCoordinates? = null
-
-    fun panelContains(position: Offset): Boolean {
-        val r = root ?: return false
-        val p = panel ?: return false
-        return r.isAttached && p.isAttached && r.localBoundingBoxOf(p).contains(position)
-    }
-}
-
-/** Hidden API, reached by reflection; needs EXPAND_STATUS_BAR. Fails quietly where it is blocked. */
-@SuppressLint("WrongConstant")
-private fun expandNotifications(context: Context) {
-    runCatching {
-        val statusBar = context.getSystemService("statusbar") ?: return
-        statusBar.javaClass.getMethod("expandNotificationsPanel").invoke(statusBar)
-    }.onFailure { Log.w("HomeScreen", "could not expand notifications", it) }
-}
-
-private fun webSearch(context: Context, query: String) {
-    val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(search) }.onFailure {
-        val url = "https://www.google.com/search?q=" + Uri.encode(query)
-        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(view) }
-            .onFailure { Log.w("HomeScreen", "no app for web search", it) }
     }
 }

@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private var settingsOpen by mutableStateOf(false)
     private var menuOpen by mutableStateOf(false)
     private var pickerOpen by mutableStateOf(false)
+    private var editOpen by mutableStateOf(false)
     private var promptResetTick by mutableIntStateOf(0)
     private var pageResetTick by mutableIntStateOf(0)
 
@@ -59,23 +60,28 @@ class MainActivity : ComponentActivity() {
         )
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
         onBackPressedDispatcher.addCallback(this) {
-            menuOpen = false; pickerOpen = false; settingsOpen = false; drawerOpen = false
+            menuOpen = false; pickerOpen = false; settingsOpen = false; drawerOpen = false; editOpen = false
         }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
             RootdTheme(paletteById(settings.paletteId), settings.tileAlpha) {
                 HomeScreen(
                     drawerOpen = drawerOpen,
-                    onDrawerOpenChange = { drawerOpen = it; if (it) { menuOpen = false; pickerOpen = false } },
+                    onDrawerOpenChange = {
+                        drawerOpen = it
+                        if (it) { menuOpen = false; pickerOpen = false; editOpen = false }
+                    },
                     settingsOpen = settingsOpen,
                     onSettingsOpenChange = { open ->
                         settingsOpen = open
-                        if (open) { drawerOpen = false; menuOpen = false; pickerOpen = false }
+                        if (open) { drawerOpen = false; menuOpen = false; pickerOpen = false; editOpen = false }
                     },
                     menuOpen = menuOpen,
                     onMenuOpenChange = { menuOpen = it },
                     pickerOpen = pickerOpen,
                     onPickerOpenChange = { pickerOpen = it; if (it) menuOpen = false },
+                    editOpen = editOpen,
+                    onEditOpenChange = { editOpen = it },
                     promptResetTick = promptResetTick,
                     pageResetTick = pageResetTick,
                 )
@@ -111,8 +117,10 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (isRetry(intent)) retryRootd(this)
         // Home pressed while RootD is in front: back to the bare home screen with an empty prompt. With
-        // nothing open over it, also back to page 0. Coming back from another app keeps the page.
-        val toFirstPage = inFront && !(drawerOpen || settingsOpen || menuOpen || pickerOpen)
+        // nothing open over it (the edit mode counts as open), also back to page 0. Coming back from another
+        // app keeps the page.
+        val toFirstPage = inFront && !(drawerOpen || settingsOpen || menuOpen || pickerOpen || editOpen)
+        editOpen = false
         drawerOpen = false
         settingsOpen = false
         menuOpen = false
@@ -129,6 +137,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         inFront = false
+        // Leaving the app ends the edit mode (a move already dropped is written; one mid-drag goes back).
+        editOpen = false
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true

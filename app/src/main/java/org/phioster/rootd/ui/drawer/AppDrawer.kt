@@ -8,10 +8,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,16 +20,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -463,6 +465,7 @@ private fun SearchPanel(
 }
 
 /** The long-press actions of one app: a filled panel, the app's name as its title. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActionPanel(
     app: AppEntry,
@@ -493,8 +496,10 @@ private fun ActionPanel(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(vertical = 6.dp),
         )
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        // All actions at once, no scrolling: what does not fit wraps onto a second line, left-aligned under
+        // the title; the lines touch, each action keeps its 48 dp touch height.
+        FlowRow(
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             ActionText("info", onClick = onInfo)
@@ -513,6 +518,10 @@ private fun ActionText(label: String, enabled: Boolean = true, onClick: () -> Un
         color = if (enabled) Term.Ink else Term.InkFaint,
         style = MaterialTheme.typography.bodyMedium,
         maxLines = 1,
-        modifier = Modifier.clickable(enabled = enabled, onClick = onClick).padding(vertical = 12.dp, horizontal = 2.dp),
+        modifier = Modifier
+            .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .wrapContentHeight(Alignment.CenterVertically)
+            .padding(horizontal = 2.dp),
     )
 }

@@ -2,6 +2,7 @@ package org.phioster.rootd.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
@@ -11,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -23,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -147,6 +150,7 @@ class HomePages internal constructor(
     val pager: PagerState,
     val swipe: PageSwipe,
     private val store: LayoutStore,
+    minPages: MutableState<Int>,
 ) {
     /** Height of the area the pages fill (between the status and navigation bars); 0 until measured. */
     var pageHeightPx by mutableIntStateOf(0)
@@ -158,6 +162,13 @@ class HomePages internal constructor(
 
     /** The page a new item landed on, shown once the pager knows it (it may be a new page). */
     internal var showPage by mutableStateOf<Int?>(null)
+
+    /**
+     * Pages the pager shows at least, whatever the layout says: the edit mode's drag raises it to offer the
+     * extra empty page, without writing the layout; 0 = only the layout's pages.
+     */
+    var minPageCount by minPages
+        internal set
 
     /** Adds the app at the first free cell from the current page on, and shows the page it landed on. */
     fun addApp(key: String) {
@@ -180,9 +191,10 @@ fun rememberHomePages(
     val scope = rememberCoroutineScope()
     val pageCount = layout.pageCount
     val latestCount by rememberUpdatedState(pageCount)
-    val pager = rememberPagerState { latestCount }
+    val minPages = remember { mutableStateOf(0) }
+    val pager = rememberPagerState { maxOf(latestCount, minPages.value) }
     val swipe = rememberPageSwipe(pager, scope)
-    val pages = remember(pager, swipe, store) { HomePages(pager, swipe, store) }
+    val pages = remember(pager, swipe, store) { HomePages(pager, swipe, store, minPages) }
 
     // Fixed tile heights: page 0's grid top follows from the tile count, no snapshot or page 0 needed.
     val statusBottomPx = with(LocalDensity.current) { statusRowHeight(statusTileCount).toPx() }
@@ -223,27 +235,47 @@ fun HomePager(
     tintIcons: Boolean,
     onLaunch: (AppEntry) -> Unit,
     statusTiles: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+    onItemLongPress: ((GridItem) -> Unit)? = null,
+    editLook: GridEditLook? = null,
+    pageUnderlay: @Composable BoxScope.(page: Int) -> Unit = {},
 ) {
     HorizontalPager(
         state = pages.pager,
-        modifier = Modifier.fillMaxSize().onSizeChanged { pages.pageHeightPx = it.height },
+        modifier = modifier.fillMaxSize().onSizeChanged { pages.pageHeightPx = it.height },
         beyondViewportPageCount = 1,
         userScrollEnabled = false,
         key = { it },
     ) { page ->
         Box(Modifier.fillMaxSize()) {
             if (page == 0) statusTiles(Modifier.align(Alignment.TopStart))
-            HomeGridPage(page, layout, metrics, appFor, icons, tintIcons, onLaunch)
+            this.pageUnderlay(page)
+            HomeGridPage(
+                page, layout, metrics, appFor, icons, tintIcons, onLaunch,
+                onItemLongPress = onItemLongPress,
+                editLook = editLook,
+            )
         }
     }
 }
 
 /**
- * The items of one page at their cells. An app: a filled 60 dp tile with its icon and name, centred in
- * its cell; a tap launches it ([appFor] null while the app list loads: an empty tile that does nothing).
- * A widget: [widget] inside its span, inset on every side (until the widget host exists, a placeholder).
- * [onItemLongPress] is the hook for the edit mode; null, a long press on an item does nothing: no launch
- * on release, no haptic, and never the home menu (the item takes the press).
+ * How the edit mode shows the items: [selectedId] with a 2 dp accent outline (a widget also with
+ * [resizeHandles] on top), [hiddenId] (the item being dragged, drawn by the edit overlay) left out.
+ */
+class GridEditLook(
+    val selectedId: Long?,
+    val hiddenId: Long?,
+    val resizeHandles: @Composable (WidgetItem) -> Unit,
+)
+
+internal val SelectedOutline = 2.dp
+
+/**
+ * The items of one page at their cells (see [GridItemBody]). A tap on an app launches it. [onItemLongPress]
+ * is the hook for the edit mode; null, a long press on an item does nothing: no launch on release, no
+ * haptic, and never the home menu (the item takes the press). In the edit mode ([editLook] set) the edit
+ * mode's gesture takes every touch on an item before it gets here.
  */
 @Composable
 fun HomeGridPage(
@@ -256,36 +288,68 @@ fun HomeGridPage(
     onLaunch: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
     onItemLongPress: ((GridItem) -> Unit)? = null,
+    editLook: GridEditLook? = null,
     widget: @Composable (WidgetItem) -> Unit = { WidgetPlaceholder() },
 ) {
-    val density = LocalDensity.current
-    val fill = Term.Surface.copy(alpha = Term.TileAlpha)
     val top = metrics.topPx(page)
     Box(modifier.fillMaxSize()) {
         for (item in layout.itemsOn(page)) {
+            if (item.id == editLook?.hiddenId) continue
             key(item.id) {
                 val x = metrics.marginPx + item.col * metrics.cellPx
                 val y = top + item.row * metrics.cellPx
-                val place = with(density) {
-                    Modifier
+                val app = (item as? AppItem)?.let { appFor(it.appKey) }
+                GridItemBody(
+                    item, metrics, app, icons, tintIcons,
+                    selected = editLook != null && item.id == editLook.selectedId,
+                    resizeHandles = editLook?.resizeHandles ?: {},
+                    widget = widget,
+                    modifier = Modifier
                         .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                        .size((item.spanX * metrics.cellPx).toDp(), (item.spanY * metrics.cellPx).toDp())
-                }
-                when (item) {
-                    is AppItem -> {
-                        val app = appFor(item.appKey)
-                        Box(
-                            place.itemPress(
-                                onTap = { if (app != null) onLaunch(app) },
-                                onLongPress = { onItemLongPress?.invoke(item) },
-                            ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AppTile(app, icons, tintIcons, fill, Term.Ink, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
-                        }
-                    }
-                    is WidgetItem -> Box(place.padding(with(density) { metrics.insetPx.toDp() })) { widget(item) }
-                }
+                        .itemPress(
+                            // Never in the edit mode, even if a touch got here past its gesture.
+                            onTap = { if (editLook == null && app != null) onLaunch(app) },
+                            onLongPress = { if (editLook == null) onItemLongPress?.invoke(item) },
+                        ),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One item at its span's size (placed by [modifier]). An app: a filled 60 dp tile with its icon and name,
+ * centred in its cell ([app] null while the app list loads: an empty tile). A widget: [widget] inside its
+ * span, inset on every side (until the widget host exists, a placeholder). [selected]: a 2 dp accent
+ * outline around the tile's cell or the widget, and on a widget [resizeHandles] on top of it.
+ */
+@Composable
+internal fun GridItemBody(
+    item: GridItem,
+    metrics: GridMetrics,
+    app: AppEntry?,
+    icons: IconCache,
+    tintIcons: Boolean,
+    selected: Boolean,
+    resizeHandles: @Composable (WidgetItem) -> Unit,
+    widget: @Composable (WidgetItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val size = with(density) {
+        Modifier.size((item.spanX * metrics.cellPx).toDp(), (item.spanY * metrics.cellPx).toDp())
+    }
+    val outline = if (selected) Modifier.border(SelectedOutline, Term.Ink, RectangleShape) else Modifier
+    when (item) {
+        is AppItem -> Box(modifier.then(size).then(outline), contentAlignment = Alignment.Center) {
+            val fill = Term.Surface.copy(alpha = Term.TileAlpha)
+            AppTile(app, icons, tintIcons, fill, Term.Ink, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+        }
+        is WidgetItem -> Box(modifier.then(size).padding(with(density) { metrics.insetPx.toDp() })) {
+            widget(item)
+            if (selected) {
+                Box(Modifier.fillMaxSize().border(SelectedOutline, Term.Ink, RectangleShape))
+                resizeHandles(item)
             }
         }
     }

@@ -284,3 +284,15 @@ fun Dock(
         }
     }
 }
+
+/** Where the home root and the dock's panel are, for the gesture that closes the panel (not read by composition). */
+internal class HomeGeometry {
+    var root: LayoutCoordinates? = null
+    var panel: LayoutCoordinates? = null
+
+    fun panelContains(position: Offset): Boolean {
+        val r = root ?: return false
+        val p = panel ?: return false
+        return r.isAttached && p.isAttached && r.localBoundingBoxOf(p).contains(position)
+    }
+}
