@@ -227,6 +227,7 @@ fun SettingsScreen(
                                     onReset = onResetLayout,
                                     buttonModifier = Modifier.onGloballyPositioned { resetAt[0] = it },
                                 )
+                                SettingsSection.CLAUDE -> Unit
                                 SettingsSection.SYSTEM -> SystemSection(homeRole, version)
                             }
                         }

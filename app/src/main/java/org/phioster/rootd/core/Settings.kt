@@ -3,7 +3,7 @@ package org.phioster.rootd.core
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class TileId { CLOCK, DATE, WEATHER, BATTERY, RAM, STORAGE }
+enum class TileId { CLOCK, DATE, WEATHER, BATTERY, RAM, STORAGE, CLAUDE }
 
 const val MAX_DOCK = 5
 
@@ -20,7 +20,7 @@ data class RootdSettings(
     val paletteId: String = "matrix",
     val dock: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
-    val tiles: List<TileId> = listOf(TileId.CLOCK, TileId.DATE, TileId.WEATHER, TileId.BATTERY, TileId.RAM, TileId.STORAGE),
+    val tiles: List<TileId> = listOf(TileId.CLOCK, TileId.DATE, TileId.WEATHER, TileId.BATTERY, TileId.RAM, TileId.STORAGE, TileId.CLAUDE),
     val tileAlpha: Float = 0.86f,
     val drawerIcons: Boolean = true,
     /** The "not your home app" card on the home screen was put away with `later`. */
@@ -28,7 +28,14 @@ data class RootdSettings(
     /** App icons with a monochrome layer are drawn in the palette accent; off = full-colour icons everywhere. */
     val tintIcons: Boolean = true,
     val backgroundMode: BackgroundMode = BackgroundMode.PRESET,
+    /** Pinned entries of the claude list: their `key`s (`p:<folder>`, `s:<id>`), in pin order. */
+    val claudePins: List<String> = DEFAULT_CLAUDE_PINS,
+    /** The `claude` tile was added once for installs that predate it; afterwards the owner's choice stands. */
+    val claudeTileOffered: Boolean = true,
 )
+
+private const val TERMUX_HOME = "/data/data/com.termux/files/home"
+val DEFAULT_CLAUDE_PINS: List<String> = listOf("sanctumd", "glyphsmith", "flaresmith").map { "p:$TERMUX_HOME/$it" }
 
 fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("paletteId", s.paletteId)
@@ -40,6 +47,8 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("homeCardDismissed", s.homeCardDismissed)
     put("tintIcons", s.tintIcons)
     put("backgroundMode", s.backgroundMode.id)
+    put("claudePins", JSONArray(s.claudePins))
+    put("claudeTileOffered", s.claudeTileOffered)
 }.toString()
 
 private fun JSONObject.strings(name: String): List<String>? {
@@ -51,13 +60,15 @@ fun decodeSettings(text: String?): RootdSettings {
     val d = RootdSettings()
     if (text.isNullOrBlank()) return d
     val o = runCatching { JSONObject(text) }.getOrNull() ?: return d
+    val offered = runCatching { o.opt("claudeTileOffered") as? Boolean }.getOrNull() ?: false
+    val tiles = runCatching {
+        o.strings("tiles")?.mapNotNull { n -> TileId.values().firstOrNull { it.name == n } }?.distinct()
+    }.getOrNull() ?: d.tiles
     return RootdSettings(
         paletteId = runCatching { (o.opt("paletteId") as? String)?.takeIf { it.isNotBlank() } }.getOrNull() ?: d.paletteId,
         dock = runCatching { o.strings("dock")?.distinct()?.take(MAX_DOCK) }.getOrNull() ?: d.dock,
         hidden = runCatching { o.strings("hidden")?.toSet() }.getOrNull() ?: d.hidden,
-        tiles = runCatching {
-            o.strings("tiles")?.mapNotNull { n -> TileId.values().firstOrNull { it.name == n } }?.distinct()
-        }.getOrNull() ?: d.tiles,
+        tiles = if (offered || TileId.CLAUDE in tiles) tiles else tiles + TileId.CLAUDE,
         tileAlpha = runCatching {
             (o.opt("tileAlpha") as? Number)?.toFloat()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
         }.getOrNull() ?: d.tileAlpha,
@@ -65,6 +76,8 @@ fun decodeSettings(text: String?): RootdSettings {
         homeCardDismissed = runCatching { o.opt("homeCardDismissed") as? Boolean }.getOrNull() ?: d.homeCardDismissed,
         tintIcons = runCatching { o.opt("tintIcons") as? Boolean }.getOrNull() ?: d.tintIcons,
         backgroundMode = BackgroundMode.from(o.opt("backgroundMode") as? String),
+        claudePins = runCatching { o.strings("claudePins")?.distinct() }.getOrNull() ?: d.claudePins,
+        claudeTileOffered = true,
     )
 }
 
@@ -102,3 +115,10 @@ fun RootdSettings.toggleTile(tile: TileId): RootdSettings =
     copy(tiles = if (tile in tiles) tiles - tile else tiles + tile)
 
 fun RootdSettings.unhide(key: String): RootdSettings = copy(hidden = hidden - key)
+
+/** Unpins [key] when pinned, else pins it at the end. */
+fun RootdSettings.toggleClaudePin(key: String): RootdSettings =
+    copy(claudePins = if (key in claudePins) claudePins - key else claudePins + key)
+
+/** The folders of the pinned `p:` entries (the prefix removed). */
+fun RootdSettings.pinnedFolders(): List<String> = claudePins.filter { it.startsWith("p:") }.map { it.removePrefix("p:") }

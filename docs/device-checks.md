@@ -161,6 +161,14 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 - [ ] Dock: `[from dock]` offen, dann irgendwo anders tippen (freie Fläche, Statuskachel, Befehlszeile, anderes Dock-Feld) oder wischen, Zurück oder Home drücken: das Feld schließt sich. Ein Tipp auf ein anderes Dock-Feld startet diese App dabei normal. Tipp auf `[from dock]` selbst entfernt die App wie bisher.
 - [ ] Drawer, langer Druck auf eine App, `[to dock]` bzw. `[from dock]`, `[hide]` bzw. `[show]`: das Aktionsfeld schließt sich danach, der Drawer bleibt offen.
 
+## 0.3.0
+
+### Task 2
+
+- [ ] Nach dem Update erscheint auf dem Startbildschirm eine siebte Kachel `claude` mit `idle` als letzte Kachel (dritte Reihe); sie tut beim Antippen noch nichts.
+- [ ] Alles andere wie bisher: die sechs übrigen Kacheln, ihre Reihenfolge und Einstellungen sind unverändert; die Kachel lässt sich in den Einstellungen unter `tiles` aus- und wieder einschalten und bleibt nach einem Neustart so.
+- [ ] In den Einstellungen steht zwischen `home` und `system` eine neue Zeile `claude` mit `3 pinned`; aufgeklappt ist sie noch leer.
+
 ## 0.2.0
 
 Ein Durchgang von oben nach unten, etwa zehn Minuten. Widgets zuerst, weil davon auf dem Gerät noch nichts

@@ -35,6 +35,7 @@ fun tileLabel(tile: TileId): String = when (tile) {
     TileId.BATTERY -> "battery"
     TileId.RAM -> "ram"
     TileId.STORAGE -> "storage"
+    TileId.CLAUDE -> "claude"
 }
 
 /**

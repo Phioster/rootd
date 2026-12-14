@@ -11,3 +11,4 @@ core/GridDrag.kt
 core/WidgetMath.kt
 core/WidgetSpan.kt
 core/SettingsSummary.kt
+core/ClaudeList.kt

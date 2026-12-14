@@ -11,7 +11,7 @@ class FormatTest {
     @Test fun battery() { assertEquals("76%", batteryTile(76, false)); assertEquals("76%+", batteryTile(76, true)); assertEquals("--%", batteryTile(-1, false)) }
     @Test fun clockAndDate() { assertEquals("09:05", clockTile(9, 5)); assertEquals("mon 14.12", dateTile(1, 14, 12)); assertEquals("sun 03.01", dateTile(7, 3, 1)) }
     @Test fun tileLabels() {
-        assertEquals(listOf("time", "date", "weather", "battery", "ram", "storage"), TileId.values().map { tileLabel(it) })
+        assertEquals(listOf("time", "date", "weather", "battery", "ram", "storage", "claude"), TileId.values().map { tileLabel(it) })
     }
 
     @Test fun tileValueSizeShrinksLongValues() {

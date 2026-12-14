@@ -28,7 +28,7 @@ class SettingsSummaryTest {
     }
 
     @Test fun tilesCountsShownTiles() {
-        assertEquals("6 shown", summary(SettingsSection.TILES))
+        assertEquals("7 shown", summary(SettingsSection.TILES))
         assertEquals("1 shown", summary(SettingsSection.TILES, RootdSettings(tiles = listOf(TileId.RAM))))
         assertEquals("none", summary(SettingsSection.TILES, RootdSettings(tiles = emptyList())))
     }
@@ -53,6 +53,12 @@ class SettingsSummaryTest {
         assertEquals("1 page, 1 item", summary(SettingsSection.HOME, layout = HomeLayout(listOf(app(0, 0)))))
     }
 
+    @Test fun claudeCountsPins() {
+        assertEquals("3 pinned", summary(SettingsSection.CLAUDE))
+        assertEquals("1 pinned", summary(SettingsSection.CLAUDE, RootdSettings(claudePins = listOf("p:/a"))))
+        assertEquals("none pinned", summary(SettingsSection.CLAUDE, RootdSettings(claudePins = emptyList())))
+    }
+
     @Test fun systemTellsHomeAppAndVersion() {
         assertEquals("home app, v0.2.0", summary(SettingsSection.SYSTEM, isHomeApp = true))
         assertEquals("not home app, v0.2.0", summary(SettingsSection.SYSTEM, isHomeApp = false))
@@ -60,7 +66,7 @@ class SettingsSummaryTest {
 
     @Test fun sectionsAreInSettingsOrder() {
         assertEquals(
-            listOf("THEME", "TILES", "DOCK", "DRAWER", "HOME", "SYSTEM"),
+            listOf("THEME", "TILES", "DOCK", "DRAWER", "HOME", "CLAUDE", "SYSTEM"),
             SettingsSection.values().map { it.name },
         )
     }

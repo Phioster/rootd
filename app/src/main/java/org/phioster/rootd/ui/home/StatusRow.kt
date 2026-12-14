@@ -74,6 +74,7 @@ fun StatusRow(
                         TileId.WEATHER -> Tile(id, snapshot.weather, cell, enabled, onClick = onWeatherTap)
                         TileId.BATTERY -> Tile(id, snapshot.battery, cell, enabled) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
                         TileId.RAM -> Tile(id, snapshot.ram, cell, enabled, onClick = null)
+                        TileId.CLAUDE -> Tile(id, "idle", cell, enabled, onClick = null)
                         TileId.STORAGE -> Tile(id, snapshot.storage, cell, enabled) {
                             open(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
                         }

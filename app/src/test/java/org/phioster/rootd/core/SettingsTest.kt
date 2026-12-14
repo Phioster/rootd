@@ -28,7 +28,7 @@ class SettingsTest {
     }
 
     @Test fun savedTilesAndOpacityStayAsSaved() {
-        val s = decodeSettings("""{"tiles":["CLOCK","WEATHER"],"tileAlpha":0.72}""")
+        val s = decodeSettings("""{"tiles":["CLOCK","WEATHER"],"claudeTileOffered":true,"tileAlpha":0.72}""")
         assertEquals(listOf(TileId.CLOCK, TileId.WEATHER), s.tiles); assertEquals(0.72f, s.tileAlpha)
     }
 
@@ -39,7 +39,7 @@ class SettingsTest {
     @Test fun wrongTypesFallBackPerField() {
         val s = decodeSettings("""{"paletteId":"amber","dock":"oops","tileAlpha":"x","drawerIcons":7,"tiles":["RAM","NOPE"]}""")
         assertEquals("amber", s.paletteId); assertEquals(emptyList<String>(), s.dock)
-        assertEquals(0.86f, s.tileAlpha); assertEquals(true, s.drawerIcons); assertEquals(listOf(TileId.RAM), s.tiles)
+        assertEquals(0.86f, s.tileAlpha); assertEquals(true, s.drawerIcons); assertEquals(listOf(TileId.RAM, TileId.CLAUDE), s.tiles)
     }
 
     @Test fun clampsAndDedupes() {
@@ -127,5 +127,51 @@ class SettingsTest {
         assertEquals(BackgroundMode.PRESET, decodeSettings("""{"backgroundMode":3}""").backgroundMode)
         assertEquals(BackgroundMode.PRESET, decodeSettings("""{"paletteId":"amber"}""").backgroundMode)
         assertEquals(BackgroundMode.ANTHRACITE, decodeSettings("""{"backgroundMode":"anthracite"}""").backgroundMode)
+    }
+
+    @Test fun defaultsShowClaudeLastAndPinThreeFolders() {
+        val d = RootdSettings()
+        assertEquals(TileId.CLAUDE, d.tiles.last())
+        assertEquals(
+            listOf(
+                "p:/data/data/com.termux/files/home/sanctumd",
+                "p:/data/data/com.termux/files/home/glyphsmith",
+                "p:/data/data/com.termux/files/home/flaresmith",
+            ),
+            d.claudePins,
+        )
+    }
+
+    @Test fun oldDocumentGainsClaudeTileOnceAtTheEnd() {
+        val old = decodeSettings("""{"tiles":["RAM","CLOCK"]}""")
+        assertEquals(listOf(TileId.RAM, TileId.CLOCK, TileId.CLAUDE), old.tiles)
+        assertEquals(true, old.claudeTileOffered)
+        val again = decodeSettings(encodeSettings(old.toggleTile(TileId.CLAUDE)))
+        assertEquals(listOf(TileId.RAM, TileId.CLOCK), again.tiles)
+        assertEquals(listOf(TileId.RAM, TileId.CLOCK, TileId.CLAUDE), decodeSettings("""{"tiles":["RAM","CLOCK","CLAUDE"]}""").tiles)
+    }
+
+    @Test fun documentWithFlagKeepsOwnersChoice() {
+        val s = decodeSettings("""{"tiles":["RAM"],"claudeTileOffered":true}""")
+        assertEquals(listOf(TileId.RAM), s.tiles)
+    }
+
+    @Test fun pinsRoundTripAndTolerateGarbage() {
+        val s = RootdSettings(claudePins = listOf("s:abc", "p:/x/y"))
+        assertEquals(s, decodeSettings(encodeSettings(s)))
+        assertEquals(DEFAULT_CLAUDE_PINS, decodeSettings("""{"claudePins":"oops"}""").claudePins)
+        assertEquals(listOf("a"), decodeSettings("""{"claudePins":["a",3,"a"]}""").claudePins)
+        assertEquals(emptyList<String>(), decodeSettings("""{"claudePins":[]}""").claudePins)
+    }
+
+    @Test fun toggleClaudePinAddsAtEndAndRemoves() {
+        val s = RootdSettings(claudePins = listOf("p:/a"))
+        assertEquals(listOf("p:/a", "s:1"), s.toggleClaudePin("s:1").claudePins)
+        assertEquals(emptyList<String>(), s.toggleClaudePin("p:/a").claudePins)
+    }
+
+    @Test fun pinnedFoldersAreTheProjectKeysWithoutPrefix() {
+        val s = RootdSettings(claudePins = listOf("p:/a", "s:1", "p:/b"))
+        assertEquals(listOf("/a", "/b"), s.pinnedFolders())
     }
 }
