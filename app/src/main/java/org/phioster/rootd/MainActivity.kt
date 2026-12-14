@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.phioster.rootd.core.StartDecision
 import org.phioster.rootd.core.decideStart
 import org.phioster.rootd.ui.term.SectionHeader
