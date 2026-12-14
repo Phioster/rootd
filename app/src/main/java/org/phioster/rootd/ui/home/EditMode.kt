@@ -72,7 +72,6 @@ import org.phioster.rootd.core.SpanRect
 import org.phioster.rootd.core.resize
 import org.phioster.rootd.core.resizedRect
 import org.phioster.rootd.data.IconCache
-import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.ui.theme.Term
 
 private val EdgeDistance = 24.dp
@@ -179,7 +178,6 @@ internal fun rememberEditMode(
     open: Boolean,
     pages: HomePages,
     layout: HomeLayout,
-    store: LayoutStore,
     resizeSpec: WidgetResizeSpec?,
 ): Modifier {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -193,9 +191,20 @@ internal fun rememberEditMode(
         }
     }
     // A written move ends the drag only once the pages show it, so the item never flashes at its origin.
+    // A selected item that is no longer shown (gone with an uninstalled app) is no longer selected.
     LaunchedEffect(layout) {
         val at = edit.layoutAtDrop
         if (at != null && at != layout) edit.endDrag()
+        val id = edit.selectedId
+        if (id != null && layout.items.none { it.id == id }) edit.selectedId = null
+    }
+    // The rows changed under a running drag or resize (the page area or the dock changed): its origin and
+    // target were in the old grid, so it ends here; nothing is written, the item shows at its cell in the
+    // fitted layout (layout as shown, [HomePages.shown]). The gesture still running then finds no drag.
+    val rows0 = pages.metrics.rows(0)
+    val rowsLater = pages.metrics.rows(1)
+    LaunchedEffect(rows0, rowsLater) {
+        if (edit.dragging || edit.target != null) edit.endDrag()
     }
     val scope = rememberCoroutineScope()
     val latestLayout by rememberUpdatedState(layout)
@@ -270,9 +279,8 @@ internal fun rememberEditMode(
         val item = edit.dragItem ?: return
         val t = edit.target
         val rows = pages.metrics.rows
-        if (t != null && store.layout.value.acceptsDrop(item.id, t.page, t.col, t.row, rows)) {
-            store.update { it.move(item.id, t.page, t.col, t.row, rows) ?: it }
-            val now = store.layout.value
+        if (t != null && pages.shown.acceptsDrop(item.id, t.page, t.col, t.row, rows)) {
+            val now = pages.edit { it.move(item.id, t.page, t.col, t.row, rows) ?: it }
             now.items.firstOrNull { it.id == item.id }?.let { pages.showPage = it.page }
             if (now == latestLayout) {
                 edit.endDrag()
@@ -327,7 +335,7 @@ internal fun rememberEditMode(
         edit.target = null
         if (t == null || !t.free) return
         val rows = pages.metrics.rows
-        store.update { it.resize(r.item.id, t.col, t.row, t.spanX, t.spanY, rows) ?: it }
+        pages.edit { it.resize(r.item.id, t.col, t.row, t.spanX, t.spanY, rows) ?: it }
     }
 
     return Modifier.editGestures(

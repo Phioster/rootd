@@ -107,7 +107,9 @@ fun rememberWidgetViews(host: WidgetHost): WidgetViews {
  * with its size told to the provider in dp whenever it changes. In normal mode the widget gets its touches;
  * a long press on it calls [onLongPress] (the edit mode), a drag it does not claim goes to the home screen
  * (see [WidgetFrame]). In the edit mode ([editMode]) it gets no touch at all. A widget whose provider is
- * gone or that throws shows `widget unavailable` with `remove` ([onRemove]) instead.
+ * gone or that throws shows `widget unavailable` with `remove` ([onRemove]) instead. A [paused] widget (safe
+ * start after a crash) gets no view at all, not even a frame: `widget paused` with `remove`, until the
+ * owner loads the widgets again.
  */
 @Composable
 fun WidgetCell(
@@ -115,13 +117,18 @@ fun WidgetCell(
     views: WidgetViews,
     metrics: GridMetrics,
     editMode: Boolean,
+    paused: Boolean,
     onLongPress: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    if (paused) {
+        WidgetPlaceholder("widget paused", onRemove)
+        return
+    }
     val context = LocalContext.current
     val frame = remember(item.widgetId, views.revision) { views.frame(context, item.widgetId) }
     if (frame.broken) {
-        WidgetUnavailable(onRemove)
+        WidgetPlaceholder("widget unavailable", onRemove)
         return
     }
     val density = LocalDensity.current.density
@@ -142,9 +149,12 @@ fun WidgetCell(
     }
 }
 
-/** A widget that cannot be shown: a filled panel with `widget unavailable` and `remove` (also outside the edit mode). */
+/**
+ * A widget that is not shown: a filled panel with [label] (`widget unavailable`, `widget paused`) and
+ * `remove` (one tap, also outside the edit mode).
+ */
 @Composable
-private fun WidgetUnavailable(onRemove: () -> Unit) {
+private fun WidgetPlaceholder(label: String, onRemove: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -155,7 +165,7 @@ private fun WidgetUnavailable(onRemove: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "widget unavailable",
+            label,
             color = Term.InkDim,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,

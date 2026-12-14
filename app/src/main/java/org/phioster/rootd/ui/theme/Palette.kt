@@ -59,9 +59,10 @@ private fun Color.mixWith(other: Color, fraction: Float): Color = Color(
 /**
  * The background choice on top of a palette, its accent kept; values as in Sanctumd's `Theme.kt`.
  *
- * OLED: the large areas (drawer, settings, pickers) true black; the surfaces (tiles, dock, prompt, panels)
- * a shade above it with a hint of the palette's tint, so they stay visible next to a black widget without
- * standing out. ANTHRACITE: the neutral dark grey set (Matrix's own).
+ * OLED: the large areas (drawer, settings, pickers, menu) true black; the surfaces, which the full-screen
+ * layers' rows and fields use, a shade above it with a hint of the palette's tint, so a row stays visible on
+ * black. The home screen's panels over the wallpaper (tiles, dock, prompt, card, edit panel) are true black
+ * too, through [panelColor], not this surface. ANTHRACITE: the neutral dark grey set (Matrix's own).
  */
 fun Palette.withBackground(mode: BackgroundMode): Palette = when (mode) {
     BackgroundMode.PRESET -> this

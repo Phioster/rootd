@@ -51,7 +51,8 @@ internal fun statusRowHeight(tileCount: Int): Dp {
 /**
  * The status tiles in the order of [tiles], as a grid of three equal columns; a short last row stays
  * left-aligned. [onWeatherTap] handles the weather tile (permission request or refresh); the other
- * tiles open system screens.
+ * tiles open system screens. With [enabled] false (the edit mode) they look the same but take no touch, so a
+ * tap on them is a tap on the free space behind.
  */
 @Composable
 fun StatusRow(
@@ -59,6 +60,7 @@ fun StatusRow(
     tiles: List<TileId>,
     modifier: Modifier = Modifier,
     onWeatherTap: () -> Unit = {},
+    enabled: Boolean = true,
 ) {
     val context = LocalContext.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
@@ -67,12 +69,12 @@ fun StatusRow(
                 row.forEach { id ->
                     val cell = Modifier.weight(1f)
                     when (id) {
-                        TileId.CLOCK -> Tile(id, snapshot.clock, cell) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
-                        TileId.DATE -> Tile(id, snapshot.date, cell) { openCalendar(context) }
-                        TileId.WEATHER -> Tile(id, snapshot.weather, cell, onClick = onWeatherTap)
-                        TileId.BATTERY -> Tile(id, snapshot.battery, cell) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
-                        TileId.RAM -> Tile(id, snapshot.ram, cell, onClick = null)
-                        TileId.STORAGE -> Tile(id, snapshot.storage, cell) {
+                        TileId.CLOCK -> Tile(id, snapshot.clock, cell, enabled) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+                        TileId.DATE -> Tile(id, snapshot.date, cell, enabled) { openCalendar(context) }
+                        TileId.WEATHER -> Tile(id, snapshot.weather, cell, enabled, onClick = onWeatherTap)
+                        TileId.BATTERY -> Tile(id, snapshot.battery, cell, enabled) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
+                        TileId.RAM -> Tile(id, snapshot.ram, cell, enabled, onClick = null)
+                        TileId.STORAGE -> Tile(id, snapshot.storage, cell, enabled) {
                             open(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
                         }
                     }
@@ -83,14 +85,17 @@ fun StatusRow(
     }
 }
 
-/** Label on top, value below; filled with the panel colour ([Term.Panel]) at the tile opacity, no border. */
+/**
+ * Label on top, value below; filled with the panel colour ([Term.Panel]) at the tile opacity, no border. Not
+ * [enabled]: no click handling at all (not a disabled clickable), so the touch goes to what lies behind.
+ */
 @Composable
-private fun Tile(id: TileId, value: String, modifier: Modifier, onClick: (() -> Unit)?) {
+private fun Tile(id: TileId, value: String, modifier: Modifier, enabled: Boolean, onClick: (() -> Unit)?) {
     val base = modifier
         .height(TileHeight)
         .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
     Column(
-        (if (onClick != null) base.clickable(onClick = onClick) else base).padding(10.dp),
+        (if (onClick != null && enabled) base.clickable(onClick = onClick) else base).padding(10.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(

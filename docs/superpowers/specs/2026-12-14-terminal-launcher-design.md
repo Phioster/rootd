@@ -313,6 +313,13 @@ Ersetzt die Skizze in 7.1 und ergänzt 7.3. Vorlage: `~/downloads/rootd/rootd-wi
   `remove`; RootD läuft weiter. Wird die App deinstalliert, verschwindet das Element.
 - Das Layout liegt in einer eigenen Datei (`layout.json`), atomar geschrieben, tolerant gelesen wie die
   Einstellungen. Beim Absturz-Rückfall wird kein Widget geladen.
+- Sicherer Start (Abschlusskorrektur 0.2.0): Folgt ein Start direkt auf einen Absturz oder ist er Philips
+  `[retry rootd]`, legt RootD keine Widget-Ansicht an. Jede Widget-Zelle zeigt `widget paused` mit `remove`,
+  über dem Dock steht `widgets paused after a crash` mit `[load widgets]` (ein Tipp lädt alle für diesen
+  Prozess). Ein neu hinzugefügtes Widget lädt sofort. Läuft RootD länger als das Absturzfenster, ist der
+  nächste Start wieder normal.
+- Das gespeicherte Layout und das gezeigte sind zweierlei: Passen Elemente bei weniger Zeilen nicht mehr,
+  rücken sie nur in der Anzeige; geschrieben wird erst mit Philips nächster Bearbeitung.
 - Die Rasterlogik (freie Stelle finden, verschieben, Größe ändern, Seiten aufräumen) ist reines Kotlin mit Tests.
 
 **Nicht in Plan 2:** Ordner, Widgets aus dem Nothing-Launcher übernehmen (Android erlaubt das nicht – Philip
@@ -342,8 +349,10 @@ in RootD nicht.
 - Im Bereich `theme` unter der Palettenliste eine Zeile `background` mit drei Knöpfen: `preset`, `OLED black`,
   `anthracite`. Der gewählte ist gefüllt in Akzentfarbe. Standard `preset` (heutiges Verhalten).
 - `preset`: Hintergrund und Flächen der gewählten Palette. `OLED black`: große Flächen (Drawer, Einstellungen,
-  Auswahllisten, Menühintergrund) echt schwarz, Flächen (Kacheln, Dock, Befehlszeile, Felder) eine Stufe darüber,
-  damit sie nicht verschwinden. `anthracite`: neutrales Dunkelgrau. Die Akzentfarbe bleibt immer die der Palette.
+  Auswahllisten, Menühintergrund) und die Felder der Startseite über dem Hintergrundbild (Kacheln, Dock,
+  Befehlszeile, Karte, Bearbeiten-Feld) echt schwarz, passend zu schwarzen Widgets daneben; nur die Zeilen und
+  Felder in den Listen (Drawer, Einstellungen, Auswahllisten) eine Stufe darüber, damit sie nicht verschwinden.
+  `anthracite`: neutrales Dunkelgrau. Die Akzentfarbe bleibt immer die der Palette.
 - Vorlage ist Sanctumds `BackgroundMode` (`~/sanctumd/.../ui/theme/Theme.kt`); gleiche Namen, gleiche Logik.
 - Darunter ein kurzer erklärender Satz wie in Sanctumd.
 

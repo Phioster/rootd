@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.StartDecision
 import org.phioster.rootd.core.decideStart
+import org.phioster.rootd.core.widgetsPausedAtStart
 import org.phioster.rootd.ui.home.HomeScreen
 import org.phioster.rootd.ui.home.WidgetAddFlow
 import org.phioster.rootd.ui.theme.RootdTheme
@@ -52,6 +53,9 @@ class MainActivity : ComponentActivity() {
     /** The crash guard let this start through (never on a start forwarded to the fallback launcher). */
     private var guardPassed = false
 
+    /** This start follows a crash or is a retry out of the bypass ([widgetsPausedAtStart]); set by the guard. */
+    private var safeStart = false
+
     /** Adding a widget (picker → bind → configure → place); its results are forwarded to it. Normal starts only. */
     private lateinit var widgetAdd: WidgetAddFlow
 
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
         }
         guardPassed = true
         (application as RootdApp).warmUp()
+        (application as RootdApp).decideSafeStart(safeStart)
         // Here, before the activity starts: it registers for the bind dialog's result and restores a pending add.
         widgetAdd = WidgetAddFlow(this, (application as RootdApp).widgetHost, (application as RootdApp).layoutStore)
         enableEdgeToEdge(
@@ -113,8 +118,12 @@ class MainActivity : ComponentActivity() {
      */
     private fun passCrashGuard(): Boolean {
         // The notification's retry, or tapping the RootD icon (not a Home press) while bypassed.
-        val iconTap = intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true && readCrashState(this).bypass
-        if (iconTap || isRetry(intent)) retryRootd(this)
+        val before = readCrashState(this)
+        val iconTap = intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true && before.bypass
+        val retried = iconTap || isRetry(intent)
+        if (retried) retryRootd(this)
+        // Read before the retry clears it; used only when this start runs (see onCreate).
+        safeStart = widgetsPausedAtStart(before, retried)
         val state = readCrashState(this)
         val fallbackAvailable = state.bypass && findFallback(this) != null
         if (decideStart(state, fallbackAvailable) == StartDecision.FORWARD_TO_FALLBACK && launchFallback(this)) {

@@ -90,3 +90,42 @@ private fun CardButton(label: String, textColor: Color, face: Modifier, modifier
         }
     }
 }
+
+/**
+ * Shown above the dock after a safe start (a crash just before, or a retry out of the crash loop) while
+ * paused widgets are on the home screen: one line with `[load widgets]`, which shows them all again for
+ * this process ([onLoad]); then the line goes. Overlays the grid like the card above.
+ */
+@Composable
+fun WidgetsPausedLine(onLoad: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
+            .border(1.dp, Term.Ink.copy(alpha = 0.35f), RectangleShape)
+            .pointerInput(Unit) { detectTapGestures(onPress = { }, onLongPress = { }) }
+            .padding(start = 12.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "widgets paused after a crash",
+            color = Term.Ink,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            Modifier.height(TouchHeight).clickable(onClick = onLoad),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.height(ButtonHeight).border(1.dp, Term.Ink, RectangleShape).padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("[load widgets]", color = Term.Ink, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            }
+        }
+    }
+}

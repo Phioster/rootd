@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.Rows
@@ -27,7 +28,8 @@ import org.phioster.rootd.data.WidgetHost
  * How an add flow ended, for the home screen to show: the pager goes to [page] (where the widget landed,
  * maybe a new page; after a failure the page the flow started on). With [editMode] (the add started in the
  * edit mode) the edit mode comes (back) on, with [selectId] selected (the new widget; null after a failure).
- * A failed add from the home menu gives no outcome: the pager stays where the owner left it.
+ * A failed add from the home menu gives no outcome: the pager stays where the owner left it, and the prompt
+ * says `widget not added` ([WidgetAddFlow.failures]) unless the owner cancelled it himself.
  */
 data class WidgetAddOutcome(val page: Int, val selectId: Long?, val editMode: Boolean)
 
@@ -80,6 +82,15 @@ class WidgetAddFlow(
     var outcome by mutableStateOf<WidgetAddOutcome?>(null)
         private set
 
+    /**
+     * Counts up when an add started from the home menu failed without the owner cancelling it (no id, the
+     * bind could not be asked for or did not hold, the provider went, the configure screen did not start);
+     * the home screen shows `widget not added`. A bind dialog left with Back or a cancelled configure screen
+     * does not count.
+     */
+    var failures by mutableIntStateOf(0)
+        private set
+
     /** The rows of the pages, from the home screen once its grid is measured; null before. */
     private var rows: Rows? = null
 
@@ -106,7 +117,7 @@ class WidgetAddFlow(
         }
         val id = host.allocateId()
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            if (select) outcome = WidgetAddOutcome(fromPage, null, editMode = true)
+            if (select) outcome = WidgetAddOutcome(fromPage, null, editMode = true) else failures++
             return
         }
         val p = Pending(nextFlow++, id, provider, spanX, spanY, fromPage, select, Stage.Bind)
@@ -143,7 +154,7 @@ class WidgetAddFlow(
         }
         when (decide(p, resultCode, data, sameFlow = sameConfigureFlow(requestCode, p.flow))) {
             WidgetResult.Accept -> place(p)
-            WidgetResult.Fail -> fail(p)
+            WidgetResult.Fail -> fail(p, cancelled = true)
             WidgetResult.Ignore -> Unit
         }
         return true
@@ -157,7 +168,7 @@ class WidgetAddFlow(
         }
         when (decide(p, result.resultCode, result.data)) {
             WidgetResult.Accept -> afterBind(p)
-            WidgetResult.Fail -> fail(p)
+            WidgetResult.Fail -> fail(p, cancelled = true)
             WidgetResult.Ignore -> Unit
         }
     }
@@ -230,7 +241,8 @@ class WidgetAddFlow(
         pending = null
         var landedPage = p.fromPage
         var newId = -1L
-        store.update { l ->
+        // An edit like the home screen's own: made on the layout as shown for these rows (LayoutStore.edit).
+        store.edit(r) { l ->
             l.addWidget(p.widgetId, p.provider.flattenToString(), p.spanX, p.spanY, p.fromPage, r).also {
                 val item = it.items.last()
                 landedPage = item.page
@@ -243,13 +255,17 @@ class WidgetAddFlow(
 
     /**
      * Ends [p] with nothing added (its id given back). Started in the edit mode, the home screen goes back to
-     * it on the flow's page ([report]; not when a new add replaces this one).
+     * it on the flow's page ([report]; not when a new add replaces this one). Started from the home menu, a
+     * failure the owner did not choose ([cancelled] false: his Back on the bind dialog or the configure
+     * screen's cancel is a choice) counts in [failures].
      */
-    private fun fail(p: Pending, report: Boolean = true) {
+    private fun fail(p: Pending, report: Boolean = true, cancelled: Boolean = false) {
         pending = null
         host.keepListening = false
         release(p.widgetId)
-        if (report && p.select) outcome = WidgetAddOutcome(p.fromPage, null, editMode = true)
+        if (!report) return
+        if (p.select) outcome = WidgetAddOutcome(p.fromPage, null, editMode = true)
+        else if (!cancelled) failures++
     }
 
     /** Gives the id back, unless the layout holds it (a stale restored flow must never take a placed widget). */

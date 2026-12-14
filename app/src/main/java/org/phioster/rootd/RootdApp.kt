@@ -15,6 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,6 +54,15 @@ class RootdApp : Application() {
 
     private val widgetReleaseStarted = AtomicBoolean(false)
     private val orphansReleased = AtomicBoolean(false)
+    private val safeStartDecided = AtomicBoolean(false)
+    private val pausedIds = MutableStateFlow<Set<Int>>(emptySet())
+
+    /**
+     * Safe start: the widget ids that get no view in this process (their cells show `widget paused`), set
+     * once per process by [decideSafeStart]; empty on a normal start and after `[load widgets]`
+     * ([loadWidgets]). A widget added after the start is not in it: the owner chose to add it.
+     */
+    val pausedWidgetIds: StateFlow<Set<Int>> = pausedIds.asStateFlow()
 
     // Activities between onStart and onStop, plus those inside onCreate (a start that crashes there is
     // still a start in front of the user). Read by the crash handler from any thread.
@@ -82,9 +94,27 @@ class RootdApp : Application() {
     }
 
     /**
-     * The one place where widget ids are given back: every change of the layout that drops widget items (the
-     * edit mode's `remove`, `widget unavailable`'s `remove`, an uninstalled app, a repair) deletes their ids
-     * from the widget host. Subscribed before this returns, so no removal is missed; normal start only.
+     * Once per process, at the first normal start of the activity: with [paused] ([widgetsPausedAtStart]),
+     * every widget of the stored layout is held back from view creation until [loadWidgets]. A later
+     * activity of the same process (recreated, or after `[load widgets]`) changes nothing.
+     */
+    fun decideSafeStart(paused: Boolean) {
+        if (!safeStartDecided.compareAndSet(false, true) || !paused) return
+        pausedIds.value = widgetIds(layoutStore.layout.value)
+        Log.w("RootdApp", "safe start after a crash: widgets paused ${pausedIds.value}")
+    }
+
+    /** `[load widgets]`: the paused widgets get their views now, for the rest of this process. */
+    fun loadWidgets() {
+        pausedIds.value = emptySet()
+    }
+
+    /**
+     * The one place where widget ids are given back: every change of the stored layout that drops widget
+     * items (the edit mode's `remove`, the `remove` of `widget unavailable` and `widget paused`, an uninstalled
+     * app, a repair written with an edit) deletes their ids from the widget host. A widget only moved or
+     * clamped in the shown layout is never released. Subscribed before this returns, so no removal is missed;
+     * normal start only.
      */
     private fun releaseRemovedWidgets() {
         if (!widgetReleaseStarted.compareAndSet(false, true)) return
@@ -117,7 +147,8 @@ class RootdApp : Application() {
             )
             if (gone.isNotEmpty()) {
                 Log.i("RootdApp", "dropping widgets of uninstalled apps: $gone")
-                // On the main thread like every other layout change; its removal gives the ids back.
+                // Back on the main thread for the change (LayoutStore.update is atomic from any thread; the
+                // app list's prune runs on IO); its removal gives the ids back.
                 withContext(Dispatchers.Main) { layoutStore.update { it.pruneWidgets(gone) } }
             }
             widgetHost.releaseOrphans(widgetIds(layoutStore.layout.value))

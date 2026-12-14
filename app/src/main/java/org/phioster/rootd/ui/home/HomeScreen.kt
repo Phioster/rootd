@@ -99,19 +99,27 @@ fun HomeScreen(
     val settings by store.settings.collectAsState()
     val apps by repo.apps.collectAsState()
     val layoutStore = app.layoutStore
-    val layout by layoutStore.layout.collectAsState()
+    // The stored layout: what the settings count and what keeps widget views alive. The home screen shows
+    // pages.shown (HomeGrid.kt), the stored layout fitted to the current rows.
+    val storedState = layoutStore.layout.collectAsState()
+    val layout by storedState
+    val pausedIds by app.pausedWidgetIds.collectAsState()
 
-    var notFoundTick by remember { mutableIntStateOf(0) }
-    var showNotFound by remember { mutableStateOf(false) }
-    LaunchedEffect(notFoundTick) {
-        if (notFoundTick > 0) {
-            showNotFound = true
+    // A short message in the prompt panel (`app not found`, `widget not added`), gone after a while.
+    var messageTick by remember { mutableIntStateOf(0) }
+    var messageText by remember { mutableStateOf("") }
+    var showMessage by remember { mutableStateOf(false) }
+    LaunchedEffect(messageTick) {
+        if (messageTick > 0) {
+            showMessage = true
             delay(NOT_FOUND_MS)
-            showNotFound = false
+            showMessage = false
         }
     }
+    val say = { text: String -> messageText = text; messageTick++ }
+    LaunchedEffect(widgetAdd.failures) { if (widgetAdd.failures > 0) say("widget not added") }
 
-    val launchApp = { a: AppEntry -> if (!repo.launch(a)) notFoundTick++ }
+    val launchApp = { a: AppEntry -> if (!repo.launch(a)) say("app not found") }
     // One slot per dock key; null while the app list is still loading, so the dock keeps its size.
     val dockApps = remember(apps, settings.dock) { settings.dock.map { k -> apps.firstOrNull { it.key == k } } }
 
@@ -168,7 +176,7 @@ fun HomeScreen(
 
     // The pages: the pager, the grid's metrics and adding apps (HomeGrid.kt).
     val pages = rememberHomePages(
-        layout = layout,
+        layout = storedState,
         store = layoutStore,
         dockShown = settings.dock.isNotEmpty(),
         statusTileCount = settings.tiles.size,
@@ -179,9 +187,10 @@ fun HomeScreen(
     // The edit mode (EditMode.kt): on by a long press on an item, off by done, Back, Home, the drawer, a stop.
     val edit = rememberEditState()
     // The selected widget's resize limits (WidgetResize.kt), for its handles and their drags.
-    val selectedWidget = layout.items.firstOrNull { it.id == edit.selectedId } as? WidgetItem
+    val shown = pages.shown
+    val selectedWidget = shown.items.firstOrNull { it.id == edit.selectedId } as? WidgetItem
     val resizeSpec by rememberResizeSpec(app.widgetHost, if (edit.active) selectedWidget else null, pages.metrics)
-    val editGestures = rememberEditMode(edit, editOpen, pages, layout, layoutStore, resizeSpec)
+    val editGestures = rememberEditMode(edit, editOpen, pages, shown, resizeSpec)
     // The widget add flow (WidgetAddFlow.kt) places its widget once the grid's rows are known, and the
     // pages then show where it landed. Started in the edit mode, the edit mode is on afterwards (also after a
     // configure screen's onStop ended it): the new widget selected, or nothing after a failure.
@@ -191,7 +200,7 @@ fun HomeScreen(
         val placed = widgetAdd.outcome ?: return@LaunchedEffect
         widgetAdd.consumeOutcome()
         // A failed add's page may be gone meanwhile: never wait for a page that does not come.
-        pages.showPage = placed.page.coerceAtMost(layoutStore.layout.value.pageCount - 1)
+        pages.showPage = placed.page.coerceAtMost(pages.view(layoutStore.layout.value).pageCount - 1)
         if (placed.editMode) {
             edit.select(placed.selectId)
             setEditOpen(true)
@@ -203,18 +212,23 @@ fun HomeScreen(
         edit.enter(item.id)
         setEditOpen(true)
     }
-    // The widgets' views (WidgetCell.kt): one per widget id, dropped when the id leaves the layout. Removing
-    // a widget gives its id back in RootdApp (on the layout's removals), not here.
+    // The widgets' views (WidgetCell.kt): one per widget id, dropped when the id leaves the stored layout.
+    // Removing a widget gives its id back in RootdApp (on the stored layout's removals), not here; a widget
+    // only moved or clamped in the shown layout keeps its view and its id.
     val widgetViews = rememberWidgetViews(app.widgetHost)
     LaunchedEffect(layout) { widgetViews.retain(widgetIds(layout)) }
     val widget: @Composable (WidgetItem) -> Unit = { item ->
         WidgetCell(
             item, widgetViews, pages.metrics,
             editMode = edit.active,
+            // Safe start after a crash (RootdApp.pausedWidgetIds): no view for it until `[load widgets]`.
+            paused = item.widgetId in pausedIds,
             onLongPress = { if (!edit.active) onItemLongPress(item) },
-            onRemove = { layoutStore.update { it.remove(item.id) } },
+            onRemove = { pages.edit { it.remove(item.id) } },
         )
     }
+    // The paused widgets still on the home screen; the line above the dock shows while there are any.
+    val anyPaused = pausedIds.isNotEmpty() && widgetIds(layout).any { it in pausedIds }
 
     // Under the drawer and the settings only the wallpaper may show. Under the drawer the home content fades
     // with the drawer's position (half up, half faded), so it never lags behind the finger; under the settings
@@ -348,7 +362,7 @@ fun HomeScreen(
         ) {
             HomePager(
                 pages = pages,
-                layout = layout,
+                layout = shown,
                 metrics = pages.metrics,
                 appFor = { appsByKey[it] },
                 icons = app.iconCache,
@@ -366,6 +380,8 @@ fun HomeScreen(
                             tiles = settings.tiles,
                             modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = StatusTopMargin),
                             onWeatherTap = onWeatherTap,
+                            // In the edit mode they look the same but do not react: a tap is one on free space.
+                            enabled = !edit.active,
                         )
                     }
                 },
@@ -376,6 +392,7 @@ fun HomeScreen(
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (anyPaused) WidgetsPausedLine(onLoad = { app.loadWidgets() })
                 if (!homeRole.held && !settings.homeCardDismissed) {
                     HomeAppCard(
                         onSet = { homeRole.request() },
@@ -387,7 +404,7 @@ fun HomeScreen(
                         onAddWidget = { setWidgetPickerOpen(true) },
                         // The panel was opened for this one item: removing it also ends the edit mode.
                         onRemove = {
-                            edit.selectedId?.let { id -> layoutStore.update { it.remove(id) } }
+                            edit.selectedId?.let { id -> pages.edit { it.remove(id) } }
                             edit.exit()
                             setEditOpen(false)
                         },
@@ -423,7 +440,7 @@ fun HomeScreen(
                         },
                         onCommand = { name -> runPromptCommand(name) { setSettingsOpen(true) } },
                         resetKey = promptResetTick,
-                        message = if (showNotFound) "app not found" else null,
+                        message = if (showMessage) messageText else null,
                     )
                 }
             }
@@ -497,7 +514,7 @@ fun HomeScreen(
                 layout = layout,
                 onChange = { change -> store.update(change) },
                 // Every item goes; their widget ids are given back by the one release place (RootdApp), nothing here.
-                onResetLayout = { layoutStore.update { HomeLayout(nextId = it.nextId) } },
+                onResetLayout = { pages.edit { HomeLayout(nextId = it.nextId) } },
                 onClose = { setSettingsOpen(false) },
             )
         }

@@ -22,7 +22,11 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -145,16 +149,19 @@ fun rememberBottomLimitPx(pageHeightPx: Int, dockShown: Boolean): Float {
 internal fun bottomStackHeight(dockShown: Boolean): Dp =
     if (dockShown) PromptPanelHeight + StackGap + DockRowHeight else PromptPanelHeight
 
-/** Fits the layout to new rows; writes only when that moves something. */
-fun LayoutStore.repairFor(rows: Rows) {
-    val now = layout.value
-    if (now.repaired(rows) != now) update { it.repaired(rows) }
-}
-
 /**
- * The home screen's pages: the pager, the grid's metrics, and adding an app. The metrics follow from the
- * page area (measured once by the pager, whichever page it shows) and the settings (status tile count,
- * dock empty or not); the layout is fitted to them as soon as the page area is known.
+ * The home screen's pages: the pager, the grid's metrics, the layout they show, and the owner's edits of it.
+ * The metrics follow from the page area (measured once by the pager, whichever page it shows) and the
+ * settings (status tile count, dock empty or not).
+ *
+ * Two layouts: the stored one (`layout.json`, [LayoutStore.layout]) and the one shown ([shown]): the stored
+ * one [repaired] for the current rows, derived, never written by itself. Everything on the home screen reads
+ * [shown] (drawing, hit-testing, the pager's page count, the edit mode, the picker, the add flow's page); every
+ * write of the home screen goes through [edit], which makes the change on the repaired layout. So rows that
+ * shrink for a moment (a landscape pass, a tile row more) only draw the layout fitted and leave the file
+ * alone; a real shrink is written with the owner's next edit; rows growing back before that show the stored
+ * layout unchanged. An item keeps its id in both (a repair only moves or clamps items), so a selection or a
+ * widget's view follows it from one to the other.
  */
 @Stable
 class HomePages internal constructor(
@@ -162,14 +169,20 @@ class HomePages internal constructor(
     val swipe: PageSwipe,
     private val store: LayoutStore,
     minPages: MutableState<Int>,
+    heightPx: MutableIntState,
+    metricsState: MutableState<GridMetrics>,
+    private val shownState: State<HomeLayout>,
 ) {
     /** Height of the area the pages fill (between the status and navigation bars); 0 until measured. */
-    var pageHeightPx by mutableIntStateOf(0)
+    var pageHeightPx by heightPx
         internal set
 
     /** The metrics of the last applied composition (set after it, never during it). */
-    var metrics by mutableStateOf(GridMetrics(0f, 0f, 0f, { 0f }, { 0 }, { 0f }))
+    var metrics by metricsState
         internal set
+
+    /** The layout the home screen shows: the stored one fitted to [metrics] ([view]). */
+    val shown: HomeLayout get() = shownState.value
 
     /** The page a new item landed on, shown once the pager knows it (it may be a new page). */
     internal var showPage by mutableStateOf<Int?>(null)
@@ -180,6 +193,23 @@ class HomePages internal constructor(
      */
     var minPageCount by minPages
         internal set
+
+    /** The current rows of the pages; null until the page area and the cells are measured. */
+    val rows: Rows? get() = rowsOf(pageHeightPx, metrics)
+
+    /** What [stored] looks like on screen now: repaired for [rows], or as it is before they are known. */
+    fun view(stored: HomeLayout): HomeLayout = shownLayout(stored, pageHeightPx, metrics)
+
+    /**
+     * The owner's edit: [change] gets the layout as shown and its result is stored ([LayoutStore.edit]).
+     * Returns what is shown afterwards.
+     */
+    fun edit(change: (HomeLayout) -> HomeLayout): HomeLayout {
+        val r = rows
+        store.edit(r, change)
+        val now = store.layout.value
+        return r?.let(now::repaired) ?: now
+    }
 
     /**
      * Stops on a whole page of a layout with [count] pages: a scroll still running ends on the page nearest
@@ -198,35 +228,49 @@ class HomePages internal constructor(
         val from = pager.currentPage
         val rows = metrics.rows
         var landed = from
-        store.update { l -> l.addApp(key, from, rows).also { landed = it.items.last().page } }
+        edit { l -> l.addApp(key, from, rows).also { landed = it.items.last().page } }
         showPage = landed
     }
 }
 
+private fun rowsOf(pageHeightPx: Int, metrics: GridMetrics): Rows? =
+    if (pageHeightPx > 0 && metrics.cellWidthPx > 0f) metrics.rows else null
+
+/** The one rule for what is shown: [stored] repaired for the measured rows, as it is before they are known. */
+private fun shownLayout(stored: HomeLayout, pageHeightPx: Int, metrics: GridMetrics): HomeLayout =
+    rowsOf(pageHeightPx, metrics)?.let(stored::repaired) ?: stored
+
+/**
+ * The home screen's pages for the stored [layout] (the store's state, read as it changes). The shown layout
+ * is derived from it and the metrics (see [HomePages]); nothing here writes the layout.
+ */
 @Composable
 fun rememberHomePages(
-    layout: HomeLayout,
+    layout: State<HomeLayout>,
     store: LayoutStore,
     dockShown: Boolean,
     statusTileCount: Int,
     pageResetTick: Int,
 ): HomePages {
     val scope = rememberCoroutineScope()
-    val pageCount = layout.pageCount
-    val latestCount by rememberUpdatedState(pageCount)
     val minPages = remember { mutableStateOf(0) }
-    val pager = rememberPagerState { maxOf(latestCount, minPages.value) }
+    val heightPx = remember { mutableIntStateOf(0) }
+    val metricsState = remember { mutableStateOf(GridMetrics(0f, 0f, 0f, { 0f }, { 0 }, { 0f })) }
+    // The one derivation of the shown layout: stored layout and applied metrics, both read as snapshot state.
+    val shownState = remember(layout) {
+        derivedStateOf(structuralEqualityPolicy()) { shownLayout(layout.value, heightPx.intValue, metricsState.value) }
+    }
+    val pager = rememberPagerState { maxOf(shownState.value.pageCount, minPages.value) }
     val swipe = rememberPageSwipe(pager, scope)
-    val pages = remember(pager, swipe, store) { HomePages(pager, swipe, store, minPages) }
+    val pages = remember(pager, swipe, store, shownState) {
+        HomePages(pager, swipe, store, minPages, heightPx, metricsState, shownState)
+    }
 
     // Fixed tile heights: page 0's grid top follows from the tile count, no snapshot or page 0 needed.
     val statusBottomPx = with(LocalDensity.current) { statusRowHeight(statusTileCount).toPx() }
     val metrics = rememberGridMetrics(statusBottomPx, rememberBottomLimitPx(pages.pageHeightPx, dockShown))
     SideEffect { pages.metrics = metrics }
-    val ready = pages.pageHeightPx > 0 && metrics.cellWidthPx > 0f
-    val rows0 = metrics.rows(0)
-    val rowsLater = metrics.rows(1)
-    LaunchedEffect(ready, rows0, rowsLater) { if (ready) store.repairFor(metrics.rows) }
+    val pageCount = pages.shown.pageCount
     // Fewer pages (the last one emptied): never stay beyond the last.
     LaunchedEffect(pageCount) { if (pager.currentPage > pageCount - 1) pager.scrollToPage(pageCount - 1) }
     // Home pressed with nothing open: back to page 0.

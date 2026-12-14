@@ -102,9 +102,8 @@ internal fun ThemeSection(settings: RootdSettings, onChange: SettingsChange) {
         }
     }
     Text(
-        "\"preset\" keeps each palette's own background. \"OLED black\" makes the large areas true black " +
-            "while tiles, dock and prompt stay a shade above it, so they don't disappear. \"anthracite\" " +
-            "is the neutral dark grey.",
+        "\"preset\" keeps each palette's own background. \"OLED black\" makes the large areas and the home " +
+            "panels true black; list rows stay a shade above. \"anthracite\" is the neutral dark grey.",
         color = Term.InkDim,
         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
         modifier = Modifier.padding(top = 6.dp),

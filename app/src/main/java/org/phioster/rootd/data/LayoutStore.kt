@@ -19,14 +19,19 @@ import kotlinx.coroutines.sync.withLock
 import org.phioster.rootd.core.GridItem
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.decodeLayout
+import org.phioster.rootd.core.Rows
+import org.phioster.rootd.core.edited
 import org.phioster.rootd.core.encodeLayout
+import org.phioster.rootd.core.isLayoutDocument
 import org.phioster.rootd.core.removedItems
 
 class LayoutStore(private val file: File, private val scope: CoroutineScope) {
     /**
-     * Whether the file was read at start: true when it was read (however much of it decoded) or does not exist
-     * yet; false when it exists but could not be read. Then the layout starts empty, and nothing that deletes
-     * what the layout does not hold (the widget host's orphan release) may trust it in this process.
+     * Whether the file was read at start: true when it was read as a layout document (however much of its
+     * entries decoded) or does not exist yet; false when it exists but could not be read, or is blank or no
+     * JSON object at all ([isLayoutDocument]: zero length, truncated). Then the layout starts empty, the file
+     * is kept aside before the first write, and nothing that deletes what the layout does not hold (the widget
+     * host's orphan release) may trust it in this process.
      */
     val loaded: Boolean
     private val state: MutableStateFlow<HomeLayout>
@@ -36,6 +41,10 @@ class LayoutStore(private val file: File, private val scope: CoroutineScope) {
         val text = runCatching { if (file.exists()) file.readText() else null }
             .onFailure { ok = false; Log.e("LayoutStore", "could not read the layout", it) }
             .getOrNull()
+        if (ok && text != null && !isLayoutDocument(text)) {
+            ok = false
+            Log.e("LayoutStore", "the layout file is blank or no layout document (${text.length} chars)")
+        }
         loaded = ok
         state = MutableStateFlow(decodeLayout(text))
     }
@@ -45,15 +54,18 @@ class LayoutStore(private val file: File, private val scope: CoroutineScope) {
 
     /**
      * The one place where removals show: every [update] that drops items (`remove`, an uninstalled app, a
-     * repair) emits them here, once, right after the change. Not replayed; collect it for as long as the
+     * repair written with an edit) emits them here, once, right after the change. Not replayed; collect it for as long as the
      * removals matter (the widget host releases the widget ids of removed widgets here).
      */
     val removed: SharedFlow<List<GridItem>> = removedFlow.asSharedFlow()
 
+    /** Changes the stored layout; a change that leaves it equal writes nothing. */
     fun update(change: (HomeLayout) -> HomeLayout) {
         var gone = emptyList<GridItem>()
-        state.update { old -> change(old).also { gone = removedItems(old, it) } }
+        var changed = false
+        state.update { old -> change(old).also { gone = removedItems(old, it); changed = it != old } }
         if (gone.isNotEmpty()) removedFlow.tryEmit(gone)
+        if (!changed) return
         scope.launch(Dispatchers.IO) {
             writeLock.withLock {
                 if (!setAside()) return@withLock
@@ -72,6 +84,14 @@ class LayoutStore(private val file: File, private val scope: CoroutineScope) {
             }
         }
     }
+
+    /**
+     * The owner's edit of the home screen: [change] gets what the screen shows (the stored layout repaired for
+     * [rows], see [edited]), and the result is stored. Every write from the home screen goes through here, so
+     * a repair for the current rows is written only together with a real edit, never on its own. [rows] null
+     * while the grid is not measured.
+     */
+    fun edit(rows: Rows?, change: (HomeLayout) -> HomeLayout) = update { it.edited(rows, change) }
 
     /** The unreadable file has been kept aside (or there was none to keep): writing may replace it. */
     private var keptAside = loaded

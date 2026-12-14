@@ -209,7 +209,7 @@ Sanctumd-Kachel ohne Auswahl). Die Widgets aus dem Nothing-Launcher müssen einm
 - [ ] Die App eines Widgets deinstallieren, während RootD läuft: das Widget verschwindet (war es das Einzige auf der letzten Seite, auch die Seite).
 - [ ] RootD beenden („Beenden erzwingen“), dann die App eines Widgets deinstallieren, dann Home: das Widget ist weg, kein `widget unavailable`-Feld bleibt stehen.
 - [ ] Zeigt ein Widget `widget unavailable` mit `remove`: RootD läuft weiter; `remove` entfernt es (auch ohne Bearbeiten-Modus), langer Druck darauf startet den Bearbeiten-Modus.
-- [ ] `:crash` in der Befehlszeile: der Nothing-Launcher öffnet sich wie in 0.1.1; danach Home: RootD startet frisch und zeigt die Widgets.
+- [ ] `:crash` in der Befehlszeile (mehr als 10 s nach dem Start von RootD): der Nothing-Launcher öffnet sich wie in 0.1.1; danach Home: RootD startet frisch und zeigt die Widgets.
 
 ### Seiten und Apps
 
@@ -237,7 +237,7 @@ Sanctumd-Kachel ohne Auswahl). Die Widgets aus dem Nothing-Launcher müssen einm
 
 ### Einstellungen
 
-- [ ] Einstellungen: zwischen DRAWER und SYSTEM der Bereich HOME mit `pages: N · items: M` (stimmt mit der Fläche überein).
+- [ ] Einstellungen: zwischen `drawer` und `system` die Zeile `home`; aufgeklappt zeigt sie `pages: N · items: M` (stimmt mit der Fläche überein).
 - [ ] `[reset home layout]` antippen: der Knopf wird rot zu `[really reset?]`, sonst passiert nichts. Nochmal antippen: die Zeile zeigt `pages: 1 · items: 0`, die Einstellungen bleiben offen. Zurück (ein Tipp): die Fläche ist leer, nur Seite 1. Danach ein Widget neu hinzufügen: klappt.
 - [ ] Tastatur: nach Neustart, Rückkehr aus einer App, Home und dem Schließen der App- oder Widget-Liste öffnet sie sich nie von selbst.
 
@@ -283,3 +283,13 @@ Raster füllt die Höhe:
 - [ ] Bestehende Widgets und Apps bleiben in ihrer Zelle (die unteren stehen jetzt eine Zeile über dem Dock, bis man sie in die neue Zeile zieht).
 - [ ] Ziehen: das Leuchtfeld liegt genau unter dem Element; Ablegen landet dort. Größe ändern: die Kante des Widgets folgt dem Griff, die Vorschau passt zu den Rasterlinien.
 - [ ] `[+ widget]`: die Größen in der Liste (z. B. `2×3`) passen zu dem, was nach dem Hinzufügen belegt wird.
+
+### Abschlusskorrekturen
+
+- [ ] Ein Video in einer App im Querformat ansehen, dabei Home drücken: RootD kommt im Hochformat, jedes Element steht in seiner Zelle wie vorher (nichts verrutscht, auch nicht nach einem Neustart).
+- [ ] Widgets auf Seite 1 und 2 liegen. `:crashloop` in der Befehlszeile: der Nothing-Launcher übernimmt wie in 0.1.1, die Benachrichtigung `rootd crashed` kommt. `[retry rootd]` antippen: RootD startet, jedes Widget zeigt `widget paused` mit `remove`, über dem Dock steht `widgets paused after a crash` mit `[load widgets]`; kein Raster-Feld ist dauerhaft verdeckt (die Zeile liegt wie die Startkarte darüber). Ein Tipp auf `[load widgets]`: alle Widgets zeigen wieder ihren Inhalt, die Zeile ist weg. Nochmal: nach `[retry rootd]` ein pausiertes Widget mit einem Tipp auf `remove` entfernen: es ist weg, die anderen bleiben pausiert, bis `[load widgets]` getippt wird. Während pausiert: `[+ widget]` fügt ein neues Widget hinzu, und es zeigt sofort seinen Inhalt.
+- [ ] Nach dem Neustart über `[retry rootd]` RootD mehr als 10 s laufen lassen, dann „Beenden erzwingen“ und Home: die Widgets laden normal, keine Zeile `widgets paused after a crash`.
+- [ ] Statuskacheln: in einer Kachelzeile alle drei Kacheln an, Seite 1 hat Elemente in der untersten Zeile. Eine vierte Kachel zuschalten (Seite 1 wird eine Zeile kürzer): die Elemente der letzten Zeile rücken auf freie Felder. Ohne etwas zu bearbeiten die Kachel wieder abschalten: alles steht wieder genau am alten Platz.
+- [ ] Bearbeiten-Modus auf Seite 1: Tipp auf eine Statuskachel öffnet weder Uhr noch Kalender noch sonst etwas; er wirkt wie ein Tipp auf eine freie Stelle (Auswahl weg, ohne Auswahl Bearbeiten-Modus aus). Die Kacheln sehen dabei unverändert aus.
+- [ ] Widget aus dem Homemenü hinzufügen, das nicht hinzugefügt werden kann (z. B. die App des Widgets während der Liste deinstallieren, dann antippen): in der Befehlszeile steht kurz `widget not added`, wie `app not found`, und verschwindet von selbst. Im Systemdialog mit Zurück abbrechen oder die Einrichtung abbrechen: keine Meldung.
+- [ ] `layout.json` kaputt (nur wenn ohnehin per `adb` zur Hand, sonst überspringen): eine leere `layout.json` und Neustart: die Fläche ist leer, aber in `files/` liegt nach der ersten Bearbeitung `layout.json.bad`; die Widget-Ids sind nicht freigegeben (nach Zurückkopieren der alten Datei zeigen die Widgets wieder ihren Inhalt).
