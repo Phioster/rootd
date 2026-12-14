@@ -7,21 +7,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.activity.addCallback
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.StartDecision
 import org.phioster.rootd.core.decideStart
-import org.phioster.rootd.ui.term.SectionHeader
-import org.phioster.rootd.ui.term.TermPanel
-import org.phioster.rootd.ui.term.TerminalButton
-import org.phioster.rootd.ui.theme.PALETTES
+import org.phioster.rootd.ui.home.HomeScreen
 import org.phioster.rootd.ui.theme.RootdTheme
 import org.phioster.rootd.ui.theme.paletteById
 import org.phioster.rootd.crash.EXTRA_RETRY
@@ -34,6 +27,8 @@ import org.phioster.rootd.crash.retryRootd
 import org.phioster.rootd.crash.showCrashNotification
 
 class MainActivity : ComponentActivity() {
+    private var drawerOpen by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!passCrashGuard()) {
@@ -41,23 +36,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
+        // A launcher never closes on Back; the drawer registers its own handler above this one.
+        onBackPressedDispatcher.addCallback(this) { drawerOpen = false }
         setContent {
-            val store = (application as RootdApp).settingsStore
-            val settings by store.settings.collectAsState()
+            val settings by (application as RootdApp).settingsStore.settings.collectAsState()
             RootdTheme(paletteById(settings.paletteId), settings.tileAlpha) {
-                Column(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
-                    TermPanel(Modifier.fillMaxWidth(), title = "rootd") {
-                        SectionHeader("themes")
-                        PALETTES.forEach { p ->
-                            TerminalButton(
-                                label = p.id,
-                                onClick = { store.update { it.copy(paletteId = p.id) } },
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                accent = p.accent,
-                            )
-                        }
-                    }
-                }
+                HomeScreen(drawerOpen = drawerOpen, onDrawerOpenChange = { drawerOpen = it })
             }
         }
     }
@@ -82,6 +66,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (isRetry(intent)) retryRootd(this)
+        // Home pressed while RootD is in front: back to the bare home screen (settings follow in task 9).
+        drawerOpen = false
     }
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true

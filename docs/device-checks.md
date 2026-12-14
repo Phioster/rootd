@@ -24,3 +24,16 @@ Erst nach Task 7 prüfbar (dort werden `:crash` und `:crashloop` in der Befehlsz
 - [ ] Gewähltes Schema bleibt nach vollständigem Beenden und Neustart der App erhalten.
 - [ ] Nirgends runde Ecken (Panel, Buttons, Schalter-Rahmen).
 - [ ] Schrift ist durchgehend DejaVu Sans Mono; `┌` und `──` werden ohne Lücken dargestellt.
+
+## Task 6
+
+- [ ] Auf dem Startbildschirm nach oben wischen: der Drawer fährt von unten ein; `︿ apps` antippen öffnet ihn ebenfalls.
+- [ ] Flüssig durch alle Apps scrollen: Symbole dürfen nachladen, die Liste darf nicht ruckeln.
+- [ ] Suchen: Treffer erscheinen beim Tippen, Enter startet den obersten Treffer; die Tastatur öffnet sich beim Öffnen des Drawers nicht von selbst.
+- [ ] App per Tipp starten: sie öffnet sich, der Drawer ist danach geschlossen.
+- [ ] Zurück-Taste und Herunterziehen am oberen Rand schließen den Drawer; Zurück auf dem Startbildschirm tut nichts.
+- [ ] Home drücken, während der Drawer offen ist: der Drawer schließt sich.
+- [ ] Eine Test-App installieren und deinstallieren, während RootD läuft: die Liste folgt ohne Neustart.
+- [ ] Langer Druck auf eine App: `[info] [uninstall] [to dock] [hide]` klappt darunter auf; `[info]` und `[uninstall]` öffnen die Systemdialoge.
+- [ ] `[hide]`: die App verschwindet aus der Liste, ist über die Suche wiederzufinden und zeigt dort `[show]`.
+- [ ] Nach unten wischen auf dem Startbildschirm: öffnet sich die Benachrichtigungsleiste? Falls nein, melden (dann fliegen Geste und Berechtigung `EXPAND_STATUS_BAR` wieder raus).

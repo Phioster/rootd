@@ -47,4 +47,8 @@ class AppSearchTest {
         assertEquals(1, rankApps("üb", odd).size)
         rankApps("🚀", odd); rankApps("\\", odd); rankApps("a".repeat(500), odd)
     }
+
+    @Test fun appsRoundTrip() { val l = listOf(app("Spotify"), app("Über 🚀", "x.u")); assertEquals(l, decodeApps(encodeApps(l))) }
+
+    @Test fun appsGarbageIsEmpty() { for (t in listOf(null, "", "{", "{}", "[1,\"x\",{}]")) assertEquals(emptyList<AppEntry>(), decodeApps(t)) }
 }

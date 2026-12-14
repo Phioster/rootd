@@ -1,6 +1,8 @@
 package org.phioster.rootd.core
 
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class AppEntry(val label: String, val packageName: String, val activityName: String) {
     val key: String get() = "$packageName/$activityName"
@@ -35,4 +37,25 @@ fun rankApps(query: String, apps: List<AppEntry>, hidden: Set<String> = emptySet
         .mapNotNull { app -> matchTier(app.displayName.lowercase(Locale.ROOT), q)?.let { it to app } }
         .sortedWith(compareBy<Pair<Int, AppEntry>> { it.first }.thenBy(byName) { it.second })
         .map { it.second }
+}
+
+fun encodeApps(apps: List<AppEntry>): String = JSONArray().apply {
+    apps.forEach { a ->
+        put(JSONObject().put("label", a.label).put("package", a.packageName).put("activity", a.activityName))
+    }
+}.toString()
+
+/** Tolerant like [decodeSettings]: anything unreadable yields an empty list or is skipped. */
+fun decodeApps(text: String?): List<AppEntry> {
+    if (text.isNullOrBlank()) return emptyList()
+    val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+    return (0 until arr.length()).mapNotNull { i ->
+        runCatching {
+            val o = arr.opt(i) as? JSONObject ?: return@runCatching null
+            val label = o.opt("label") as? String ?: return@runCatching null
+            val pkg = (o.opt("package") as? String)?.takeIf { it.isNotBlank() } ?: return@runCatching null
+            val activity = (o.opt("activity") as? String)?.takeIf { it.isNotBlank() } ?: return@runCatching null
+            AppEntry(label, pkg, activity)
+        }.getOrNull()
+    }
 }
