@@ -1,6 +1,8 @@
 package org.phioster.rootd.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetMathTest {
@@ -64,5 +66,40 @@ class WidgetMathTest {
     @Test fun pastTwiceTheSlopTheChildGetsOneMoreEventThenTheHomeTakesOver() {
         assertEquals(WidgetDrag.Grace, widgetDragStep(21f, slop, childClaimed = false, graced = false))
         assertEquals(WidgetDrag.Release, widgetDragStep(25f, slop, childClaimed = false, graced = true))
+    }
+}
+
+class WidgetTouchGateTest {
+    @Test fun aDownOnAWidgetIsTheHomeGesturesWhenItIsTheSameDown() {
+        val g = WidgetTouchGate()
+        g.widgetDown(100)
+        assertTrue(g.takeDown(100))
+        assertTrue(g.mayLongPress(100))
+        assertFalse(g.isReleased(100))
+        g.release(100)
+        assertTrue(g.isReleased(100))
+    }
+
+    @Test fun aSecondFingerOnAWidgetNeverMarksTheNextGesture() {
+        val g = WidgetTouchGate()
+        assertFalse(g.takeDown(100)) // home gesture on free space
+        g.widgetDown(250) // a second finger lands on a widget; nobody takes it
+        assertFalse(g.mayLongPress(250)) // not the gesture the home detector follows: no edit mode
+        g.release(250)
+        assertFalse(g.isReleased(100))
+        assertFalse(g.takeDown(400)) // the next one-finger gesture on free space is not a widget's
+    }
+
+    @Test fun aMarkIsTakenOnceAndAReleaseBelongsToItsGesture() {
+        val g = WidgetTouchGate()
+        g.widgetDown(100)
+        assertTrue(g.takeDown(100))
+        g.release(100)
+        assertFalse(g.takeDown(100))
+        assertFalse(g.isReleased(100))
+        g.widgetDown(300)
+        assertTrue(g.takeDown(300))
+        assertFalse(g.isReleased(300))
+        assertFalse(g.mayLongPress(100))
     }
 }

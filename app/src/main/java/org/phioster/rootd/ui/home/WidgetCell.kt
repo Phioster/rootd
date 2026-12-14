@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.SizeF
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -47,6 +48,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.hypot
 import org.phioster.rootd.core.WidgetDrag
 import org.phioster.rootd.core.WidgetItem
+import org.phioster.rootd.core.WidgetTouchGate
 import org.phioster.rootd.core.spanDp
 import org.phioster.rootd.core.widgetDragStep
 import org.phioster.rootd.data.RootdWidgetHostView
@@ -54,31 +56,6 @@ import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.ui.theme.Term
 
 private const val TAG = "WidgetCell"
-
-/**
- * How a touch that starts on a widget is shared with the home screen's drag detector ([detectHomeDrags]).
- * The widget's [WidgetFrame] gets the down first and marks it here; the detector then leaves the gesture to
- * the widget until the frame [released] it (a drag the widget did not claim). Main thread only.
- */
-class WidgetTouchGate {
-    private var downOnWidget = false
-
-    /** The current widget gesture was handed to the home screen's gestures. */
-    var released = false
-        private set
-
-    internal fun widgetDown() {
-        downOnWidget = true
-        released = false
-    }
-
-    internal fun release() {
-        released = true
-    }
-
-    /** Whether the gesture whose down is being handled began on a widget; clears the mark. */
-    fun takeDown(): Boolean = downOnWidget.also { downOnWidget = false }
-}
 
 /**
  * The widget views of the home screen, one [WidgetFrame] per widget id, kept across recompositions and
@@ -203,7 +180,8 @@ private fun WidgetUnavailable(onRemove: () -> Unit) {
  * Touch, normal mode: every gesture that goes down here is taken (so Compose keeps sending it) and passed
  * to the widget, while this frame watches it in [dispatchTouchEvent] (not only in onInterceptTouchEvent,
  * which Android skips once a child disallowed intercepting and while no child holds the touch):
- * - held still for the long-press timeout: the widget's touch is cancelled and [onLongPress] runs;
+ * - held still for the long-press timeout: the widget's touch is cancelled and [onLongPress] runs (only for
+ *   the gesture the home detector follows, never for a second finger: [WidgetTouchGate.mayLongPress]);
  * - moved past the touch slop: no long press; a child that claimed the gesture (requestDisallowIntercept-
  *   TouchEvent, a list scrolling) keeps it; otherwise, past twice the slop and one more move for the
  *   child, the widget's touch is cancelled and the gesture handed to the home screen through
@@ -239,12 +217,16 @@ internal class WidgetFrame(context: Context, private val gate: WidgetTouchGate) 
     private var downX = 0f
     private var downY = 0f
     private var downTime = 0L
+    /** The down's event time: this gesture's identity in the [WidgetTouchGate]. */
+    private var downAt = 0L
+    /** The first finger; a second one is passed on but never watched. */
+    private var pointerId = 0
     private var childClaimed = false
     private var graced = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
     private val longPress = Runnable {
-        if (phase == Phase.Watching && !editMode && !crashed) {
+        if (phase == Phase.Watching && !editMode && !crashed && gate.mayLongPress(downAt)) {
             takeAway(release = false)
             onLongPress()
         }
@@ -300,10 +282,16 @@ internal class WidgetFrame(context: Context, private val gate: WidgetTouchGate) 
             downX = ev.x
             downY = ev.y
             downTime = ev.downTime
-            gate.widgetDown()
+            downAt = ev.eventTime
+            pointerId = ev.getPointerId(0)
+            gate.widgetDown(downAt)
             postDelayed(longPress, longPressMs)
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            // A second finger: never a long press.
+            removeCallbacks(longPress)
         } else if (action == MotionEvent.ACTION_MOVE && phase == Phase.Watching) {
-            val distance = hypot(ev.x - downX, ev.y - downY)
+            val i = ev.findPointerIndex(pointerId)
+            val distance = if (i < 0) 0f else hypot(ev.getX(i) - downX, ev.getY(i) - downY)
             when (widgetDragStep(distance, slop, childClaimed, graced)) {
                 WidgetDrag.Wait -> if (distance > slop) removeCallbacks(longPress)
                 WidgetDrag.ChildOwns -> {
@@ -345,7 +333,7 @@ internal class WidgetFrame(context: Context, private val gate: WidgetTouchGate) 
     private fun takeAway(release: Boolean) {
         removeCallbacks(longPress)
         phase = Phase.TakenAway
-        if (release) gate.release()
+        if (release) gate.release(downAt)
         val cancel = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, downX, downY, 0)
         try {
             super.dispatchTouchEvent(cancel)
@@ -361,6 +349,21 @@ internal class WidgetFrame(context: Context, private val gate: WidgetTouchGate) 
         phase = Phase.Idle
         childClaimed = false
         graced = false
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(longPress)
+        super.onDetachedFromWindow()
+    }
+
+    /**
+     * A view inside the widget redrew itself: Android would re-record only that child's display list,
+     * without passing through [dispatchDraw] and its guard. Re-recording this frame makes every redraw go
+     * through the guard (cheap: the children's display lists are reused).
+     */
+    override fun onDescendantInvalidated(child: View, target: View) {
+        super.onDescendantInvalidated(child, target)
+        invalidate()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

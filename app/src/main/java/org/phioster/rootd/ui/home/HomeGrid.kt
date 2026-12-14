@@ -63,6 +63,7 @@ import org.phioster.rootd.core.GridItem
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.Rows
 import org.phioster.rootd.core.WidgetItem
+import org.phioster.rootd.core.WidgetTouchGate
 import org.phioster.rootd.core.addApp
 import org.phioster.rootd.core.dragAxis
 import org.phioster.rootd.core.itemsOn
@@ -402,7 +403,7 @@ private fun Modifier.itemPress(onTap: () -> Unit, onLongPress: () -> Unit): Modi
  * at that moment, the other component is ignored from then on). From then on every move is consumed, which
  * cancels taps and long presses underneath. A gesture whose moves a child consumes before the slop is left
  * alone; one a child takes over later ends in [onCancel]. A gesture that went down on a widget ([gate]) is
- * the widget's: its moves are only counted until the widget's frame hands it over ([WidgetTouchGate.released],
+ * the widget's: its moves are only counted until the widget's frame hands it over ([WidgetTouchGate.isReleased],
  * a drag the widget did not claim); then the axis is chosen from the whole move since the down, as usual.
  * A widget that claims the drag (a list scrolling) has Compose consume its moves, which ends it here.
  */
@@ -415,7 +416,8 @@ internal suspend fun PointerInputScope.detectHomeDrags(
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     // Read in the Main pass of the down: the widget's frame got the down in the Initial pass before.
-    val onWidget = gate?.takeDown() == true
+    val downAt = down.uptimeMillis
+    val onWidget = gate?.takeDown(downAt) == true
     val slop = viewConfiguration.touchSlop
     var total = Offset.Zero
     var axis: DragAxis? = null
@@ -423,7 +425,7 @@ internal suspend fun PointerInputScope.detectHomeDrags(
         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
         if (!change.pressed || change.isConsumed) return@awaitEachGesture
         total += change.positionChange()
-        if (onWidget && gate?.released != true) continue
+        if (onWidget && gate?.isReleased(downAt) != true) continue
         val a = dragAxis(total.x, total.y, slop) ?: continue
         axis = a
         change.consume()

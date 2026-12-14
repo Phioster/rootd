@@ -43,8 +43,8 @@ class WidgetHost(context: Context) {
     var keepListening = false
 
     /**
-     * Ids an add flow has allocated but not yet put into the layout; [releaseOrphans] never deletes them.
-     * The flow removes an id only once it is in the layout (or deleted). Safe from any thread.
+     * Ids allocated by [allocateId] and not yet placed: [releaseOrphans] never deletes them. Left by [settle]
+     * (the widget is in the layout, or the flow gave up) and by [delete]. Safe from any thread.
      */
     val pendingIds: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
 
@@ -69,11 +69,23 @@ class WidgetHost(context: Context) {
 
     val isListening: Boolean get() = listening
 
-    /** A fresh id of this host; [AppWidgetManager.INVALID_APPWIDGET_ID] when the service refuses. */
-    fun allocateId(): Int =
-        call("allocate an id") { host.allocateAppWidgetId() } ?: AppWidgetManager.INVALID_APPWIDGET_ID
+    /**
+     * A fresh id of this host, already in [pendingIds] (so no orphan release can take it); the add flow calls
+     * [settle] or [delete] when done with it. [AppWidgetManager.INVALID_APPWIDGET_ID] when the service refuses.
+     */
+    fun allocateId(): Int {
+        val id = call("allocate an id") { host.allocateAppWidgetId() } ?: return AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingIds.add(id)
+        return id
+    }
+
+    /** The add flow is done with [widgetId] (placed in the layout, which keeps it from now on): no longer pending. */
+    fun settle(widgetId: Int) {
+        pendingIds.remove(widgetId)
+    }
 
     fun delete(widgetId: Int) {
+        pendingIds.remove(widgetId)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
         call("delete $widgetId") { host.deleteAppWidgetId(widgetId) }
     }
@@ -102,12 +114,14 @@ class WidgetHost(context: Context) {
         return info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL == 0
     }
 
-    /** Starts the widget's configure activity for a result to [activity]; logs and does nothing when it cannot. */
-    fun startConfigure(activity: Activity, widgetId: Int, requestCode: Int) {
+    /**
+     * Starts the widget's configure activity for a result to [activity]. True when it was started; false (and a
+     * log line) when it could not be, then no result will come.
+     */
+    fun startConfigure(activity: Activity, widgetId: Int, requestCode: Int): Boolean =
         call("configure $widgetId") {
             host.startAppWidgetConfigureActivityForResult(activity, widgetId, 0, requestCode, null)
-        }
-    }
+        } != null
 
     /** A view showing the widget; null when its provider is gone or the service fails. */
     fun createView(context: Context, widgetId: Int): AppWidgetHostView? {

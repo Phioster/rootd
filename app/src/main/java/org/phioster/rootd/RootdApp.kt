@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -94,9 +95,14 @@ class RootdApp : Application() {
     /**
      * Once per process, after the layout was loaded and the widget host listens: deletes the host's widget ids
      * that the layout does not hold (left behind by a crash or a lost write), sparing [WidgetHost.pendingIds].
+     * Never on a layout file that could not be read ([LayoutStore.loaded]): it would delete every widget.
      */
     fun releaseWidgetOrphansOnce() {
         if (!widgetHost.isListening || !orphansReleased.compareAndSet(false, true)) return
+        if (!layoutStore.loaded) {
+            Log.w("RootdApp", "layout file could not be read: no widget orphan release in this process")
+            return
+        }
         appScope.launch(Dispatchers.IO) { widgetHost.releaseOrphans(widgetIds(layoutStore.layout.value)) }
     }
 

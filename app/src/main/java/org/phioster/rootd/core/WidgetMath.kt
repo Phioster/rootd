@@ -39,3 +39,39 @@ fun widgetDragStep(distance: Float, slop: Float, childClaimed: Boolean, graced: 
     !graced -> WidgetDrag.Grace
     else -> WidgetDrag.Release
 }
+
+/**
+ * How a touch that starts on a widget is shared with the home screen's drag detector. Each gesture is known
+ * by the time of its down (ms, the same clock on both sides). The widget's frame gets its down first and
+ * marks it ([widgetDown]); the home detector, at the down it follows, takes the mark ([takeDown]): only the
+ * same down counts, so a second finger on a widget (a down the home detector never takes) marks nothing that
+ * a later gesture could pick up. The frame may enter the edit mode ([mayLongPress]) or hand a drag over
+ * ([release], [isReleased]) only for the gesture the home detector follows. Main thread only.
+ */
+class WidgetTouchGate {
+    private var marked: Long? = null
+    private var current: Long? = null
+    private var released: Long? = null
+
+    fun widgetDown(at: Long) {
+        marked = at
+    }
+
+    /** Whether the home detector's gesture that went down at [at] began on a widget; clears the mark. */
+    fun takeDown(at: Long): Boolean {
+        val onWidget = marked == at
+        marked = null
+        current = if (onWidget) at else null
+        released = null
+        return onWidget
+    }
+
+    fun mayLongPress(at: Long): Boolean = current == at
+
+    /** The widget let go of the gesture that went down at [at]: the home detector may take it. */
+    fun release(at: Long) {
+        if (current == at) released = at
+    }
+
+    fun isReleased(at: Long): Boolean = released == at
+}

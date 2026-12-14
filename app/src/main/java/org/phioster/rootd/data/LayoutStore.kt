@@ -23,9 +23,22 @@ import org.phioster.rootd.core.encodeLayout
 import org.phioster.rootd.core.removedItems
 
 class LayoutStore(private val file: File, private val scope: CoroutineScope) {
-    private val state = MutableStateFlow(
-        decodeLayout(runCatching { file.readText() }.getOrNull())
-    )
+    /**
+     * Whether the file was read at start: true when it was read (however much of it decoded) or does not exist
+     * yet; false when it exists but could not be read. Then the layout starts empty, and nothing that deletes
+     * what the layout does not hold (the widget host's orphan release) may trust it in this process.
+     */
+    val loaded: Boolean
+    private val state: MutableStateFlow<HomeLayout>
+
+    init {
+        var ok = true
+        val text = runCatching { if (file.exists()) file.readText() else null }
+            .onFailure { ok = false; Log.e("LayoutStore", "could not read the layout", it) }
+            .getOrNull()
+        loaded = ok
+        state = MutableStateFlow(decodeLayout(text))
+    }
     val layout: StateFlow<HomeLayout> = state.asStateFlow()
     private val writeLock = Mutex()
     private val removedFlow = MutableSharedFlow<List<GridItem>>(extraBufferCapacity = 64)
