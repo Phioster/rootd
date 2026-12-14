@@ -138,13 +138,32 @@ fun HomeLayout.prunePackages(removedPackage: String): HomeLayout = copy(items = 
 }).compact()
 
 /**
+ * The widget ids of the layout's widgets that are gone for good: the service has no info for the id
+ * ([hasInfo] false) AND the provider's package is not installed ([isInstalled] false). A provider that is
+ * only disabled or still loading keeps its cell (`widget unavailable` with `remove`).
+ */
+fun HomeLayout.uninstalledWidgetIds(hasInfo: (widgetId: Int) -> Boolean, isInstalled: (pkg: String) -> Boolean): Set<Int> =
+    items.filterIsInstance<WidgetItem>()
+        .filter { !hasInfo(it.widgetId) && !isInstalled(it.provider.substringBefore('/')) }
+        .mapTo(HashSet()) { it.widgetId }
+
+/** Drops the widgets with these [widgetIds] (and the pages they emptied). */
+fun HomeLayout.pruneWidgets(widgetIds: Set<Int>): HomeLayout {
+    if (widgetIds.isEmpty()) return this
+    return copy(items = items.filter { it !is WidgetItem || it.widgetId !in widgetIds }).compact()
+}
+
+/**
  * Makes the layout consistent with the current rows: an item that is out of the grid or overlaps an
- * earlier one moves to the first free spot (its own page first; span clamped like in [addWidget]).
+ * earlier one moves to the first free spot (its own page first; span clamped like in [addWidget]). A widget
+ * whose widget id an earlier one already has is dropped (one id, one view; the first keeps it).
  * Terminates for any rows; where no page has any row, items stay where they are.
  */
 fun HomeLayout.repaired(rows: Rows): HomeLayout {
     var placed = HomeLayout(emptyList(), nextId)
+    val widgetIds = HashSet<Int>()
     for (item in items) {
+        if (item is WidgetItem && !widgetIds.add(item.widgetId)) continue
         val fits = isFreeIn(placed, item, rows)
         val next = if (fits) item else {
             val s = placed.findSpot(item.page, item.spanX, item.spanY, rows)

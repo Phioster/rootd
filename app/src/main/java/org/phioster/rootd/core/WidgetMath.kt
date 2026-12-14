@@ -81,12 +81,33 @@ enum class WidgetResult { Accept, Ignore, Fail }
 
 /**
  * The decision for a result ([ok] = RESULT_OK) carrying [resultId] (null: no data or no extra) for the flow
- * of [pendingId]. An id that is present, valid ([invalidId] is the service's "none") and another than the
- * flow's belongs to some other flow: ignored, whatever the result. Otherwise a missing or invalid id means
- * the flow's own: OK accepts, anything else fails.
+ * of [pendingId]. A result of another flow ([sameFlow] false: a configure screen started by a flow that was
+ * abandoned since, see [sameConfigureFlow]) is ignored, with or without an id. So is an id that is present,
+ * valid ([invalidId] is the service's "none") and another than the flow's, whatever the result. Otherwise a
+ * missing or invalid id means the flow's own: OK accepts, anything else fails.
  */
-fun widgetResult(ok: Boolean, resultId: Int?, pendingId: Int, invalidId: Int): WidgetResult = when {
+fun widgetResult(ok: Boolean, resultId: Int?, pendingId: Int, invalidId: Int, sameFlow: Boolean = true): WidgetResult = when {
+    !sameFlow -> WidgetResult.Ignore
     resultId != null && resultId != invalidId && resultId != pendingId -> WidgetResult.Ignore
     ok -> WidgetResult.Accept
     else -> WidgetResult.Fail
 }
+
+/** The first request code of the configure screens; codes below it belong to other requests. */
+const val CONFIGURE_REQUEST_BASE = 0x100
+private const val CONFIGURE_FLOWS = 0x100
+
+/**
+ * The request code a configure screen is started with by the add flow numbered [flow] (counted on, wrapping
+ * around after 256): the result names the flow that started it. Within 16 bits, as Android's legacy
+ * activity results need.
+ */
+fun configureRequestCode(flow: Int): Int = CONFIGURE_REQUEST_BASE + Math.floorMod(flow, CONFIGURE_FLOWS)
+
+/** The flow number in a configure screen's [requestCode]; null when it is no configure request. */
+fun configureFlowOf(requestCode: Int): Int? =
+    (requestCode - CONFIGURE_REQUEST_BASE).takeIf { requestCode >= CONFIGURE_REQUEST_BASE && it < CONFIGURE_FLOWS }
+
+/** Whether a configure result with [requestCode] comes from the screen the flow numbered [flow] started. */
+fun sameConfigureFlow(requestCode: Int, flow: Int): Boolean =
+    configureFlowOf(requestCode) == Math.floorMod(flow, CONFIGURE_FLOWS)

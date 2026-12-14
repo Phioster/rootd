@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,11 +43,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
 import org.phioster.rootd.core.GridItem
+import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.widgetIds
 import org.phioster.rootd.core.PromptAction
@@ -99,6 +103,7 @@ fun HomeScreen(
     val apps by repo.apps.collectAsState()
     val layoutStore = app.layoutStore
     val layout by layoutStore.layout.collectAsState()
+    val scope = rememberCoroutineScope()
 
     var notFoundTick by remember { mutableIntStateOf(0) }
     var showNotFound by remember { mutableStateOf(false) }
@@ -485,7 +490,14 @@ fun HomeScreen(
             SettingsScreen(
                 settings = settings,
                 apps = apps,
+                layout = layout,
                 onChange = { change -> store.update(change) },
+                // Every item goes (their widget ids are given back on the removal, see RootdApp), then any id the
+                // host still holds outside an add flow under way.
+                onResetLayout = {
+                    layoutStore.update { HomeLayout(nextId = it.nextId) }
+                    scope.launch(Dispatchers.IO) { app.widgetHost.releaseOrphans(emptySet()) }
+                },
                 onClose = { setSettingsOpen(false) },
             )
         }

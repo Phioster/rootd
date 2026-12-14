@@ -231,4 +231,63 @@ class HomeLayoutTest {
         assertEquals(1, spanFor(0, 95, 11))
         assertEquals(2, spanFor(168, 95, 11))
     }
+
+    @Test fun repairedDropsLaterItemsWithADuplicateWidgetId() {
+        val l = HomeLayout(
+            listOf(
+                WidgetItem(1, 0, 0, 0, 2, 2, 7, "a/.W"),
+                WidgetItem(2, 0, 2, 0, 2, 2, 7, "a/.W"),
+                WidgetItem(3, 0, 0, 2, 1, 1, 8, "b/.W"),
+                AppItem(4, 0, 1, 2, "c/.M"),
+            ),
+            5,
+        )
+        val r = l.repaired(rows5)
+        assertEquals(listOf(1L, 3L, 4L), r.items.map { it.id })
+        assertEquals(5L, r.nextId)
+    }
+
+    @Test fun uninstalledWidgetIdsNeedNoInfoAndNoPackage() {
+        val l = HomeLayout(
+            listOf(
+                WidgetItem(1, 0, 0, 0, 1, 1, 7, "gone.pkg/.W"), // no info, package gone: pruned
+                WidgetItem(2, 0, 1, 0, 1, 1, 8, "off.pkg/.W"), // no info, package still there (disabled, loading)
+                WidgetItem(3, 0, 2, 0, 1, 1, 9, "fine.pkg/.W"), // info: shown
+                AppItem(4, 0, 3, 0, "gone.pkg/.M"), // apps are for pruneApps
+            ),
+            5,
+        )
+        val ids = l.uninstalledWidgetIds(hasInfo = { it == 9 }, isInstalled = { it != "gone.pkg" })
+        assertEquals(setOf(7), ids)
+    }
+
+    @Test fun pruneWidgetsRemovesThoseIdsAndEmptiedPages() {
+        val l = HomeLayout(
+            listOf(AppItem(1, 0, 0, 0, "a/.M"), WidgetItem(2, 1, 0, 0, 1, 1, 7, "x/.W"), AppItem(3, 2, 0, 0, "b/.M")),
+            4,
+        )
+        val r = l.pruneWidgets(setOf(7))
+        assertEquals(listOf(1L, 3L), r.items.map { it.id })
+        assertEquals(listOf(0, 1), r.items.map { it.page })
+        assertEquals(l, l.pruneWidgets(emptySet()))
+    }
+
+    @Test fun prunePackagesRenumbersThePagesItEmptied() {
+        val l = HomeLayout(
+            listOf(AppItem(1, 0, 0, 0, "k/.M"), WidgetItem(2, 1, 0, 0, 1, 1, 7, "gone/.W"), AppItem(3, 2, 0, 0, "k/.N")),
+            4,
+        )
+        assertEquals(listOf(0, 1), l.prunePackages("gone").items.map { it.page })
+    }
+
+    @Test fun firstFreeStartsAtTheGivenPage() {
+        val l = HomeLayout(listOf(AppItem(1, 0, 0, 0, "a/.M"), AppItem(2, 1, 0, 0, "b/.M")), 3)
+        assertEquals(Triple(1, 1, 0), l.firstFree(1, 1, 1, rows5))
+        assertEquals(Triple(0, 1, 0), l.firstFree(0, 1, 1, rows5))
+    }
+
+    @Test fun nothingIsFreeOnAPageWithoutRows() {
+        assertTrue(!HomeLayout().isFree(0, 0, 0, 1, 1, { 0 }))
+        assertTrue(!HomeLayout().isFree(0, 0, 0, 1, 1, { -1 }))
+    }
 }

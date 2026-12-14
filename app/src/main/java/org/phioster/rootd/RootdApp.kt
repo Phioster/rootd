@@ -2,6 +2,7 @@ package org.phioster.rootd
 
 import android.app.Activity
 import android.app.Application
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Process
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.phioster.rootd.data.AppRepository
 import org.phioster.rootd.data.IconCache
@@ -26,7 +28,9 @@ import org.phioster.rootd.data.WeatherRepository
 import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
+import org.phioster.rootd.core.pruneWidgets
 import org.phioster.rootd.core.rankApps
+import org.phioster.rootd.core.uninstalledWidgetIds
 import org.phioster.rootd.core.releasedWidgetIds
 import org.phioster.rootd.core.widgetIds
 import org.phioster.rootd.crash.CrashHandler
@@ -93,9 +97,12 @@ class RootdApp : Application() {
     }
 
     /**
-     * Once per process, after the layout was loaded and the widget host listens: deletes the host's widget ids
-     * that the layout does not hold (left behind by a crash or a lost write), sparing [WidgetHost.pendingIds].
-     * Never on a layout file that could not be read ([LayoutStore.loaded]): it would delete every widget.
+     * Once per process, after the layout was loaded and the widget host listens, off the main thread: first
+     * drops the widgets whose app was uninstalled while RootD was not running (no info for the id AND the
+     * provider's package not installed; [uninstalledWidgetIds]), so they leave no `widget unavailable` cell;
+     * then deletes the host's widget ids that the layout does not hold (left behind by a crash or a lost
+     * write), sparing [WidgetHost.pendingIds]. Never on a layout file that could not be read
+     * ([LayoutStore.loaded]): it would delete every widget.
      */
     fun releaseWidgetOrphansOnce() {
         if (!widgetHost.isListening || !orphansReleased.compareAndSet(false, true)) return
@@ -103,7 +110,32 @@ class RootdApp : Application() {
             Log.w("RootdApp", "layout file could not be read: no widget orphan release in this process")
             return
         }
-        appScope.launch(Dispatchers.IO) { widgetHost.releaseOrphans(widgetIds(layoutStore.layout.value)) }
+        appScope.launch(Dispatchers.IO) {
+            val gone = layoutStore.layout.value.uninstalledWidgetIds(
+                hasInfo = { widgetHost.info(it) != null },
+                isInstalled = ::isInstalled,
+            )
+            if (gone.isNotEmpty()) {
+                Log.i("RootdApp", "dropping widgets of uninstalled apps: $gone")
+                // On the main thread like every other layout change; its removal gives the ids back.
+                withContext(Dispatchers.Main) { layoutStore.update { it.pruneWidgets(gone) } }
+            }
+            widgetHost.releaseOrphans(widgetIds(layoutStore.layout.value))
+        }
+    }
+
+    /** False only when the package manager says the package does not exist (disabled apps count as installed). */
+    private fun isInstalled(pkg: String): Boolean = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(
+            pkg, PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS,
+        )
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    } catch (e: Exception) {
+        Log.w("RootdApp", "could not look up $pkg", e)
+        true
     }
 
     /**

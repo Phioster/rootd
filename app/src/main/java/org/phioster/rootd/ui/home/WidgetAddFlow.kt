@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.Rows
 import org.phioster.rootd.core.WidgetResult
+import org.phioster.rootd.core.configureFlowOf
+import org.phioster.rootd.core.configureRequestCode
+import org.phioster.rootd.core.sameConfigureFlow
 import org.phioster.rootd.core.widgetResult
 import org.phioster.rootd.core.addWidget
 import org.phioster.rootd.core.widgetIds
@@ -40,7 +43,9 @@ data class WidgetAddOutcome(val page: Int, val selectId: Long?, val editMode: Bo
  * activity's onActivityResult, forwarded to [onActivityResult].
  *
  * A result is decided by [widgetResult]: an id that is present and another than the flow's is ignored; a
- * missing id counts as the flow's own. A new add while a flow still waits for its bind or configure screen
+ * missing id counts as the flow's own. Every flow has its own number ([Pending.flow]), and its configure
+ * screen is started with a request code that carries it ([configureRequestCode]): a configure result that
+ * comes late from a flow abandoned since is ignored, even without an id. A new add while a flow still waits for its bind or configure screen
  * abandons that flow (RootD is in front again, so its screen is gone): `+ widget` never stays dead.
  *
  * A flow whose id is in [WidgetHost.pendingIds] is live (this process allocated it). One restored after the
@@ -54,8 +59,9 @@ class WidgetAddFlow(
 ) {
     enum class Stage { Bind, Configure, Place }
 
-    /** The add under way: what [start] was given, and what it waits for. */
+    /** The add under way: what [start] was given, its number, and what it waits for. */
     data class Pending(
+        val flow: Int,
         val widgetId: Int,
         val provider: ComponentName,
         val spanX: Int,
@@ -66,6 +72,9 @@ class WidgetAddFlow(
     )
 
     private var pending: Pending? = null
+
+    /** The number the next flow gets; kept with [pending] in the saved state. */
+    private var nextFlow = 0
 
     /** The last flow's end the home screen has to show, until it took it ([consumeOutcome]). */
     var outcome by mutableStateOf<WidgetAddOutcome?>(null)
@@ -100,7 +109,7 @@ class WidgetAddFlow(
             if (select) outcome = WidgetAddOutcome(fromPage, null, editMode = true)
             return
         }
-        val p = Pending(id, provider, spanX, spanY, fromPage, select, Stage.Bind)
+        val p = Pending(nextFlow++, id, provider, spanX, spanY, fromPage, select, Stage.Bind)
         pending = p
         if (host.bindIfAllowed(id, provider)) {
             afterBind(p)
@@ -126,13 +135,13 @@ class WidgetAddFlow(
 
     /** From the activity's onActivityResult; true when it was this flow's (the configure screen's) result. */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        if (requestCode != CONFIGURE_REQUEST) return false
+        if (configureFlowOf(requestCode) == null) return false
         val p = pending
         if (p == null || p.stage != Stage.Configure) {
             Log.w(TAG, "a configure result without a configure under way")
             return true
         }
-        when (decide(p, resultCode, data)) {
+        when (decide(p, resultCode, data, sameFlow = sameConfigureFlow(requestCode, p.flow))) {
             WidgetResult.Accept -> place(p)
             WidgetResult.Fail -> fail(p)
             WidgetResult.Ignore -> Unit
@@ -157,17 +166,21 @@ class WidgetAddFlow(
      * [widgetResult] for this flow. Accepted, a flow restored from a dead process becomes live again (it can
      * finish now); [bound] checks the widget itself afterwards.
      */
-    private fun decide(p: Pending, resultCode: Int, data: Intent?): WidgetResult {
+    private fun decide(p: Pending, resultCode: Int, data: Intent?, sameFlow: Boolean = true): WidgetResult {
         val id = data?.let {
             if (it.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID)) {
                 it.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             } else null
         }
-        val decision = widgetResult(resultCode == Activity.RESULT_OK, id, p.widgetId, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val decision = widgetResult(
+            resultCode == Activity.RESULT_OK, id, p.widgetId, AppWidgetManager.INVALID_APPWIDGET_ID, sameFlow,
+        )
         when (decision) {
             WidgetResult.Accept -> host.pendingIds.add(p.widgetId)
             WidgetResult.Fail -> Log.i(TAG, "add of ${p.widgetId} ended at ${p.stage}: result $resultCode, id $id")
-            WidgetResult.Ignore -> Log.w(TAG, "ignoring a ${p.stage} result for widget $id (the add under way is ${p.widgetId})")
+            WidgetResult.Ignore -> Log.w(
+                TAG, "ignoring a ${p.stage} result for widget $id of another flow (the add under way is ${p.widgetId})",
+            )
         }
         return decision
     }
@@ -184,7 +197,7 @@ class WidgetAddFlow(
         val next = p.copy(stage = Stage.Configure)
         pending = next
         host.keepListening = true
-        if (!host.startConfigure(activity, p.widgetId, CONFIGURE_REQUEST)) fail(next)
+        if (!host.startConfigure(activity, p.widgetId, configureRequestCode(p.flow))) fail(next)
     }
 
     /** The id is bound to the provider the flow was started for (not gone, not another one). */
@@ -245,7 +258,9 @@ class WidgetAddFlow(
     }
 
     private fun save(): Bundle = Bundle().apply {
+        putInt("nextFlow", nextFlow)
         val p = pending ?: return@apply
+        putInt("flow", p.flow)
         putInt("id", p.widgetId)
         putString("provider", p.provider.flattenToString())
         putInt("sx", p.spanX)
@@ -256,11 +271,12 @@ class WidgetAddFlow(
     }
 
     private fun restore(b: Bundle) {
+        nextFlow = b.getInt("nextFlow")
         if (!b.containsKey("id")) return
         val provider = b.getString("provider")?.let(ComponentName::unflattenFromString) ?: return
         val stage = Stage.entries.firstOrNull { it.name == b.getString("stage") } ?: return
         pending = Pending(
-            b.getInt("id"), provider, b.getInt("sx", 1), b.getInt("sy", 1), b.getInt("page"),
+            b.getInt("flow"), b.getInt("id"), provider, b.getInt("sx", 1), b.getInt("sy", 1), b.getInt("page"),
             b.getBoolean("select"), stage,
         )
     }
@@ -268,6 +284,5 @@ class WidgetAddFlow(
     private companion object {
         const val TAG = "WidgetAddFlow"
         const val STATE_KEY = "rootd.widgetAdd"
-        const val CONFIGURE_REQUEST = 2
     }
 }

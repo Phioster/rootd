@@ -56,16 +56,40 @@ class LayoutStore(private val file: File, private val scope: CoroutineScope) {
         if (gone.isNotEmpty()) removedFlow.tryEmit(gone)
         scope.launch(Dispatchers.IO) {
             writeLock.withLock {
+                if (!setAside()) return@withLock
+                val tmp = File(file.parentFile, file.name + ".tmp")
                 runCatching {
                     val json = encodeLayout(state.value)
-                    val tmp = File(file.parentFile, file.name + ".tmp")
                     tmp.writeText(json)
                     Files.move(
                         tmp.toPath(), file.toPath(),
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
                     )
-                }.onFailure { Log.e("LayoutStore", "failed to persist layout", it) }
+                }.onFailure {
+                    Log.e("LayoutStore", "failed to persist layout", it)
+                    runCatching { tmp.delete() }
+                }
             }
         }
+    }
+
+    /** The unreadable file has been kept aside (or there was none to keep): writing may replace it. */
+    private var keptAside = loaded
+
+    /**
+     * Before the first write after a failed read: the unreadable file goes to `layout.json.bad` (replacing an
+     * older one), so it is never overwritten silently. False when that failed: then nothing is written in
+     * this process. Under [writeLock].
+     */
+    private fun setAside(): Boolean {
+        if (keptAside) return true
+        val bad = File(file.parentFile, file.name + ".bad")
+        runCatching {
+            if (file.exists()) Files.move(file.toPath(), bad.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }.onSuccess {
+            keptAside = true
+            Log.w("LayoutStore", "kept the unreadable layout as ${bad.name}")
+        }.onFailure { Log.e("LayoutStore", "could not keep the unreadable layout aside; not writing", it) }
+        return keptAside
     }
 }

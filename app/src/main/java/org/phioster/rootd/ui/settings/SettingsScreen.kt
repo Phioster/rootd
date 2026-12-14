@@ -48,6 +48,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.phioster.rootd.core.AppEntry
+import org.phioster.rootd.core.HomeLayout
+import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.moveDock
@@ -104,7 +106,9 @@ private const val CRASH_MAX_CHARS = 4000
 fun SettingsScreen(
     settings: RootdSettings,
     apps: List<AppEntry>,
+    layout: HomeLayout,
     onChange: ((RootdSettings) -> RootdSettings) -> Unit,
+    onResetLayout: () -> Unit,
     onClose: () -> Unit,
 ) {
     BackHandler { onClose() }
@@ -219,6 +223,9 @@ fun SettingsScreen(
             }
         }
 
+        SectionHeader("home")
+        HomeLayoutSection(layout, onResetLayout)
+
         SectionHeader("system")
         TerminalButton(
             "set as home app",
@@ -274,4 +281,29 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
         )
     }
+}
+
+/**
+ * The home grid: how many pages and items it has, and `[reset home layout]`, which asks once
+ * (`[really reset?]`, the whole layout goes) and then calls [onReset]. Settings stay open afterwards.
+ */
+@Composable
+private fun HomeLayoutSection(layout: HomeLayout, onReset: () -> Unit) {
+    var armed by remember { mutableStateOf(false) }
+    Text(
+        "pages: ${layout.pageCount} · items: ${layout.items.size}",
+        color = Term.InkDim,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    TerminalButton(
+        if (armed) "really reset?" else "reset home layout",
+        {
+            if (armed) {
+                armed = false
+                onReset()
+            } else armed = true
+        },
+        modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+        accent = if (armed) Term.Danger else Term.Ink,
+    )
 }
