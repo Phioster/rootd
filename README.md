@@ -1,0 +1,48 @@
+# RootD
+
+Ein Startbildschirm (Launcher) für Android im Terminal-Stil, gebaut für ein einziges Gerät: das Nothing Phone (3).
+Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans Mono.
+
+Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
+alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
+
+## Stand 0.1.0
+
+Version 0.1.0 ist im Code vollständig, aber noch nicht am Gerät abgenommen. Die offenen Prüfpunkte
+stehen in `docs/device-checks.md`.
+
+- Statuskacheln: Uhr, Datum, Wetter (Open-Meteo, grober Standort), Akku, RAM, Speicher; Reihenfolge und Deckkraft einstellbar
+- Dock mit bis zu fünf Apps
+- Befehlszeile: App-Suche, sonst Websuche; dazu `:settings`, `:crash` und `:crashloop` (die beiden letzten nur zum Testen des Absturzschutzes)
+- App-Drawer: Wischen nach oben oder `︿ apps`; je App Info, Deinstallieren, Dock, Verbergen
+- Homemenü per langem Druck: Einstellungen und Hintergrundbild
+- Neun Farbschemas
+- Einstellungen: Schema, Kacheln, Dock, Drawer-Symbole, verborgene Apps, Standard-Start-App, letzter Absturz
+- Alle Berechtigungen (Benachrichtigungen, Standort) werden beim ersten Start einmalig abgefragt
+
+## Was folgt
+
+- Plan 2: Widgets (Seiten zum Wischen, Widget-Host, Raster mit vier Spalten, Bearbeiten-Modus)
+- Plan 3: Claude-Bereich (Termux-Freischaltung, Liste aus Sitzungen und Projektordnern, neues Projekt)
+
+## Bauen
+
+- `nice -n 19 tools/ktest.sh` – Logiktests (`core/`) auf dem Handy
+- Die APK baut nur GitHub Actions (`build.yml`); ein Tag `v*` löst zusätzlich das Release aus
+
+## Wenn es abstürzt
+
+RootD fängt Abstürze ab und fällt auf den Nothing-Launcher zurück. Stürzt es kurz nach dem Start
+mehrfach hintereinander ab, leitet jeder Home-Druck dorthin um. Dann steht die Benachrichtigung
+`rootd crashed` mit `[retry rootd]` da; Antippen öffnet RootD wieder. Das RootD-Symbol im
+Nothing-Launcher anzutippen versucht es ebenfalls erneut. Der Stacktrace liegt in `files/last-crash.txt`
+und ist in den Einstellungen unter „last crash“ zu sehen.
+
+Standard-Start-App zurückstellen: Systemeinstellungen, Apps, Standard-Apps, Start-App, dort wieder den
+Nothing-Launcher wählen.
+
+## Herkunft
+
+Es wurde kein Code aus anderen Launchern übernommen. Farbschemas und Bausteine stammen aus den eigenen
+Apps Sanctumd und Glyphsmith. Die Schrift ist DejaVu Sans Mono; ihre Lizenz liegt in
+`app/src/main/assets/fonts/`.
