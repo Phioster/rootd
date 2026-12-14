@@ -21,7 +21,7 @@ import org.phioster.rootd.crash.EXTRA_RETRY
 import org.phioster.rootd.crash.crashOnNextStartRequested
 import org.phioster.rootd.crash.findFallback
 import org.phioster.rootd.crash.launchFallback
-import org.phioster.rootd.crash.markNotificationPermissionAsked
+import org.phioster.rootd.crash.markPermissionsAsked
 import org.phioster.rootd.crash.readCrashState
 import org.phioster.rootd.crash.retryRootd
 import org.phioster.rootd.crash.showCrashNotification
@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
             return false
         }
         if (crashOnNextStartRequested(this)) throw IllegalStateException("manual crash loop")
-        askNotificationPermissionOnce()
+        askPermissionsOnce()
         return true
     }
 
@@ -72,10 +72,25 @@ class MainActivity : ComponentActivity() {
 
     private fun isRetry(intent: Intent?) = intent?.getBooleanExtra(EXTRA_RETRY, false) == true
 
-    private fun askNotificationPermissionOnce() {
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        if (markNotificationPermissionAsked(this)) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    /** One request for every runtime permission, once per install; only reached on a normal start. */
+    private fun askPermissionsOnce() {
+        val missing = listOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty() && markPermissionsAsked(this)) {
+            requestPermissions(missing.toTypedArray(), PERMISSIONS_REQUEST)
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PERMISSIONS_REQUEST) return
+        val i = permissions.indexOf(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (i >= 0 && grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) {
+            (application as RootdApp).weatherRepository.refreshIfStale(force = true)
+        }
+    }
+
+    private companion object {
+        const val PERMISSIONS_REQUEST = 1
     }
 }

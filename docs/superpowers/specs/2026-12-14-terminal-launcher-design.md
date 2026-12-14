@@ -280,3 +280,5 @@ Drawer an/aus, Termux-Einrichtung prüfen. [V]
   Beschreibung; die genauen englischen Texte stehen im Bauplan.
 - **Befehlszeile wächst später** [P]: weitere Befehle, kleine Spielereien und Easter Eggs,
   auch wichtige Funktionen. Version 1 bringt nur das Gerüst dafür (eine Befehlstabelle).
+- **Berechtigungen fragt RootD alle zusammen beim ersten Start ab** [P], nicht erst bei
+  Bedarf. Das gilt auch für Berechtigungen, die spätere Versionen dazubringen.
