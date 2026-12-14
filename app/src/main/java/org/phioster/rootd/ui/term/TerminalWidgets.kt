@@ -47,19 +47,27 @@ fun TerminalButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accent: Color = Term.Ink,
+    /** Filled in [accent], the label in the background colour: the chosen one of a row of choices. */
+    filled: Boolean = false,
 ) {
     val tint = if (enabled) accent else Term.InkFaint
     Box(
         modifier = modifier
             .border(1.dp, tint, RectangleShape)
-            .background(if (enabled) Term.SurfaceHi else Color.Transparent)
+            .background(
+                when {
+                    !enabled -> Color.Transparent
+                    filled -> accent
+                    else -> Term.SurfaceHi
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             "[$label]",
-            color = tint,
+            color = if (enabled && filled) Term.Background else tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelLarge,

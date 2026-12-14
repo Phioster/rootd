@@ -240,3 +240,43 @@ Sanctumd-Kachel ohne Auswahl). Die Widgets aus dem Nothing-Launcher müssen einm
 - [ ] Einstellungen: zwischen DRAWER und SYSTEM der Bereich HOME mit `pages: N · items: M` (stimmt mit der Fläche überein).
 - [ ] `[reset home layout]` antippen: der Knopf wird rot zu `[really reset?]`, sonst passiert nichts. Nochmal antippen: die Zeile zeigt `pages: 1 · items: 0`, die Einstellungen bleiben offen. Zurück (ein Tipp): die Fläche ist leer, nur Seite 1. Danach ein Widget neu hinzufügen: klappt.
 - [ ] Tastatur: nach Neustart, Rückkehr aus einer App, Home und dem Schließen der App- oder Widget-Liste öffnet sie sich nie von selbst.
+
+### Task 7
+
+Einstellungen in aufklappbaren Bereichen:
+
+- [ ] Homemenü → `[settings]`: oben `> settings` mit `[close]`, darunter sechs gefüllte Zeilen `theme`, `tiles`, `dock`, `drawer`, `home`, `system`, alle zu (Pfeil nach rechts), mit kleinem Stand rechts: Palettenname (z. B. `japan neon`), `6 shown`, `4 apps`, `icons, tinted`, `2 pages, 7 items`, `home app, v0.2.0`. Die Werte stimmen mit dem Handy überein. Aussehen wie der Entwurf (`mockup-settings.png`).
+- [ ] Tipp irgendwo auf eine Zeile (auch rechts auf den Stand): sie klappt in höchstens einem kurzen Moment ohne Nachfedern auf, der Pfeil zeigt nach unten, der Stand rechts verschwindet, der Inhalt steht gefüllt direkt darunter, die Zeile rollt nach oben. Tipp auf eine andere Zeile: die erste klappt zu, die neue auf. Tipp auf die offene Zeile: sie klappt zu.
+- [ ] Einen Wert ändern (Kachel aus, Palette wechseln, Regler ziehen): der Bereich bleibt offen. Danach zuklappen: der Stand rechts ist schon neu (z. B. `5 shown`, neuer Palettenname).
+- [ ] Zurück (ein Tipp), egal welcher Bereich offen ist: Einstellungen zu. Wieder öffnen: alles zu.
+- [ ] Kurzer Weg: Einstellungen öffnen → `theme` → Palette antippen (3 Tipps), die Farben wechseln sofort. In keinem Bereich muss seitlich gewischt werden.
+
+Inhalt der Bereiche wie bisher:
+
+- [ ] `theme`: Palettenliste wie bisher, die aktive mit `> `.
+- [ ] `tiles`: Schalter, `↑`/`↓` und `OPACITY`-Regler wirken wie bisher auf die Kacheln.
+- [ ] `dock`: Liste mit `↑`/`↓`/`x` wie bisher; Dock leer: `dock empty`, Stand `empty`.
+- [ ] `drawer`: `ICONS` und `TINT ICONS` wie bisher, `hidden apps` mit `[show]`; Icons aus: Stand `list`.
+- [ ] `home`: `pages: N · items: M` und `[reset home layout]` → `[really reset?]` (rot). Nichts tun: nach etwa 4 s wieder `[reset home layout]`. Nochmal armieren und dann woanders tippen (anderer Bereich, Rollen, leere Stelle): wieder `[reset home layout]`, nichts gelöscht. Armieren und gleich nochmal tippen: die Fläche ist leer, die Einstellungen bleiben offen.
+- [ ] `system`: `[set as home app]` (blass, wenn schon Home-App), `fallback: …`, `[last crash]` klappt den Text auf und rollt ihn ins Bild, `rootd 0.2.0`. Stand `not home app, v0.2.0`, wenn RootD nicht Home-App ist.
+
+Hintergrund (`theme` → unter der Palettenliste `background`):
+
+- [ ] Drei Knöpfe `[preset]`, `[OLED black]`, `[anthracite]` in einer Zeile, alle ganz lesbar; der gewählte gefüllt in Akzentfarbe. Darunter ein kurzer erklärender Satz.
+- [ ] Ein schwarzes Sanctumd-Widget neben eine Statuskachel legen. `preset`: alles wie bisher (Palettenfarben).
+- [ ] `OLED black`: Einstellungen echt schwarz, die Zeilen knapp darüber. Fläche: Kacheln, Dock, Befehlszeile, Bearbeiten-Feld und Home-App-Karte fast schwarz (nur ein Hauch Palettenfarbe), neben dem schwarzen Widget kein farbiger Kasten mehr, aber noch als Fläche erkennbar. Drawer, App-Liste (`[+ app]`) und Widget-Liste (`[+ widget]`) echt schwarz. Die Akzentfarbe bleibt. Stand `theme`: `<palette>, oled`.
+- [ ] `anthracite`: überall neutrales Dunkelgrau statt Palettenfarbe, Akzent bleibt; Stand `<palette>, anthracite`.
+- [ ] Bei `OLED black` die Palette wechseln: der Hintergrund bleibt schwarz, nur der Akzent wechselt. App neu starten (oder Handy neu starten): `OLED black` ist noch gewählt.
+
+Kleine Korrekturen:
+
+- [ ] Bearbeiten-Modus mit ausgewählter App: Tipp auf freie Stelle hebt nur die Auswahl auf. Nochmal Tipp auf freie Stelle (nichts ausgewählt): der Bearbeiten-Modus endet (Dock und Befehlszeile wieder da). Seitlich wischen oder eine App ziehen und loslassen beendet ihn nicht; Tipps auf das Feld `edit page N` (auch neben die Knöpfe) beenden ihn nicht.
+- [ ] `[reset home layout]` mit Widgets auf der Fläche: danach ein Widget neu hinzufügen klappt; nach einem Neustart tauchen keine alten Widgets wieder auf.
+- [ ] Widgets nach dem Zurückkehren auf eine Seite oder nach Rückkehr aus einer App: kein kurzes Neuladen/Flackern; nach Größe ändern passt sich das Widget wie bisher an.
+
+Raster unten verankert:
+
+- [ ] Seite 1: Die unterste Rasterzeile endet knapp über dem Dock (kein großer leerer Streifen darunter); der freie Rest liegt oben (zwischen Kacheln und erster Zeile).
+- [ ] Eine Widget-Seite (z. B. mit Sanctumd-Widgets): Die unterste Rasterzeile endet knapp über dem Dock (kein großer leerer Streifen darunter); der freie Rest liegt oben (unter der Statusleiste). Die Widgets sitzen so tief wie im Nothing-Launcher.
+- [ ] Dock leer: Die unterste Rasterzeile endet knapp über der Befehlszeile; der freie Rest liegt oben.
+- [ ] Bearbeiten-Modus: Rasterlinien, Leuchtfeld beim Ziehen, Ablegen und Größe-ändern-Vorschau liegen genau auf den Zellen; keine App und kein Widget hat beim Update die Zelle gewechselt.

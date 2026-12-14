@@ -7,6 +7,15 @@ enum class TileId { CLOCK, DATE, WEATHER, BATTERY, RAM, STORAGE }
 
 const val MAX_DOCK = 5
 
+/** The background under the palette's accent (spec 7.12a, as in Sanctumd); unknown ids read as [PRESET]. */
+enum class BackgroundMode(val id: String) {
+    PRESET("preset"), OLED("oled"), ANTHRACITE("anthracite");
+
+    companion object {
+        fun from(id: String?): BackgroundMode = values().firstOrNull { it.id == id } ?: PRESET
+    }
+}
+
 data class RootdSettings(
     val paletteId: String = "matrix",
     val dock: List<String> = emptyList(),
@@ -18,6 +27,7 @@ data class RootdSettings(
     val homeCardDismissed: Boolean = false,
     /** App icons with a monochrome layer are drawn in the palette accent; off = full-colour icons everywhere. */
     val tintIcons: Boolean = true,
+    val backgroundMode: BackgroundMode = BackgroundMode.PRESET,
 )
 
 fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
@@ -29,6 +39,7 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("drawerIcons", s.drawerIcons)
     put("homeCardDismissed", s.homeCardDismissed)
     put("tintIcons", s.tintIcons)
+    put("backgroundMode", s.backgroundMode.id)
 }.toString()
 
 private fun JSONObject.strings(name: String): List<String>? {
@@ -53,6 +64,7 @@ fun decodeSettings(text: String?): RootdSettings {
         drawerIcons = runCatching { o.opt("drawerIcons") as? Boolean }.getOrNull() ?: d.drawerIcons,
         homeCardDismissed = runCatching { o.opt("homeCardDismissed") as? Boolean }.getOrNull() ?: d.homeCardDismissed,
         tintIcons = runCatching { o.opt("tintIcons") as? Boolean }.getOrNull() ?: d.tintIcons,
+        backgroundMode = BackgroundMode.from(o.opt("backgroundMode") as? String),
     )
 }
 

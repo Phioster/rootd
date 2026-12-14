@@ -6,11 +6,14 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,10 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,41 +31,35 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.HomeLayout
-import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.RootdSettings
-import org.phioster.rootd.core.TileId
-import org.phioster.rootd.core.moveDock
-import org.phioster.rootd.core.moveTile
-import org.phioster.rootd.core.toggleTile
-import org.phioster.rootd.core.unhide
-import org.phioster.rootd.crash.findFallback
-import org.phioster.rootd.ui.term.SectionHeader
-import org.phioster.rootd.ui.term.TermPanel
+import org.phioster.rootd.core.SettingsSection
+import org.phioster.rootd.core.sectionSummary
+import org.phioster.rootd.ui.term.ACCORDION_MS
+import org.phioster.rootd.ui.term.AccordionBody
+import org.phioster.rootd.ui.term.AccordionGap
+import org.phioster.rootd.ui.term.AccordionRow
 import org.phioster.rootd.ui.term.TerminalButton
-import org.phioster.rootd.ui.term.TerminalSlider
-import org.phioster.rootd.ui.term.TerminalToggle
-import org.phioster.rootd.ui.theme.PALETTES
 import org.phioster.rootd.ui.theme.Term
+import org.phioster.rootd.ui.theme.paletteById
 
 /** Whether RootD currently is the home app, and how to ask for it. Re-checked whenever the activity resumes. */
 class HomeRole(val held: Boolean, val request: () -> Unit)
@@ -98,10 +94,19 @@ fun rememberHomeRole(): HomeRole {
     }
 }
 
-private const val CRASH_FILE = "last-crash.txt"
-private const val CRASH_MAX_CHARS = 4000
+/** How long `[really reset?]` waits for its second tap. */
+private const val RESET_ARMED_MS = 4_000L
 
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * Settings as an accordion (spec 7.12): the title with `close`, then one filled row per [SettingsSection]
+ * (drawn chevron, name, its summary dimmed on the right while closed). A tap on a row opens it, its content
+ * in a filled block right under it, and closes the one open before; a tap on the open row closes it. All
+ * closed whenever settings open (nothing kept); changing a setting leaves the open section open. The opened
+ * row scrolls to the top. Back closes settings at once, whatever is open (spec 7.13).
+ *
+ * `[really reset?]` goes back to `[reset home layout]` after [RESET_ARMED_MS], when its section closes, and
+ * on any touch in settings that is not on that button.
+ */
 @Composable
 fun SettingsScreen(
     settings: RootdSettings,
@@ -114,196 +119,124 @@ fun SettingsScreen(
     BackHandler { onClose() }
     val context = LocalContext.current
     val homeRole = rememberHomeRole()
-    val scope = rememberCoroutineScope()
     fun nameOf(key: String) = apps.firstOrNull { it.key == key }?.displayName ?: key
-
-    val fallback by produceState<String?>(initialValue = null) {
-        value = withContext(Dispatchers.IO) { findFallback(context)?.packageName ?: "" }
-    }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
-    var crashText by remember { mutableStateOf<String?>(null) }
+    val paletteLabel = paletteById(settings.paletteId).label
 
-    Column(
+    var open by remember { mutableStateOf<SettingsSection?>(null) }
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(armed) {
+        if (armed) {
+            delay(RESET_ARMED_MS)
+            armed = false
+        }
+    }
+    LaunchedEffect(open) { if (open != SettingsSection.HOME) armed = false }
+    // Where this screen and the reset button are, for telling a touch on that button from any other.
+    val screenAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val resetAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
+
+    val listState = rememberLazyListState()
+    LaunchedEffect(open) {
+        val section = open ?: return@LaunchedEffect
+        // Header to the top (after the title item); once more when it has opened, for a row near the end
+        // that could not go up before its content was there.
+        listState.animateScrollToItem(section.ordinal + 1)
+        delay(ACCORDION_MS.toLong())
+        listState.animateScrollToItem(section.ordinal + 1)
+    }
+
+    Box(
         Modifier
             .fillMaxSize()
+            .onGloballyPositioned { screenAt[0] = it }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val screen = screenAt[0]
+                    val reset = resetAt[0]?.takeIf { it.isAttached }
+                    val onReset = screen != null && reset != null &&
+                        screen.localBoundingBoxOf(reset).contains(down.position)
+                    if (!onReset) armed = false
+                }
+            }
             .background(Term.Background)
             .pointerInput(Unit) { detectTapGestures { } } // nothing below this screen may react
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .systemBarsPadding(),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("> settings", color = Term.Ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            TerminalButton("close", onClose)
-        }
-
-        SectionHeader("theme")
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PALETTES.forEach { p ->
-                val active = p.id == settings.paletteId
-                TerminalButton(
-                    label = (if (active) "> " else "") + p.label.lowercase(),
-                    onClick = { onChange { it.copy(paletteId = p.id) } },
-                    modifier = Modifier.fillMaxWidth(),
-                    accent = if (active) Term.Ink else Term.InkDim,
-                )
-            }
-        }
-
-        SectionHeader("tiles")
-        val ordered = settings.tiles + TileId.values().filter { it !in settings.tiles }
-        ordered.forEach { tile ->
-            val shown = tile in settings.tiles
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                TerminalToggle(
-                    label = tile.name.lowercase(),
-                    checked = shown,
-                    onChange = { onChange { it.toggleTile(tile) } },
-                    modifier = Modifier.weight(1f),
-                )
-                if (shown) {
-                    Spacer(Modifier.width(8.dp))
-                    TerminalButton("↑", { onChange { it.moveTile(tile, -1) } })
-                    Spacer(Modifier.width(4.dp))
-                    TerminalButton("↓", { onChange { it.moveTile(tile, 1) } })
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(AccordionGap),
+        ) {
+            item(key = "title") {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "> settings",
+                        color = Term.Ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TerminalButton("close", onClose)
                 }
             }
-        }
-        TerminalSlider("opacity", settings.tileAlpha, { v -> onChange { it.copy(tileAlpha = v.coerceIn(0f, 1f)) } })
-
-        SectionHeader("dock")
-        if (settings.dock.isEmpty()) {
-            Text("dock empty", color = Term.InkDim, style = MaterialTheme.typography.bodyMedium)
-        }
-        settings.dock.forEach { key ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    nameOf(key),
-                    color = Term.Ink,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                TerminalButton("↑", { onChange { it.moveDock(key, -1) } })
-                Spacer(Modifier.width(4.dp))
-                TerminalButton("↓", { onChange { it.moveDock(key, 1) } })
-                Spacer(Modifier.width(4.dp))
-                TerminalButton("x", { onChange { s -> s.copy(dock = s.dock - key) } }, accent = Term.Danger)
-            }
-        }
-
-        SectionHeader("drawer")
-        TerminalToggle("icons", settings.drawerIcons, { v -> onChange { it.copy(drawerIcons = v) } })
-        TerminalToggle("tint icons", settings.tintIcons, { v -> onChange { it.copy(tintIcons = v) } })
-        Text(
-            "hidden apps",
-            color = Term.InkDim,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-        )
-        if (settings.hidden.isEmpty()) {
-            Text("none", color = Term.InkDim, style = MaterialTheme.typography.bodyMedium)
-        }
-        settings.hidden.sortedBy { nameOf(it).lowercase() }.forEach { key ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    nameOf(key),
-                    color = Term.Ink,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                TerminalButton("show", { onChange { it.unhide(key) } })
-            }
-        }
-
-        SectionHeader("home")
-        HomeLayoutSection(layout, onResetLayout)
-
-        SectionHeader("system")
-        TerminalButton(
-            "set as home app",
-            { homeRole.request() },
-            enabled = !homeRole.held,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        when (val f = fallback) {
-            null -> Unit
-            "" -> Text(
-                "fallback: none found",
-                color = Term.Danger,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            else -> Text(
-                "fallback: $f",
-                color = Term.InkDim,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        TerminalButton(
-            "last crash",
-            {
-                if (crashText != null) crashText = null
-                else scope.launch {
-                    crashText = withContext(Dispatchers.IO) {
-                        runCatching { File(context.filesDir, CRASH_FILE).readText().take(CRASH_MAX_CHARS) }
-                            .getOrNull()?.takeIf { it.isNotBlank() } ?: "no crash recorded"
+            items(SettingsSection.values().toList(), key = { it.name }) { section ->
+                val isOpen = open == section
+                Column {
+                    AccordionRow(
+                        chevron = isOpen,
+                        fill = if (isOpen) Term.SurfaceHi else Term.Surface,
+                        onTap = { open = if (isOpen) null else section },
+                    ) {
+                        Text(
+                            section.name.lowercase(),
+                            color = Term.Ink,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!isOpen) {
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                sectionSummary(section, settings, paletteLabel, layout, homeRole.held, version),
+                                color = Term.InkDim,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    AccordionBody(visible = isOpen) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(Term.Surface, RectangleShape)
+                                .padding(12.dp),
+                        ) {
+                            when (section) {
+                                SettingsSection.THEME -> ThemeSection(settings, onChange)
+                                SettingsSection.TILES -> TilesSection(settings, onChange)
+                                SettingsSection.DOCK -> DockSection(settings, ::nameOf, onChange)
+                                SettingsSection.DRAWER -> DrawerSection(settings, ::nameOf, onChange)
+                                SettingsSection.HOME -> HomeSection(
+                                    layout = layout,
+                                    armed = armed,
+                                    onArmedChange = { armed = it },
+                                    onReset = onResetLayout,
+                                    buttonModifier = Modifier.onGloballyPositioned { resetAt[0] = it },
+                                )
+                                SettingsSection.SYSTEM -> SystemSection(homeRole, version)
+                            }
+                        }
                     }
                 }
-            },
-            modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
-        )
-        // The revealed crash text is scrolled into view, it usually lies below the screen's edge.
-        val crashView = remember { BringIntoViewRequester() }
-        LaunchedEffect(crashText) {
-            if (crashText != null) {
-                withFrameNanos { } // the panel is laid out by then
-                crashView.bringIntoView()
             }
         }
-        crashText?.let {
-            TermPanel(Modifier.fillMaxWidth().padding(top = 6.dp).bringIntoViewRequester(crashView)) {
-                Text(it, color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Text(
-            "rootd $version",
-            color = Term.InkDim,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
-        )
     }
-}
-
-/**
- * The home grid: how many pages and items it has, and `[reset home layout]`, which asks once
- * (`[really reset?]`, the whole layout goes) and then calls [onReset]. Settings stay open afterwards.
- */
-@Composable
-private fun HomeLayoutSection(layout: HomeLayout, onReset: () -> Unit) {
-    var armed by remember { mutableStateOf(false) }
-    Text(
-        "pages: ${layout.pageCount} · items: ${layout.items.size}",
-        color = Term.InkDim,
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    TerminalButton(
-        if (armed) "really reset?" else "reset home layout",
-        {
-            if (armed) {
-                armed = false
-                onReset()
-            } else armed = true
-        },
-        modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
-        accent = if (armed) Term.Danger else Term.Ink,
-    )
 }

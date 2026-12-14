@@ -8,6 +8,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.phioster.rootd.R
+import org.phioster.rootd.core.BackgroundMode
 
 val Mono: FontFamily = FontFamily(
     Font(R.font.dejavu_mono, FontWeight.Normal),
@@ -70,20 +72,22 @@ private val SquareShapes = Shapes(
     extraLarge = SquareShape,
 )
 
+/** [background] is applied on top of [palette] here, so every `Term.*` reader follows the choice. */
 @Composable
-fun RootdTheme(palette: Palette, tileAlpha: Float, content: @Composable () -> Unit) {
+fun RootdTheme(palette: Palette, background: BackgroundMode, tileAlpha: Float, content: @Composable () -> Unit) {
+    val applied = remember(palette, background) { palette.withBackground(background) }
     val colors = darkColorScheme(
-        primary = palette.accent,
-        onPrimary = palette.background,
-        background = palette.background,
-        onBackground = palette.accent,
-        surface = palette.surface,
-        onSurface = palette.accent,
-        surfaceVariant = palette.surfaceHi,
-        onSurfaceVariant = palette.accent,
-        outline = palette.accent.copy(alpha = 0.4f),
+        primary = applied.accent,
+        onPrimary = applied.background,
+        background = applied.background,
+        onBackground = applied.accent,
+        surface = applied.surface,
+        onSurface = applied.accent,
+        surfaceVariant = applied.surfaceHi,
+        onSurfaceVariant = applied.accent,
+        outline = applied.accent.copy(alpha = 0.4f),
     )
-    CompositionLocalProvider(LocalPalette provides palette, LocalTileAlpha provides tileAlpha) {
+    CompositionLocalProvider(LocalPalette provides applied, LocalTileAlpha provides tileAlpha) {
         MaterialTheme(colorScheme = colors, typography = monoTypography(), shapes = SquareShapes, content = content)
     }
 }

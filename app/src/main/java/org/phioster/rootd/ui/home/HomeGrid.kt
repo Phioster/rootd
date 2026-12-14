@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -66,6 +65,8 @@ import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.WidgetTouchGate
 import org.phioster.rootd.core.addApp
 import org.phioster.rootd.core.dragAxis
+import org.phioster.rootd.core.gridRows
+import org.phioster.rootd.core.gridTopPx
 import org.phioster.rootd.core.itemsOn
 import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.repaired
@@ -84,7 +85,8 @@ private val PageFling = 400.dp // per second
 /**
  * Where the home grid's cells are, in a page's coordinates (the area below the status bar): square cells
  * of [cellPx], the first column [marginPx] from the left edge, a widget [insetPx] inside its span on every
- * side; a page's first row at [topPx], and [rows] rows of it above the dock.
+ * side; a page's first row at [topPx] (bottom-anchored, see [rememberGridMetrics]), and [rows] rows of it
+ * above the dock.
  */
 data class GridMetrics(
     val cellPx: Float,
@@ -95,9 +97,11 @@ data class GridMetrics(
 )
 
 /**
- * Four columns over the screen width less 20 dp on each side, cells as high as wide. Page 0's grid starts
- * at [statusBottomPx] (under the status tiles), every other page's right under the status bar; all end at
- * [bottomLimitPx]. A page without room has 0 rows.
+ * Four columns over the screen width less 20 dp on each side, cells as high as wide. Page 0's free area
+ * starts at [statusBottomPx] (under the status tiles), every other page's right under the status bar; as many
+ * whole rows as fit there, anchored to the bottom: the last row ends at [bottomLimitPx], the rest of a row
+ * stays free above the first ([gridTopPx]). A page without room has 0 rows. [GridMetrics.topPx] is the one
+ * origin everything that maps pixels to cells reads.
  */
 @Composable
 fun rememberGridMetrics(statusBottomPx: Float, bottomLimitPx: Float): GridMetrics {
@@ -107,10 +111,9 @@ fun rememberGridMetrics(statusBottomPx: Float, bottomLimitPx: Float): GridMetric
         with(density) {
             val margin = GridMargin.toPx()
             val cell = ((widthDp.dp.toPx() - 2 * margin) / GRID_COLUMNS).coerceAtLeast(0f)
-            val top = { page: Int -> if (page == 0) statusBottomPx else 0f }
-            val rows: Rows = { page ->
-                if (cell <= 0f) 0 else floor((bottomLimitPx - top(page)) / cell + 0.001f).toInt().coerceAtLeast(0)
-            }
+            val freeTop = { page: Int -> if (page == 0) statusBottomPx else 0f }
+            val top = { page: Int -> gridTopPx(freeTop(page), bottomLimitPx, cell) }
+            val rows: Rows = { page -> gridRows(freeTop(page), bottomLimitPx, cell) }
             GridMetrics(cell, margin, WidgetInset.toPx(), top, rows)
         }
     }

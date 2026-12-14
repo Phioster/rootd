@@ -112,4 +112,20 @@ class SettingsTest {
         assertEquals(true, decodeSettings("""{"tintIcons":0}""").tintIcons)
         assertEquals(false, decodeSettings("""{"tintIcons":false}""").tintIcons)
     }
+
+    @Test fun backgroundModeDefaultsToPresetAndRoundTrips() {
+        assertEquals(BackgroundMode.PRESET, RootdSettings().backgroundMode)
+        for (m in BackgroundMode.values()) {
+            val s = RootdSettings(backgroundMode = m)
+            assertEquals(s, decodeSettings(encodeSettings(s)))
+        }
+        assertEquals(true, encodeSettings(RootdSettings(backgroundMode = BackgroundMode.OLED)).contains("\"backgroundMode\":\"oled\""))
+    }
+
+    @Test fun backgroundModeUnknownOrMissingIsPreset() {
+        assertEquals(BackgroundMode.PRESET, decodeSettings("""{"backgroundMode":"plaid"}""").backgroundMode)
+        assertEquals(BackgroundMode.PRESET, decodeSettings("""{"backgroundMode":3}""").backgroundMode)
+        assertEquals(BackgroundMode.PRESET, decodeSettings("""{"paletteId":"amber"}""").backgroundMode)
+        assertEquals(BackgroundMode.ANTHRACITE, decodeSettings("""{"backgroundMode":"anthracite"}""").backgroundMode)
+    }
 }

@@ -4,20 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +32,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -62,16 +52,18 @@ import org.phioster.rootd.core.widgetCountLabel
 import org.phioster.rootd.core.widgetSections
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.WidgetHost
+import org.phioster.rootd.ui.term.ACCORDION_MS
+import org.phioster.rootd.ui.term.AccordionBody
+import org.phioster.rootd.ui.term.AccordionGap
+import org.phioster.rootd.ui.term.AccordionRow
 import org.phioster.rootd.ui.term.AppIconImage
 import org.phioster.rootd.ui.theme.Term
 
 private const val TAG = "WidgetPicker"
 private val Margin = 16.dp
 private val SectionIcon = 28.dp
-private val AppRowHeight = 56.dp
-private val Gap = 8.dp
-private val ChevronSize = 12.dp
-private const val OPEN_MS = 150
+private val Gap = AccordionGap
+private const val OPEN_MS = ACCORDION_MS
 
 /**
  * `[+ widget]` (home menu) and `+ widget` (edit panel): every widget of every app, over the whole screen in
@@ -170,11 +162,7 @@ fun WidgetPicker(
                     AppRow(section, app, icons, tintIcons, chevron = isOpen, detail = null, right = widgetCountLabel(section.count)) {
                         open = toggledSection(open, section.packageName)
                     }
-                    AnimatedVisibility(
-                        visible = isOpen,
-                        enter = expandVertically(tween(OPEN_MS)) + fadeIn(tween(OPEN_MS)),
-                        exit = shrinkVertically(tween(OPEN_MS)) + fadeOut(tween(OPEN_MS)),
-                    ) {
+                    AccordionBody(visible = isOpen) {
                         Column(Modifier.padding(top = Gap), verticalArrangement = Arrangement.spacedBy(Gap)) {
                             for (choice in section.choices) {
                                 val span = spanOf(choice)
@@ -204,17 +192,7 @@ private fun AppRow(
     right: String,
     onTap: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(AppRowHeight)
-            .background(Term.Surface.copy(alpha = Term.TileAlpha), RectangleShape)
-            .clickable(onClick = onTap)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (chevron != null) Chevron(open = chevron) else Spacer(Modifier.width(ChevronSize))
-        Spacer(Modifier.width(10.dp))
+    AccordionRow(chevron, Term.Surface.copy(alpha = Term.TileAlpha), onTap) {
         if (app != null) {
             AppIconImage(app, icons, tintIcons, SectionIcon)
             Spacer(Modifier.width(8.dp))
@@ -240,24 +218,6 @@ private fun AppRow(
         }
         Spacer(Modifier.width(12.dp))
         Text(right, color = Term.InkDim, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-    }
-}
-
-/** A drawn chevron in the accent colour: pointing right when closed, down when [open]. */
-@Composable
-private fun Chevron(open: Boolean) {
-    val ink = Term.Ink
-    Canvas(Modifier.size(ChevronSize)) {
-        val w = size.width
-        val h = size.height
-        val stroke = 1.5.dp.toPx()
-        if (open) {
-            drawLine(ink, Offset(w * 0.1f, h * 0.3f), Offset(w * 0.5f, h * 0.75f), stroke)
-            drawLine(ink, Offset(w * 0.5f, h * 0.75f), Offset(w * 0.9f, h * 0.3f), stroke)
-        } else {
-            drawLine(ink, Offset(w * 0.3f, h * 0.1f), Offset(w * 0.75f, h * 0.5f), stroke)
-            drawLine(ink, Offset(w * 0.75f, h * 0.5f), Offset(w * 0.3f, h * 0.9f), stroke)
-        }
     }
 }
 

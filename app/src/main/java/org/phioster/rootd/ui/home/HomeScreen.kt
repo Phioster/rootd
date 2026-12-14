@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,9 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
@@ -103,7 +100,6 @@ fun HomeScreen(
     val apps by repo.apps.collectAsState()
     val layoutStore = app.layoutStore
     val layout by layoutStore.layout.collectAsState()
-    val scope = rememberCoroutineScope()
 
     var notFoundTick by remember { mutableIntStateOf(0) }
     var showNotFound by remember { mutableStateOf(false) }
@@ -262,12 +258,20 @@ fun HomeScreen(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = settingsAlpha * motion.hidden }
-                // Long press on a free spot (not in the edit mode, where a tap there deselects); dock tiles,
-                // the prompt and the edit mode's touches on items consume their own presses first.
+                // Long press on a free spot (not in the edit mode). In the edit mode a tap there deselects, or
+                // with nothing selected ends the edit mode. Only a real tap: dock tiles, the prompt, the edit
+                // panel and the edit mode's touches on items consume their own presses first, and a page swipe
+                // or a drag consumes its moves, which cancels the tap.
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onLongPress = { if (!overlayOpen && !edit.active) setMenuOpen(true) },
-                        onTap = { if (edit.active) edit.selectedId = null },
+                        onTap = {
+                            when {
+                                !edit.active || edit.dragging || edit.settling -> Unit
+                                edit.selectedId != null -> edit.selectedId = null
+                                else -> { edit.exit(); setEditOpen(false) }
+                            }
+                        },
                     )
                 }
                 // Sideways: the pages (see detectHomeDrags for how the axis is chosen). Up: the drawer rises
@@ -492,12 +496,8 @@ fun HomeScreen(
                 apps = apps,
                 layout = layout,
                 onChange = { change -> store.update(change) },
-                // Every item goes (their widget ids are given back on the removal, see RootdApp), then any id the
-                // host still holds outside an add flow under way.
-                onResetLayout = {
-                    layoutStore.update { HomeLayout(nextId = it.nextId) }
-                    scope.launch(Dispatchers.IO) { app.widgetHost.releaseOrphans(emptySet()) }
-                },
+                // Every item goes; their widget ids are given back by the one release place (RootdApp), nothing here.
+                onResetLayout = { layoutStore.update { HomeLayout(nextId = it.nextId) } },
                 onClose = { setSettingsOpen(false) },
             )
         }

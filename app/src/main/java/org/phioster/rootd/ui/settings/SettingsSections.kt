@@ -1,0 +1,275 @@
+package org.phioster.rootd.ui.settings
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.phioster.rootd.core.BackgroundMode
+import org.phioster.rootd.core.HomeLayout
+import org.phioster.rootd.core.RootdSettings
+import org.phioster.rootd.core.TileId
+import org.phioster.rootd.core.moveDock
+import org.phioster.rootd.core.moveTile
+import org.phioster.rootd.core.pageCount
+import org.phioster.rootd.core.toggleTile
+import org.phioster.rootd.core.unhide
+import org.phioster.rootd.crash.findFallback
+import org.phioster.rootd.ui.term.TermPanel
+import org.phioster.rootd.ui.term.TerminalButton
+import org.phioster.rootd.ui.term.TerminalSlider
+import org.phioster.rootd.ui.term.TerminalToggle
+import org.phioster.rootd.ui.theme.PALETTES
+import org.phioster.rootd.ui.theme.Term
+
+/** A change of the settings, as [SettingsScreen] hands it on to the store. */
+typealias SettingsChange = ((RootdSettings) -> RootdSettings) -> Unit
+
+private const val CRASH_FILE = "last-crash.txt"
+private const val CRASH_MAX_CHARS = 4000
+
+/** The background buttons' labels, in the order shown (spec 7.12a). */
+private val BACKGROUND_LABELS = listOf(
+    BackgroundMode.PRESET to "preset",
+    BackgroundMode.OLED to "OLED black",
+    BackgroundMode.ANTHRACITE to "anthracite",
+)
+
+/** The palette list, then `background` with its three choices and what they do. */
+@Composable
+internal fun ThemeSection(settings: RootdSettings, onChange: SettingsChange) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PALETTES.forEach { p ->
+            val active = p.id == settings.paletteId
+            TerminalButton(
+                label = (if (active) "> " else "") + p.label.lowercase(),
+                onClick = { onChange { it.copy(paletteId = p.id) } },
+                modifier = Modifier.fillMaxWidth(),
+                accent = if (active) Term.Ink else Term.InkDim,
+            )
+        }
+    }
+    Text(
+        "background",
+        color = Term.InkDim,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+    )
+    // One row, the widths after the labels' lengths, so all three fit side by side.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        BACKGROUND_LABELS.forEach { (mode, label) ->
+            TerminalButton(
+                label = label,
+                onClick = { onChange { it.copy(backgroundMode = mode) } },
+                modifier = Modifier.weight(label.length + 2f),
+                filled = mode == settings.backgroundMode,
+            )
+        }
+    }
+    Text(
+        "\"preset\" keeps each palette's own background. \"OLED black\" makes the large areas true black " +
+            "while tiles, dock and prompt stay a shade above it, so they don't disappear. \"anthracite\" " +
+            "is the neutral dark grey.",
+        color = Term.InkDim,
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
+@Composable
+internal fun TilesSection(settings: RootdSettings, onChange: SettingsChange) {
+    val ordered = settings.tiles + TileId.values().filter { it !in settings.tiles }
+    ordered.forEach { tile ->
+        val shown = tile in settings.tiles
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            TerminalToggle(
+                label = tile.name.lowercase(),
+                checked = shown,
+                onChange = { onChange { it.toggleTile(tile) } },
+                modifier = Modifier.weight(1f),
+            )
+            if (shown) {
+                Spacer(Modifier.width(8.dp))
+                TerminalButton("↑", { onChange { it.moveTile(tile, -1) } })
+                Spacer(Modifier.width(4.dp))
+                TerminalButton("↓", { onChange { it.moveTile(tile, 1) } })
+            }
+        }
+    }
+    TerminalSlider("opacity", settings.tileAlpha, { v -> onChange { it.copy(tileAlpha = v.coerceIn(0f, 1f)) } })
+}
+
+@Composable
+internal fun DockSection(settings: RootdSettings, nameOf: (String) -> String, onChange: SettingsChange) {
+    if (settings.dock.isEmpty()) {
+        Text("dock empty", color = Term.InkDim, style = MaterialTheme.typography.bodyMedium)
+    }
+    settings.dock.forEach { key ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppName(nameOf(key), Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            TerminalButton("↑", { onChange { it.moveDock(key, -1) } })
+            Spacer(Modifier.width(4.dp))
+            TerminalButton("↓", { onChange { it.moveDock(key, 1) } })
+            Spacer(Modifier.width(4.dp))
+            TerminalButton("x", { onChange { s -> s.copy(dock = s.dock - key) } }, accent = Term.Danger)
+        }
+    }
+}
+
+@Composable
+internal fun DrawerSection(settings: RootdSettings, nameOf: (String) -> String, onChange: SettingsChange) {
+    TerminalToggle("icons", settings.drawerIcons, { v -> onChange { it.copy(drawerIcons = v) } })
+    TerminalToggle("tint icons", settings.tintIcons, { v -> onChange { it.copy(tintIcons = v) } })
+    Text(
+        "hidden apps",
+        color = Term.InkDim,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
+    if (settings.hidden.isEmpty()) {
+        Text("none", color = Term.InkDim, style = MaterialTheme.typography.bodyMedium)
+    }
+    settings.hidden.sortedBy { nameOf(it).lowercase() }.forEach { key ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppName(nameOf(key), Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            TerminalButton("show", { onChange { it.unhide(key) } })
+        }
+    }
+}
+
+@Composable
+private fun AppName(name: String, modifier: Modifier) {
+    Text(
+        name,
+        color = Term.Ink,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The home grid: how many pages and items it has, and `[reset home layout]`, which asks once ([armed]:
+ * `[really reset?]`, the whole layout goes) and then calls [onReset]. Settings stay open afterwards. When the
+ * question goes away again (4 s, another touch, the section closing) is up to [SettingsScreen].
+ */
+@Composable
+internal fun HomeSection(
+    layout: HomeLayout,
+    armed: Boolean,
+    onArmedChange: (Boolean) -> Unit,
+    onReset: () -> Unit,
+    buttonModifier: Modifier,
+) {
+    Text(
+        "pages: ${layout.pageCount} · items: ${layout.items.size}",
+        color = Term.InkDim,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    TerminalButton(
+        if (armed) "really reset?" else "reset home layout",
+        {
+            if (armed) {
+                onArmedChange(false)
+                onReset()
+            } else onArmedChange(true)
+        },
+        modifier = Modifier.padding(top = 8.dp).then(buttonModifier).fillMaxWidth(),
+        accent = if (armed) Term.Danger else Term.Ink,
+    )
+}
+
+/** Set as home app, the fallback launcher, the last crash, the version. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun SystemSection(homeRole: HomeRole, version: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val fallback by produceState<String?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { findFallback(context)?.packageName ?: "" }
+    }
+    var crashText by remember { mutableStateOf<String?>(null) }
+
+    TerminalButton(
+        "set as home app",
+        { homeRole.request() },
+        enabled = !homeRole.held,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    when (val f = fallback) {
+        null -> Unit
+        "" -> Text(
+            "fallback: none found",
+            color = Term.Danger,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        else -> Text(
+            "fallback: $f",
+            color = Term.InkDim,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+    TerminalButton(
+        "last crash",
+        {
+            if (crashText != null) crashText = null
+            else scope.launch {
+                crashText = withContext(Dispatchers.IO) {
+                    runCatching { File(context.filesDir, CRASH_FILE).readText().take(CRASH_MAX_CHARS) }
+                        .getOrNull()?.takeIf { it.isNotBlank() } ?: "no crash recorded"
+                }
+            }
+        },
+        modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+    )
+    // The revealed crash text is scrolled into view, it usually lies below the screen's edge.
+    val crashView = remember { BringIntoViewRequester() }
+    LaunchedEffect(crashText) {
+        if (crashText != null) {
+            withFrameNanos { } // the panel is laid out by then
+            crashView.bringIntoView()
+        }
+    }
+    crashText?.let {
+        TermPanel(Modifier.fillMaxWidth().padding(top = 6.dp).bringIntoViewRequester(crashView)) {
+            Text(it, color = Term.InkDim, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Text(
+        "rootd $version",
+        color = Term.InkDim,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 14.dp),
+    )
+}

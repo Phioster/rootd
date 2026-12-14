@@ -75,3 +75,18 @@ fun HomeLayout.acceptsDrop(id: Long, page: Int, col: Int, row: Int, rows: Rows):
     if (page == pageCount && !canOpenPageWith(id)) return false
     return isFree(page, col, row, item.spanX, item.spanY, rows, ignoreId = id)
 }
+
+/** Whole square rows of [cellPx] between [freeTopPx] and [bottomLimitPx] (a hair of float noise tolerated). */
+fun gridRows(freeTopPx: Float, bottomLimitPx: Float, cellPx: Float): Int =
+    if (cellPx <= 0f) 0 else floor((bottomLimitPx - freeTopPx) / cellPx + 0.001f).toInt().coerceAtLeast(0)
+
+/**
+ * Where a page's first row starts: the grid is anchored to the bottom, its last row ends at [bottomLimitPx]
+ * and what does not make a whole row stays free above the first one; never above [freeTopPx]. A page
+ * without room keeps [freeTopPx].
+ */
+fun gridTopPx(freeTopPx: Float, bottomLimitPx: Float, cellPx: Float): Float {
+    val rows = gridRows(freeTopPx, bottomLimitPx, cellPx)
+    if (rows == 0) return freeTopPx
+    return (bottomLimitPx - rows * cellPx).coerceAtLeast(freeTopPx)
+}

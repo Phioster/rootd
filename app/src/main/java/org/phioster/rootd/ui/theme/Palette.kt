@@ -1,6 +1,7 @@
 package org.phioster.rootd.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import org.phioster.rootd.core.BackgroundMode
 
 /** [accent] is all ink (text, borders, markers); the three other colours are the theme's base tint. */
 data class Palette(
@@ -47,3 +48,31 @@ val PALETTES: List<Palette> = listOf(
 const val DEFAULT_PALETTE_ID = "matrix"
 
 fun paletteById(id: String?): Palette = PALETTES.firstOrNull { it.id == id } ?: PALETTES.first()
+
+private fun Color.mixWith(other: Color, fraction: Float): Color = Color(
+    red = red + (other.red - red) * fraction,
+    green = green + (other.green - green) * fraction,
+    blue = blue + (other.blue - blue) * fraction,
+    alpha = 1f,
+)
+
+/**
+ * The background choice on top of a palette, its accent kept; values as in Sanctumd's `Theme.kt`.
+ *
+ * OLED: the large areas (drawer, settings, pickers) true black; the surfaces (tiles, dock, prompt, panels)
+ * a shade above it with a hint of the palette's tint, so they stay visible next to a black widget without
+ * standing out. ANTHRACITE: the neutral dark grey set (Matrix's own).
+ */
+fun Palette.withBackground(mode: BackgroundMode): Palette = when (mode) {
+    BackgroundMode.PRESET -> this
+    BackgroundMode.OLED -> copy(
+        background = Color(0xFF000000),
+        surface = surface.mixWith(Color.Black, 0.60f),
+        surfaceHi = surfaceHi.mixWith(Color.Black, 0.50f),
+    )
+    BackgroundMode.ANTHRACITE -> copy(
+        background = Color(0xFF141619),
+        surface = Color(0xFF1E2126),
+        surfaceHi = Color(0xFF262A30),
+    )
+}

@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
-            RootdTheme(paletteById(settings.paletteId), settings.tileAlpha) {
+            RootdTheme(paletteById(settings.paletteId), settings.backgroundMode, settings.tileAlpha) {
                 HomeScreen(
                     drawerOpen = drawerOpen,
                     onDrawerOpenChange = {

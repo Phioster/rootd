@@ -127,8 +127,8 @@ class WidgetHost(context: Context) {
 
     /**
      * Tells the provider the size its widget [widgetId] is shown at, in dp, as the widget's options (min and
-     * max width and height, and the one size). Straight to the service, not through
-     * [AppWidgetHostView.updateAppWidgetSize], which takes the default widget padding off first: RootD shows
+     * max width and height, and the one size); no write when its options hold exactly that already. Straight
+     * to the service, not through [AppWidgetHostView.updateAppWidgetSize], which takes the default widget padding off first: RootD shows
      * widgets without that padding ([RootdWidgetHostView]), so the provider gets the whole box. True when the
      * service took it.
      */
@@ -137,11 +137,21 @@ class WidgetHost(context: Context) {
         val options = m.getAppWidgetOptions(widgetId) ?: Bundle()
         val w = widthDp.toInt()
         val h = heightDp.toInt()
+        val size = SizeF(widthDp, heightDp)
+        // Already what the widget holds (a re-layout, a page coming back): no write, the provider is not woken.
+        @Suppress("DEPRECATION")
+        val held = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+        if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, -1) == w &&
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, -1) == w &&
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, -1) == h &&
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, -1) == h &&
+            held == listOf(size)
+        ) return@call Unit
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w)
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w)
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h)
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
-        options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(widthDp, heightDp)))
+        options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(size))
         m.updateAppWidgetOptions(widgetId, options)
     } != null
 
