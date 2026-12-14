@@ -75,3 +75,18 @@ class WidgetTouchGate {
 
     fun isReleased(at: Long): Boolean = released == at
 }
+
+/** What a bind or configure result does to the add flow under way. */
+enum class WidgetResult { Accept, Ignore, Fail }
+
+/**
+ * The decision for a result ([ok] = RESULT_OK) carrying [resultId] (null: no data or no extra) for the flow
+ * of [pendingId]. An id that is present, valid ([invalidId] is the service's "none") and another than the
+ * flow's belongs to some other flow: ignored, whatever the result. Otherwise a missing or invalid id means
+ * the flow's own: OK accepts, anything else fails.
+ */
+fun widgetResult(ok: Boolean, resultId: Int?, pendingId: Int, invalidId: Int): WidgetResult = when {
+    resultId != null && resultId != invalidId && resultId != pendingId -> WidgetResult.Ignore
+    ok -> WidgetResult.Accept
+    else -> WidgetResult.Fail
+}

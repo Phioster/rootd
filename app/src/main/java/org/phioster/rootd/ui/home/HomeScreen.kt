@@ -51,6 +51,7 @@ import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.widgetIds
 import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.moveDockTo
+import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.remove
 import org.phioster.rootd.core.toggleDock
 import androidx.lifecycle.Lifecycle
@@ -181,15 +182,17 @@ fun HomeScreen(
     val resizeSpec by rememberResizeSpec(app.widgetHost, if (edit.active) selectedWidget else null, pages.metrics)
     val editGestures = rememberEditMode(edit, editOpen, pages, layout, layoutStore, resizeSpec)
     // The widget add flow (WidgetAddFlow.kt) places its widget once the grid's rows are known, and the
-    // pages then show where it landed; added from the edit mode it comes up selected there.
+    // pages then show where it landed. Started in the edit mode, the edit mode is on afterwards (also after a
+    // configure screen's onStop ended it): the new widget selected, or nothing after a failure.
     val gridReady = pages.pageHeightPx > 0 && pages.metrics.cellPx > 0f
     LaunchedEffect(gridReady, pages.metrics) { if (gridReady) widgetAdd.setRows(pages.metrics.rows) }
     LaunchedEffect(widgetAdd.outcome) {
         val placed = widgetAdd.outcome ?: return@LaunchedEffect
         widgetAdd.consumeOutcome()
-        pages.showPage = placed.page
-        placed.selectId?.let { id ->
-            edit.select(id)
+        // A failed add's page may be gone meanwhile: never wait for a page that does not come.
+        pages.showPage = placed.page.coerceAtMost(layoutStore.layout.value.pageCount - 1)
+        if (placed.editMode) {
+            edit.select(placed.selectId)
             setEditOpen(true)
         }
     }

@@ -68,6 +68,17 @@ internal fun rememberResizeSpec(host: WidgetHost, item: WidgetItem?, metrics: Gr
     }
 }
 
+/** A handle drag under way: the widget as it was at the down, the edge, the spans allowed on that axis. */
+internal class Resize(val item: WidgetItem, val edge: ResizeEdge, val range: IntRange)
+
+/** The resize handles' part of the edit mode's gestures: find a handle, preview, write on lift, clear on cancel. */
+internal class ResizeHooks(
+    val handleAt: (Offset) -> Resize?,
+    val move: (Resize, Offset) -> Unit,
+    val drop: (Resize) -> Unit,
+    val cancel: () -> Unit,
+)
+
 /** The handles on a selected widget (inside its inset box): 16 dp accent squares on the middle of each edge [spec] allows. */
 @Composable
 internal fun ResizeHandles(spec: WidgetResizeSpec?) {

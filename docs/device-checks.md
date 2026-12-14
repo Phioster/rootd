@@ -182,7 +182,7 @@ Vorlage: der bisherige Drawer des Besitzers, `.superpowers/sdd/2026-12-14-rootd-
 
 ### Task 3
 
-- [ ] Bearbeiten starten: langer Druck auf eine App (oder einen `widget`-Platzhalter) auf der Fläche: das Gerät vibriert einmal, das Element hat einen Rahmen in Akzentfarbe, das Hintergrundbild wird etwas dunkler. Statt Dock und Befehlszeile steht unten das Feld `edit page N` mit `+ widget` (blass, tut nichts), `remove` und `done` (gefüllt); die Apps auf der Fläche verrutschen dabei nicht. Die Tastatur ist zu.
+- [ ] Bearbeiten starten: langer Druck auf eine App (oder einen `widget`-Platzhalter) auf der Fläche: das Gerät vibriert einmal, das Element hat einen Rahmen in Akzentfarbe, das Hintergrundbild wird etwas dunkler. Statt Dock und Befehlszeile steht unten das Feld `edit page N` mit `+ widget` (seit Task 5 aktiv, öffnet die Widget-Liste), `remove` und `done` (gefüllt); die Apps auf der Fläche verrutschen dabei nicht. Die Tastatur ist zu.
 - [ ] Raster: im Bearbeiten-Modus ist das ganze Raster als einzelne Felder zu sehen, waagerechte und senkrechte Linien (jede Zelle ein eigenes Quadrat), schwach in Akzentfarbe, auf Seite 1 erst unterhalb der Statuskacheln, unten bis über das Feld.
 - [ ] Ziehen ohne Loslassen: langer Druck auf eine App und gleich weiterziehen: sie folgt dem Finger genau, ihr alter Platz ist leer, die Zelle(n) unter ihr leuchten in Akzentfarbe. Loslassen über einer freien Zelle: sie liegt dort, auch nach einem Neustart von RootD.
 - [ ] Im Bearbeiten-Modus eine App ohne langen Druck anfassen und ziehen: sie folgt sofort; Tipp auf eine andere App wählt diese aus (Rahmen wechselt), startet sie aber nicht. Tipp auf eine freie Stelle hebt die Auswahl auf, `remove` wird blass, das Feld bleibt.
@@ -240,6 +240,8 @@ Reihenfolge zum Durchgehen von oben nach unten. Ein „einfaches“ Widget ist e
 - [ ] Größe ändern, blockiert: in Richtung eines anderen Elements ziehen, bis die neue Größe es überdecken würde: die Zellen leuchten rot; loslassen: nichts ändert sich. Über den Rasterrand hinaus geht es nicht.
 - [ ] `+ widget` im Bearbeiten-Modus ist jetzt aktiv (nicht mehr blass) und öffnet dieselbe Liste; ein dort gewähltes Widget landet auf der gerade bearbeiteten Seite (bzw. einer neuen, die Ansicht springt hin) und ist danach im Bearbeiten-Modus ausgewählt. Zurück in der Liste führt zurück in den Bearbeiten-Modus.
 - [ ] Element auswählen, `remove`: das Element ist weg und der Bearbeiten-Modus schließt sich von selbst
+- [ ] Kleines Widget (1×1, in der Größe änderbar): im Bearbeiten-Modus aus der Mitte ziehen verschiebt es; an einem Kanten-Quadrat ziehen ändert seine Größe.
+- [ ] `+ widget` im Bearbeiten-Modus, dann im Systemdialog ablehnen bzw. im Einrichtungsbildschirm mit Zurück abbrechen: der Bearbeiten-Modus ist danach wieder an, auf der bearbeiteten Seite, nichts ausgewählt. Aus dem Homemenü abgebrochen: kein Bearbeiten-Modus.
 - [ ] Entfernen eines Widgets: danach `[+ widget]` mit demselben Widget: kommt sauber wieder (keine Reste).
 - [ ] Neustart: RootD in den App-Einstellungen beenden („Beenden erzwingen“), dann Home: alle hinzugefügten Widgets stehen an derselben Stelle in derselben Größe und zeigen ihren Inhalt.
 - [ ] Wenn erreichbar: während der Systemdialog oder der Einrichtungsbildschirm offen ist, das Design wechseln (Schnelleinstellungen: Dunkelmodus an/aus). Danach erlauben bzw. abschließen: das Widget wird trotzdem hinzugefügt; abbrechen: nichts wird hinzugefügt.

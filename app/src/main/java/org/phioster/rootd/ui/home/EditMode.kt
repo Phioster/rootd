@@ -125,8 +125,8 @@ class EditState internal constructor() {
         liftArmed = true
     }
 
-    /** On with [id] selected, without a lift armed: a widget the add flow just placed. */
-    fun select(id: Long) {
+    /** On with [id] (or nothing) selected, without a lift armed: back from the widget add flow. */
+    fun select(id: Long?) {
         active = true
         selectedId = id
         liftArmed = false
@@ -331,17 +331,6 @@ internal fun rememberEditMode(
         ResizeHooks(::handleAt, ::resizeTo, ::resizeDrop) { edit.target = null },
     ) { latestLayout }
 }
-
-/** A handle drag under way: the widget as it was at the down, the edge, the spans allowed on that axis. */
-internal class Resize(val item: WidgetItem, val edge: ResizeEdge, val range: IntRange)
-
-/** The resize handles' part of [editGestures]: find a handle, preview, write on lift, clear on cancel. */
-internal class ResizeHooks(
-    val handleAt: (Offset) -> Resize?,
-    val move: (Resize, Offset) -> Unit,
-    val drop: (Resize) -> Unit,
-    val cancel: () -> Unit,
-)
 
 /**
  * The edit mode's touch handling on the pager, in the Initial pass, so it sees every touch before the items

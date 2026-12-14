@@ -13,17 +13,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.Rows
+import org.phioster.rootd.core.WidgetResult
+import org.phioster.rootd.core.widgetResult
 import org.phioster.rootd.core.addWidget
 import org.phioster.rootd.core.widgetIds
 import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.data.WidgetHost
 
 /**
- * A widget the add flow placed, for the home screen to show: the pager goes to [page] (it may be a new
- * one); with [selectId] the edit mode comes (back) on with that item selected. A flow that fails leaves the
- * pager where it is (the owner never left it).
+ * How an add flow ended, for the home screen to show: the pager goes to [page] (where the widget landed,
+ * maybe a new page; after a failure the page the flow started on). With [editMode] (the add started in the
+ * edit mode) the edit mode comes (back) on, with [selectId] selected (the new widget; null after a failure).
+ * A failed add from the home menu gives no outcome: the pager stays where the owner left it.
  */
-data class WidgetAddOutcome(val page: Int, val selectId: Long?)
+data class WidgetAddOutcome(val page: Int, val selectId: Long?, val editMode: Boolean)
 
 /**
  * Adding one widget: allocate an id, bind it (silently where allowed, else through the system's consent
@@ -36,10 +39,13 @@ data class WidgetAddOutcome(val page: Int, val selectId: Long?)
  * configure screen (started by the widget host itself, see [WidgetHost.startConfigure]) through the
  * activity's onActivityResult, forwarded to [onActivityResult].
  *
+ * A result is decided by [widgetResult]: an id that is present and another than the flow's is ignored; a
+ * missing id counts as the flow's own. A new add while a flow still waits for its bind or configure screen
+ * abandons that flow (RootD is in front again, so its screen is gone): `+ widget` never stays dead.
+ *
  * A flow whose id is in [WidgetHost.pendingIds] is live (this process allocated it). One restored after the
  * process died is not: it still takes its result when one comes, but holds no pending id until then (so the
- * orphan release at start may reclaim the id; then the result finds no widget and nothing is added), and a
- * new add replaces it. Created in the activity's onCreate (normal starts only); main thread only.
+ * orphan release at start may reclaim the id; then the result finds no widget and nothing is added). Created in the activity's onCreate (normal starts only); main thread only.
  */
 class WidgetAddFlow(
     private val activity: ComponentActivity,
@@ -61,7 +67,7 @@ class WidgetAddFlow(
 
     private var pending: Pending? = null
 
-    /** The last widget placed, until the home screen took it ([consumeOutcome]). */
+    /** The last flow's end the home screen has to show, until it took it ([consumeOutcome]). */
     var outcome by mutableStateOf<WidgetAddOutcome?>(null)
         private set
 
@@ -79,19 +85,21 @@ class WidgetAddFlow(
 
     /**
      * Adds the widget of [provider] at [spanX]×[spanY] cells from [fromPage] on; [select]: comes up selected
-     * in the edit mode. Ignored while another flow is under way.
+     * in the edit mode. Ignored only while another flow is about to place its widget; one still waiting for
+     * a bind or configure screen (or left over from a process that died) is abandoned first.
      */
     fun start(provider: ComponentName, spanX: Int, spanY: Int, fromPage: Int, select: Boolean) {
         val old = pending
         if (old != null) {
-            if (old.widgetId in host.pendingIds) return
-            // Left over from a process that died: replaced, its id given back.
-            Log.i(TAG, "dropping a restored add of ${old.widgetId}")
-            pending = null
-            release(old.widgetId)
+            if (old.stage == Stage.Place && old.widgetId in host.pendingIds) return
+            Log.i(TAG, "abandoning the add of ${old.widgetId} at ${old.stage} for a new one")
+            fail(old, report = false)
         }
         val id = host.allocateId()
-        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            if (select) outcome = WidgetAddOutcome(fromPage, null, editMode = true)
+            return
+        }
         val p = Pending(id, provider, spanX, spanY, fromPage, select, Stage.Bind)
         pending = p
         if (host.bindIfAllowed(id, provider)) {
@@ -124,11 +132,11 @@ class WidgetAddFlow(
             Log.w(TAG, "a configure result without a configure under way")
             return true
         }
-        if (!accepted(p, resultCode, data)) {
-            fail(p)
-            return true
+        when (decide(p, resultCode, data)) {
+            WidgetResult.Accept -> place(p)
+            WidgetResult.Fail -> fail(p)
+            WidgetResult.Ignore -> Unit
         }
-        place(p)
         return true
     }
 
@@ -138,22 +146,30 @@ class WidgetAddFlow(
             Log.w(TAG, "a bind result without a bind under way")
             return
         }
-        if (!accepted(p, result.resultCode, result.data)) {
-            fail(p)
-            return
+        when (decide(p, result.resultCode, result.data)) {
+            WidgetResult.Accept -> afterBind(p)
+            WidgetResult.Fail -> fail(p)
+            WidgetResult.Ignore -> Unit
         }
-        afterBind(p)
     }
 
-    /** RESULT_OK with this flow's widget id; a flow restored from a dead process becomes live again here. */
-    private fun accepted(p: Pending, resultCode: Int, data: Intent?): Boolean {
-        val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        if (resultCode != Activity.RESULT_OK || id != p.widgetId) {
-            Log.i(TAG, "add of ${p.widgetId} ended at ${p.stage}: result $resultCode, id $id")
-            return false
+    /**
+     * [widgetResult] for this flow. Accepted, a flow restored from a dead process becomes live again (it can
+     * finish now); [bound] checks the widget itself afterwards.
+     */
+    private fun decide(p: Pending, resultCode: Int, data: Intent?): WidgetResult {
+        val id = data?.let {
+            if (it.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID)) {
+                it.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            } else null
         }
-        host.pendingIds.add(p.widgetId)
-        return true
+        val decision = widgetResult(resultCode == Activity.RESULT_OK, id, p.widgetId, AppWidgetManager.INVALID_APPWIDGET_ID)
+        when (decision) {
+            WidgetResult.Accept -> host.pendingIds.add(p.widgetId)
+            WidgetResult.Fail -> Log.i(TAG, "add of ${p.widgetId} ended at ${p.stage}: result $resultCode, id $id")
+            WidgetResult.Ignore -> Log.w(TAG, "ignoring a ${p.stage} result for widget $id (the add under way is ${p.widgetId})")
+        }
+        return decision
     }
 
     private fun afterBind(p: Pending) {
@@ -209,13 +225,18 @@ class WidgetAddFlow(
             }
         }
         host.settle(p.widgetId)
-        outcome = WidgetAddOutcome(landedPage, if (p.select) newId else null)
+        outcome = WidgetAddOutcome(landedPage, if (p.select) newId else null, editMode = p.select)
     }
 
-    private fun fail(p: Pending) {
+    /**
+     * Ends [p] with nothing added (its id given back). Started in the edit mode, the home screen goes back to
+     * it on the flow's page ([report]; not when a new add replaces this one).
+     */
+    private fun fail(p: Pending, report: Boolean = true) {
         pending = null
         host.keepListening = false
         release(p.widgetId)
+        if (report && p.select) outcome = WidgetAddOutcome(p.fromPage, null, editMode = true)
     }
 
     /** Gives the id back, unless the layout holds it (a stale restored flow must never take a placed widget). */
