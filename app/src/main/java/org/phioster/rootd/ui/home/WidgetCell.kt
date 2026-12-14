@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.graphics.Canvas
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -72,7 +71,8 @@ class WidgetViews internal constructor(private val host: WidgetHost) {
         private set
 
     internal fun frame(context: Context, widgetId: Int): WidgetFrame = frames.getOrPut(widgetId) {
-        WidgetFrame(context, gate).also { it.attach(host.createView(context, widgetId)) }
+        WidgetFrame(context, gate) { w, h -> host.reportSize(widgetId, w, h) }
+            .also { it.attach(host.createView(context, widgetId)) }
     }
 
     internal fun retain(ids: Set<Int>) {
@@ -192,7 +192,12 @@ private fun WidgetUnavailable(onRemove: () -> Unit) {
  * (the cell then shows `widget unavailable`); so does the widget's own error view, until a good update.
  */
 @SuppressLint("ViewConstructor")
-internal class WidgetFrame(context: Context, private val gate: WidgetTouchGate) : FrameLayout(context) {
+internal class WidgetFrame(
+    context: Context,
+    private val gate: WidgetTouchGate,
+    /** Tells the provider the shown size in dp ([WidgetHost.reportSize]); true when the service took it. */
+    private val report: (widthDp: Float, heightDp: Float) -> Boolean,
+) : FrameLayout(context) {
     var broken by mutableStateOf(false)
         private set
 
@@ -252,15 +257,16 @@ internal class WidgetFrame(context: Context, private val gate: WidgetTouchGate) 
         return this
     }
 
-    /** Tells the provider the size it is shown at, in dp; only when it changed and is known. */
+    /**
+     * Tells the provider the size it is shown at, in dp (the whole inset box: the host view has no padding);
+     * only when it changed and is known. Remembered only once the service took it, so a failed report is
+     * tried again on the next size pass.
+     */
     fun reportSize(widthDp: Float, heightDp: Float) {
         if (widthDp <= 0f || heightDp <= 0f) return
         val size = SizeF(widthDp, heightDp)
-        if (size == sizeDp) return
-        val view = hostView ?: return
-        sizeDp = size
-        runCatching { view.updateAppWidgetSize(Bundle(), listOf(size)) }
-            .onFailure { Log.w(TAG, "could not report the size of widget ${view.appWidgetId}", it) }
+        if (size == sizeDp || hostView == null) return
+        if (report(widthDp, heightDp)) sizeDp = size
     }
 
     fun dispose() {

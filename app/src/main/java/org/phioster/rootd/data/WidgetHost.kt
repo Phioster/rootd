@@ -8,10 +8,12 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.util.Log
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Collections
@@ -123,6 +125,26 @@ class WidgetHost(context: Context) {
             host.startAppWidgetConfigureActivityForResult(activity, widgetId, 0, requestCode, null)
         } != null
 
+    /**
+     * Tells the provider the size its widget [widgetId] is shown at, in dp, as the widget's options (min and
+     * max width and height, and the one size). Straight to the service, not through
+     * [AppWidgetHostView.updateAppWidgetSize], which takes the default widget padding off first: RootD shows
+     * widgets without that padding ([RootdWidgetHostView]), so the provider gets the whole box. True when the
+     * service took it.
+     */
+    fun reportSize(widgetId: Int, widthDp: Float, heightDp: Float): Boolean = call("report the size of $widgetId") {
+        val m = manager ?: return@call null
+        val options = m.getAppWidgetOptions(widgetId) ?: Bundle()
+        val w = widthDp.toInt()
+        val h = heightDp.toInt()
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w)
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w)
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h)
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
+        options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(widthDp, heightDp)))
+        m.updateAppWidgetOptions(widgetId, options)
+    } != null
+
     /** A view showing the widget; null when its provider is gone or the service fails. */
     fun createView(context: Context, widgetId: Int): AppWidgetHostView? {
         val info = info(widgetId) ?: return null
@@ -166,7 +188,11 @@ class WidgetHost(context: Context) {
 }
 
 /**
- * A widget's view that tells when it fails: when its RemoteViews do not inflate or apply, Android shows its
+ * A widget's view without padding: Android puts its default widget padding (about 8 dp a side) on every
+ * host view in setAppWidget; RootD's cells already keep the widget 11 dp inside its span, so the widget's
+ * content fills that whole box instead, like in the Nothing launcher. Every padding set on it stays 0.
+ *
+ * It also tells when it fails: when its RemoteViews do not inflate or apply, Android shows its
  * error view instead; [failed] is true exactly while that error view is what it shows (a later good update
  * replaces it, and [onFailedChange] says so). An update that throws past Android's own handling counts too.
  */
@@ -176,6 +202,14 @@ class RootdWidgetHostView(context: Context) : AppWidgetHostView(context) {
     var onFailedChange: ((Boolean) -> Unit)? = null
     private var errorView: View? = null
     private val main = Handler(Looper.getMainLooper())
+
+    override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
+        super.setPadding(0, 0, 0, 0)
+    }
+
+    override fun setPaddingRelative(start: Int, top: Int, end: Int, bottom: Int) {
+        super.setPaddingRelative(0, 0, 0, 0)
+    }
 
     override fun getErrorView(): View {
         val v = super.getErrorView()

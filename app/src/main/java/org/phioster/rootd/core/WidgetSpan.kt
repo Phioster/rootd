@@ -84,8 +84,19 @@ data class WidgetChoice(
     val targetCellHeight: Int,
 )
 
-/** The widgets of one app in the picker. */
-data class WidgetSection(val packageName: String, val appLabel: String, val choices: List<WidgetChoice>)
+/** The widgets of one app in the picker: one row, opened to show [choices] unless the app has only [single]. */
+data class WidgetSection(val packageName: String, val appLabel: String, val choices: List<WidgetChoice>) {
+    val count: Int get() = choices.size
+
+    /** The app's only widget: its row adds it directly, nothing to open. Null with two or more. */
+    val single: WidgetChoice? get() = choices.singleOrNull()
+}
+
+/** `1 widget`, `3 widgets`: the dimmed count on an app's row. */
+fun widgetCountLabel(n: Int): String = if (n == 1) "1 widget" else "$n widgets"
+
+/** The open app ([open], its package) after a tap on [tapped]'s row: at most one is open; the open one closes. */
+fun toggledSection(open: String?, tapped: String): String? = if (open == tapped) null else tapped
 
 /** The picker's sections: one per app, ordered by app label (then package), each by widget label (case ignored). */
 fun widgetSections(choices: List<WidgetChoice>): List<WidgetSection> =
