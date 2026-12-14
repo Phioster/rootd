@@ -7,15 +7,22 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import org.phioster.rootd.core.StartDecision
 import org.phioster.rootd.core.decideStart
+import org.phioster.rootd.ui.term.SectionHeader
+import org.phioster.rootd.ui.term.TermPanel
+import org.phioster.rootd.ui.term.TerminalButton
+import org.phioster.rootd.ui.theme.PALETTES
+import org.phioster.rootd.ui.theme.RootdTheme
+import org.phioster.rootd.ui.theme.paletteById
 import org.phioster.rootd.crash.EXTRA_RETRY
 import org.phioster.rootd.crash.crashOnNextStartRequested
 import org.phioster.rootd.crash.findFallback
@@ -34,8 +41,22 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         setContent {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("> rootd_", color = Color(0xFF00FF41), fontFamily = FontFamily.Monospace)
+            val store = (application as RootdApp).settingsStore
+            val settings by store.settings.collectAsState()
+            RootdTheme(paletteById(settings.paletteId), settings.tileAlpha) {
+                Column(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp)) {
+                    TermPanel(Modifier.fillMaxWidth(), title = "rootd") {
+                        SectionHeader("themes")
+                        PALETTES.forEach { p ->
+                            TerminalButton(
+                                label = p.id,
+                                onClick = { store.update { it.copy(paletteId = p.id) } },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                accent = p.accent,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
