@@ -94,7 +94,8 @@ data class SourceLogo(
 /**
  * The saved last state. [validators]: source id -> ETag or Last-Modified line; [logos]: source id -> logo state;
  * [seen]: [seenKey] -> first-seen time of every item fetched (also those that lost de-duplication), so an
- * undated item never comes back as new. Build it with [rememberSeen].
+ * undated item never comes back as new. Build it with [rememberSeen]. [offline]: the last finished refresh got
+ * no source to answer (set only by `foldNewsRefresh`; an attempt that did not finish leaves it as it was).
  */
 data class NewsCache(
     val fetchedMs: Long,
@@ -103,6 +104,7 @@ data class NewsCache(
     val validators: Map<String, String>,
     val logos: Map<String, SourceLogo> = emptyMap(),
     val seen: Map<String, Long> = emptyMap(),
+    val offline: Boolean = false,
 )
 
 const val NEWS_PER_SOURCE = 30
@@ -110,6 +112,8 @@ const val NEWS_REFRESH_MS = 15 * 60_000L
 const val NEWS_MAX_AGE_MS = 3 * 24 * 3_600_000L
 const val SITE_ICON_RETRY_MS = 7 * 24 * 3_600_000L
 const val MAX_CUSTOM_FEEDS = 40
+/** Longest validator, logo address or seen key the cache file keeps; longer ones are dropped when read. */
+const val NEWS_MAX_STORED_TEXT = 2048
 /** A cache file larger than this is not read at all (the caller checks the size before [decodeNewsCache]). */
 const val NEWS_CACHE_MAX_BYTES = 2_000_000
 private const val FUTURE_SLACK_MS = 10 * 60_000L
@@ -117,7 +121,7 @@ private const val SAME_TITLE_WINDOW_MS = 48 * 3_600_000L
 private const val SAME_TITLE_MIN_LENGTH = 20
 private const val MAX_CACHED_ITEMS = 21 * NEWS_PER_SOURCE + 300
 private const val MAX_SEEN = 2000
-private const val MAX_URL = 2048
+private const val MAX_URL = NEWS_MAX_STORED_TEXT
 private const val MAX_TITLE = 300
 private const val MAX_NAME = 40
 private const val MAX_TOPIC = 16
@@ -407,6 +411,7 @@ fun encodeNewsCache(c: NewsCache): String = JSONObject().apply {
     put("v", CACHE_VERSION)
     put("fetchedMs", c.fetchedMs)
     put("attemptMs", c.attemptMs)
+    put("offline", c.offline)
     put("items", JSONArray().apply {
         for (i in c.items) put(JSONObject().apply {
             put("sourceId", i.sourceId); put("source", i.source); put("topic", i.topic)
@@ -494,5 +499,6 @@ fun decodeNewsCache(text: String?): NewsCache {
             .getOrNull().orEmpty(),
         logos = runCatching { o.entries("logos", MAX_ENTRIES) { (it as? JSONObject)?.let(::decodeLogo) } }.getOrNull().orEmpty(),
         seen = runCatching { o.entries("seen", MAX_SEEN) { (it as? Number)?.toLong() } }.getOrNull().orEmpty(),
+        offline = runCatching { o.opt("offline") as? Boolean }.getOrNull() ?: false,
     )
 }

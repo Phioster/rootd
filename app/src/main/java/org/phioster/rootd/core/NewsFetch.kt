@@ -44,12 +44,14 @@ private fun headerSafe(v: String?): String? =
 
 /**
  * What [NewsCache.validators] keeps of the answer to [requestUrl]: the address, a blank, then `etag:` and its
- * `ETag`, else `since:` and its `Last-Modified`; null without a usable one. Addresses hold no blanks.
+ * `ETag`, else `since:` and its `Last-Modified`; null without a usable one or when longer than
+ * [NEWS_MAX_STORED_TEXT]. Addresses hold no blanks.
  */
 fun feedValidator(requestUrl: String, etag: String?, lastModified: String?): String? {
     val url = safeNewsUrl(requestUrl)?.takeIf { it == requestUrl } ?: return null
     val v = headerSafe(etag)?.let { ETAG + it } ?: headerSafe(lastModified)?.let { SINCE + it } ?: return null
-    return "$url $v"
+    // Longer than the cache file keeps: not stored at all, rather than silently dropped when read back.
+    return "$url $v".takeIf { it.length <= NEWS_MAX_STORED_TEXT }
 }
 
 /**
@@ -180,6 +182,7 @@ fun foldNewsRefresh(
     }
     val offline = results.isNotEmpty() && !answered
     val cache = NewsCache(
+        offline = offline,
         fetchedMs = if (offline) old.fetchedMs else nowMs,
         attemptMs = attemptMs,
         items = mergeNews(old.items, fresh, sources, nowMs),
@@ -201,20 +204,40 @@ fun reportedLogo(source: NewsSource, logo: SourceLogo?, url: String, ok: Boolean
     return state
 }
 
-/** The ids of the enabled sources; none with the news page off. */
-fun enabledSourceIds(newsEnabled: Boolean, sources: List<NewsSource>): Set<String> =
-    if (!newsEnabled) emptySet() else sources.filter { it.enabled }.mapTo(HashSet()) { it.id }
+/** A source as [hasNewSource] compares it: its id and the address it is asked at, so a moved feed is new. */
+fun sourceKey(source: NewsSource): String = source.id + " " + (feedRequestUrl(source.url) ?: source.url)
 
-/** True when an enabled source is not in [before] (the enabled ids before the change): switched on or added. */
+/** The [sourceKey]s of the enabled sources; none with the news page off. */
+fun enabledSourceKeys(newsEnabled: Boolean, sources: List<NewsSource>): Set<String> =
+    if (!newsEnabled) emptySet() else sources.filter { it.enabled }.mapTo(HashSet(), ::sourceKey)
+
+/** True when an enabled source's [sourceKey] is not in [before]: switched on, added, or its address changed. */
 fun hasNewSource(sources: List<NewsSource>, before: Set<String>): Boolean =
-    sources.any { it.enabled && it.id !in before }
+    sources.any { it.enabled && sourceKey(it) !in before }
 
 /**
- * Whether the header says `offline`: the last attempt (saved in the cache, so this holds after a restart) got
- * no source to answer, or did not finish; never without an enabled source ([anyEnabled]).
+ * The enabled sources counted as known when the cache is first read (the repository loads lazily, so the
+ * settings may already hold a source switched on before): on a fresh install (no attempt yet) all of them, so a
+ * switch-off asks nothing and the first page show loads everything; otherwise those with items in [cache] whose
+ * validator, if any, was given for their current address. A source that always fails costs one extra refresh.
  */
-fun newsOffline(cache: NewsCache, anyEnabled: Boolean): Boolean =
-    anyEnabled && cache.attemptMs > 0 && cache.fetchedMs < cache.attemptMs
+fun knownAtLoad(cache: NewsCache, newsEnabled: Boolean, sources: List<NewsSource>): Set<String> {
+    if (cache.attemptMs <= 0L) return enabledSourceKeys(newsEnabled, sources)
+    if (!newsEnabled) return emptySet()
+    val withItems = cache.items.mapTo(HashSet()) { it.sourceId }
+    return sources.filter { s ->
+        if (!s.enabled || s.id !in withItems) return@filter false
+        val v = cache.validators[s.id] ?: return@filter true
+        val url = feedRequestUrl(s.url)
+        url != null && v.startsWith("$url ")
+    }.mapTo(HashSet(), ::sourceKey)
+}
+
+/**
+ * Whether the header says `offline`: the last finished refresh got no source to answer ([NewsCache.offline],
+ * saved, so it holds after a restart); never without an enabled source ([anyEnabled]).
+ */
+fun newsOffline(cache: NewsCache, anyEnabled: Boolean): Boolean = anyEnabled && cache.offline
 
 private fun utf8Length(s: String): Long {
     var n = 0L

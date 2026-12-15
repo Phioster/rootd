@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -51,7 +52,7 @@ import org.phioster.rootd.core.SourceFetch
 import org.phioster.rootd.core.SourceLogo
 import org.phioster.rootd.core.decodeFeedBytes
 import org.phioster.rootd.core.decodeNewsCache
-import org.phioster.rootd.core.enabledSourceIds
+import org.phioster.rootd.core.enabledSourceKeys
 import org.phioster.rootd.core.encodeNewsCacheWithin
 import org.phioster.rootd.core.feedCheck
 import org.phioster.rootd.core.feedRequestUrl
@@ -59,6 +60,7 @@ import org.phioster.rootd.core.feedStatus
 import org.phioster.rootd.core.feedValidator
 import org.phioster.rootd.core.foldNewsRefresh
 import org.phioster.rootd.core.hasNewSource
+import org.phioster.rootd.core.knownAtLoad
 import org.phioster.rootd.core.mergeNews
 import org.phioster.rootd.core.newsFetchPlan
 import org.phioster.rootd.core.newsOffline
@@ -67,7 +69,8 @@ import org.phioster.rootd.core.scanFeed
 import org.phioster.rootd.core.shouldRefreshNews
 
 /**
- * The news page's state (spec 7.15). [loaded] is false until `news.json` was read; [offline]: the last attempt
+ * The news page's state (spec 7.15). [loaded] is false until `news.json` was read; [loading] is true while it is
+ * read the first time, while a page show decides, and from the launch of a refresh until it ended; [offline]: the last attempt
  * (also one before a restart) got no source to answer, never without an enabled source; [logos]: the remembered logo state per source id, for
  * `fallbackFor` (Task 5).
  */
@@ -107,7 +110,8 @@ class NewsRepository(
             .build()
     }
 
-    private val mutable = MutableStateFlow(NewsState(emptyList(), 0L, loading = false, offline = false, loaded = false))
+    // `loading` from the start: the first read of the cache counts, so the page shows no empty state before it.
+    private val mutable = MutableStateFlow(NewsState(emptyList(), 0L, loading = true, offline = false, loaded = false))
     private val loadDone = CompletableDeferred<Unit>()
     /** Guards [cache] and [enabledBefore]; never held across a request. */
     private val cacheLock = Mutex()
@@ -116,11 +120,15 @@ class NewsRepository(
     private val publishLock = Mutex()
     /** At most this many sources download or are read at once: bounds the bodies held in memory. */
     private val slots = Semaphore(MAX_PARALLEL)
+    /** `[+ feed]`'s check: one at a time, never waiting behind a refresh's slots. */
+    private val checkSlot = Semaphore(1)
     private var cache = EMPTY
-    /** The enabled source ids at the last [sourcesChanged] (or at load); one outside it is new. */
+    /** The enabled sources' keys ([sourceKey]) at the last [sourcesChanged], or [knownAtLoad]; one outside is new. */
     private var enabledBefore: Set<String> = emptySet()
     private val running = AtomicBoolean(false)
     private val refreshAfterRun = AtomicBoolean(false)
+    /** Page shows still deciding whether a refresh is due; `loading` stays true meanwhile. */
+    private val deciding = AtomicInteger(0)
 
     val state: StateFlow<NewsState> by lazy {
         scope.launch(Dispatchers.IO) { load() }
@@ -134,11 +142,19 @@ class NewsRepository(
     fun pageShown(safeStart: Boolean) {
         state
         if (safeStart) return
+        deciding.incrementAndGet()
+        updateLoading()
         scope.launch(Dispatchers.Default) {
-            guarded("page show") {
-                loadDone.await()
-                val due = cacheLock.withLock { shouldRefreshNews(cache.attemptMs, System.currentTimeMillis()) }
-                if (due) launchRefresh(force = false)
+            try {
+                guarded("page show") {
+                    loadDone.await()
+                    val due = cacheLock.withLock { shouldRefreshNews(cache.attemptMs, System.currentTimeMillis()) }
+                    // A due refresh takes the gate (and `loading`) before this decision ends.
+                    if (due) launchRefresh(force = false)
+                }
+            } finally {
+                deciding.decrementAndGet()
+                updateLoading()
             }
         }
     }
@@ -158,10 +174,11 @@ class NewsRepository(
         scope.launch(Dispatchers.Default) {
             guarded("re-merge") {
                 loadDone.await()
-                val s = settings()
                 val isNew = cacheLock.withLock {
+                    // Read inside the lock: two quick calls apply their settings in the order they were read.
+                    val s = settings()
                     cache = cache.copy(items = mergeNews(cache.items, emptyMap(), s.newsSources, System.currentTimeMillis()))
-                    val enabled = enabledSourceIds(s.newsEnabled, s.newsSources)
+                    val enabled = enabledSourceKeys(s.newsEnabled, s.newsSources)
                     val isNew = s.newsEnabled && hasNewSource(s.newsSources, enabledBefore)
                     enabledBefore = enabled
                     isNew
@@ -200,7 +217,7 @@ class NewsRepository(
     suspend fun check(url: String): FeedCheck {
         val target = feedRequestUrl(url) ?: return FeedCheck.BAD_ADDRESS
         return try {
-            val got = withTimeoutOrNull(BUDGET_MS) { slots.withPermit { download(FeedRequest("check", target, null)) } }
+            val got = withTimeoutOrNull(BUDGET_MS) { checkSlot.withPermit { download(FeedRequest("check", target, null)) } }
             val body = got as? Download.Body
             withContext(Dispatchers.Default) {
                 val text = body?.let { decodeAndDrop(it) }
@@ -237,7 +254,7 @@ class NewsRepository(
         // While one runs, a request from sourcesChanged is kept in refreshAfterRun and runs after it.
         if (!running.compareAndSet(false, true)) return
         refreshAfterRun.set(false)
-        if (force) mutable.update { it.copy(loading = true) }
+        mutable.update { it.copy(loading = true) }
         scope.launch(Dispatchers.IO) {
             try {
                 loadDone.await()
@@ -247,8 +264,8 @@ class NewsRepository(
             } catch (t: Throwable) {
                 Log.w(TAG, "news refresh failed", t)
             } finally {
-                mutable.update { it.copy(loading = false) }
                 running.set(false)
+                updateLoading()
                 try {
                     if (refreshAfterRun.getAndSet(false)) launchRefresh(force = true)
                 } catch (t: Throwable) {
@@ -400,7 +417,8 @@ class NewsRepository(
         }
         cacheLock.withLock {
             cache = loaded
-            enabledBefore = runCatching { settings().let { enabledSourceIds(it.newsEnabled, it.newsSources) } }
+            // Not simply the current settings: a source switched on before this first read would never count as new.
+            enabledBefore = runCatching { settings().let { knownAtLoad(loaded, it.newsEnabled, it.newsSources) } }
                 .getOrDefault(emptySet())
         }
         loadDone.complete(Unit)
@@ -412,6 +430,12 @@ class NewsRepository(
             Log.w(TAG, "news state failed", t)
             mutable.update { it.copy(loaded = true) }
         }
+        updateLoading()
+    }
+
+    /** `loading` = the first read is not done, a page show is deciding, or a refresh runs. */
+    private fun updateLoading() {
+        mutable.update { it.copy(loading = !loadDone.isCompleted || deciding.get() > 0 || running.get()) }
     }
 
     /** A file over the size limit, or one that decodes to nothing, is deleted so it cannot fail at every start. */

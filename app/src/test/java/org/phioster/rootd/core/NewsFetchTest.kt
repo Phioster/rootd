@@ -351,40 +351,104 @@ class NewsFetchTest {
 
     // --- new sources ---
 
-    @Test fun enabledIds() {
-        assertEquals(setOf("a"), enabledSourceIds(true, listOf(src("a"), src("b", enabled = false))))
-        assertEquals(emptySet<String>(), enabledSourceIds(false, listOf(src("a"))))
+    private fun key(s: NewsSource) = sourceKey(s)
+
+    @Test fun keyIsIdAndRequestAddress() {
+        assertEquals("a https://a.example/feed", sourceKey(src("a")))
+        assertEquals("a https://a.example/feed", sourceKey(src("a", url = "http://a.example/feed")))
+    }
+
+    @Test fun enabledKeys() {
+        assertEquals(setOf(key(src("a"))), enabledSourceKeys(true, listOf(src("a"), src("b", enabled = false))))
+        assertEquals(emptySet<String>(), enabledSourceKeys(false, listOf(src("a"))))
     }
 
     @Test fun onlyASwitchOffIsNotNew() =
-        assertFalse(hasNewSource(listOf(src("a"), src("b", enabled = false)), setOf("a", "b")))
+        assertFalse(hasNewSource(listOf(src("a"), src("b", enabled = false)), setOf(key(src("a")), key(src("b")))))
 
     @Test fun anEnabledSourceNotKnownIsNew() {
-        assertTrue(hasNewSource(listOf(src("a"), src("b")), setOf("a")))
-        assertFalse(hasNewSource(listOf(src("a"), src("b", enabled = false)), setOf("a")))
-        assertFalse(hasNewSource(listOf(src("a")), setOf("a", "x")))
+        assertTrue(hasNewSource(listOf(src("a"), src("b")), setOf(key(src("a")))))
+        assertFalse(hasNewSource(listOf(src("a"), src("b", enabled = false)), setOf(key(src("a")))))
+        assertFalse(hasNewSource(listOf(src("a")), setOf(key(src("a")), "x https://x.example/")))
         assertFalse(hasNewSource(emptyList(), emptySet<String>()))
+    }
+
+    @Test fun aChangedAddressIsNew() =
+        assertTrue(hasNewSource(listOf(src("a", url = "https://moved.example/feed")), setOf(key(src("a")))))
+
+    @Test fun atLoadOnAFreshInstallEveryEnabledSourceIsKnown() {
+        // Nothing was ever attempted: the first page show loads everything, a switch-off asks nothing.
+        val sources = listOf(src("a"), src("b"))
+        assertEquals(enabledSourceKeys(true, sources), knownAtLoad(cache(), true, sources))
+    }
+
+    @Test fun atLoadOnlySourcesWithItemsAreKnown() {
+        // Switched on (or added) before the page was shown in this process: it has no items, so it is new.
+        val a = src("a"); val b = src("b")
+        val c = cache(listOf(item(a, "x"))).copy(attemptMs = now)
+        val known = knownAtLoad(c, true, listOf(a, b))
+        assertEquals(setOf(key(a)), known)
+        assertTrue(hasNewSource(listOf(a, b), known))
+    }
+
+    @Test fun atLoadAValidatorOfAnotherAddressMakesTheSourceNew() {
+        val a = src("a", url = "https://moved.example/feed")
+        val c = cache(listOf(item(a, "x")), mapOf("a" to "https://a.example/feed etag:1")).copy(attemptMs = now)
+        assertTrue(knownAtLoad(c, true, listOf(a)).isEmpty())
+        val same = cache(listOf(item(a, "x")), mapOf("a" to "https://moved.example/feed etag:1")).copy(attemptMs = now)
+        assertEquals(setOf(key(a)), knownAtLoad(same, true, listOf(a)))
     }
 
     // --- offline ---
 
-    @Test fun offlineWhenTheLastAttemptGotNothing() {
-        assertTrue(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap()), anyEnabled = true))
-        assertTrue(newsOffline(NewsCache(0L, now, emptyList(), emptyMap()), anyEnabled = true))
-        assertFalse(newsOffline(NewsCache(now + 1, now, emptyList(), emptyMap()), anyEnabled = true))
-        assertFalse(newsOffline(NewsCache(now, now, emptyList(), emptyMap()), anyEnabled = true))
-        assertFalse(newsOffline(NewsCache(0L, 0L, emptyList(), emptyMap()), anyEnabled = true))
+    @Test fun offlineIsTheSavedOutcome() {
+        assertTrue(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap(), offline = true), anyEnabled = true))
+        assertFalse(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap(), offline = false), anyEnabled = true))
     }
 
-    @Test fun neverOfflineWithoutEnabledSource() =
-        assertFalse(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap()), anyEnabled = false))
+    @Test fun anUnfinishedAttemptIsNotOffline() =
+        // The attempt start was saved, the process died: the last finished outcome still holds.
+        assertFalse(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap()), anyEnabled = true))
 
-    @Test fun offlineSurvivesTheFile() {
+    @Test fun neverOfflineWithoutEnabledSource() =
+        assertFalse(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap(), offline = true), anyEnabled = false))
+
+    @Test fun foldSetsOffline() {
         val a = src("a")
         val r = foldNewsRefresh(cache(fetchedMs = now - day), listOf(a), mapOf("a" to SourceFetch.Failed), now, now + 1000)
-        assertTrue(newsOffline(decodeNewsCache(encodeNewsCache(r.cache)), anyEnabled = true))
+        assertTrue(r.cache.offline)
         val ok = foldNewsRefresh(r.cache, listOf(a), mapOf("a" to SourceFetch.Read(feed("x"), null)), now + 2000, now + 3000)
-        assertFalse(newsOffline(decodeNewsCache(encodeNewsCache(ok.cache)), anyEnabled = true))
+        assertFalse(ok.cache.offline)
+    }
+
+    @Test fun offlineSurvivesTheFile() {
+        val c = NewsCache(now - day, now, emptyList(), emptyMap(), offline = true)
+        assertTrue(decodeNewsCache(encodeNewsCache(c)).offline)
+        assertFalse(decodeNewsCache(encodeNewsCache(c.copy(offline = false))).offline)
+    }
+
+    @Test fun oldCacheWithoutTheFieldIsNotOffline() {
+        val old = """{"v":1,"fetchedMs":1,"attemptMs":2,"items":[],"validators":{},"logos":{},"seen":{}}"""
+        val c = decodeNewsCache(old)
+        assertEquals(2L, c.attemptMs)
+        assertFalse(c.offline)
+        assertFalse(decodeNewsCache(old.replace("\"v\":1,", "\"v\":1,\"offline\":\"yes\",")).offline)
+    }
+
+    @Test fun attemptStartKeepsTheOldOutcome() {
+        val c = NewsCache(now - day, now - hour, emptyList(), emptyMap(), offline = true)
+        assertTrue(c.copy(attemptMs = now).offline)
+    }
+
+    // --- validator length ---
+
+    @Test fun validatorLongerThanTheCacheKeepsIsNotStored() {
+        val url = "https://a.example/" + "p".repeat(1900)
+        assertNull(feedValidator(url, "e".repeat(200), null))
+        val fits = feedValidator(url, "e".repeat(100), null)!!
+        assertTrue(fits.length <= NEWS_MAX_STORED_TEXT)
+        val c = cache(validators = mapOf("a" to fits))
+        assertEquals(fits, decodeNewsCache(encodeNewsCache(c)).validators["a"])
     }
 
     // --- cache size ---
