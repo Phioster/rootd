@@ -110,7 +110,7 @@ for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB" "$IDN" "$IDR"; do echo '{}' > "$P_AL
 } > "$HOME/.claude-sessions"
 printf '[{"sessionId":"%s","id":"00000003","cwd":"%s","kind":"background","state":"blocked","name":"Live Name"},
 {"sessionId":"bbbbbbbb-0000-0000-0000-000000000009","pid":1,"cwd":"%s","kind":"interactive","status":"idle","name":"other"},
-{"sessionId":"%s","pid":2,"cwd":"%s","kind":"interactive","status":"blocked","name":""},
+{"sessionId":"%s","pid":2,"cwd":"%s","kind":"interactive","status":"waiting","waitingFor":"permission prompt","name":""},
 {"sessionId":"%s","id":"1000000d","cwd":"%s","kind":"background","state":"working","name":"Live D"},
 42, null, "x"]\n' "$ID3" "$HOME/named" "$HOME/proj" "$IDB" "$HOME/alpha" "$IDR" "$HOME/alpha" > "$HOME/agents.json"
 cp "$HOME/agents.json" "$T/agents.orig"
@@ -121,9 +121,9 @@ printf '[{"sessionId":"%s","id":"00000006","kind":"background","state":"stopped"
 # --- list ---
 L=$(run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" ""); rc=$?
 [ $rc = 0 ] && ok "list exits 0 (non-objects in agents, empty folder argument)" || bad "list exits 0" "rc=$rc"
-# Pinned output (0.4.0 gives these bytes for these inputs; HOME written as @H). Fills the title cache.
+# Pinned output (0.4.0's bytes plus `idle` from 0.5.0; HOME written as @H). Fills the title cache.
 GOLDEN=$(cat <<'GOLDEN_END'
-{"v":1,"agents":true,"items":[{"key":"s:00000001-aaaa-0000-0000-000000000001","kind":"session","id":"00000001-aaaa-0000-0000-000000000001","title":"Alpha fallback","dir":"@H/alpha","last":1700000000,"running":false,"wait":false,"bg":false,"alias":"Title From App"},{"key":"s:00000002-aaaa-0000-0000-000000000002","kind":"session","id":"00000002-aaaa-0000-0000-000000000002","title":"Say \"hi\" \\ back $(touch pwned) `id` 🦊 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","dir":"@H","last":0,"running":false,"wait":false,"bg":false},{"key":"s:0000000b-aaaa-0000-0000-00000000000b","kind":"session","id":"0000000b-aaaa-0000-0000-00000000000b","title":"a|b","dir":"@H/alpha","last":1700000600,"running":true,"wait":true,"bg":false},{"key":"s:00000008-aaaa-0000-0000-000000000008","kind":"session","id":"00000008-aaaa-0000-0000-000000000008","title":"Beta","dir":"@H/beta","last":1700000500,"running":false,"wait":false,"bg":false},{"key":"s:1000000c-bbbb-0000-0000-00000000001c","kind":"session","id":"1000000c-bbbb-0000-0000-00000000001c","title":"Own Title C","dir":"@H/alpha","last":1700000600,"running":false,"wait":false,"bg":false},{"key":"s:1000000d-bbbb-0000-0000-00000000001d","kind":"session","id":"1000000d-bbbb-0000-0000-00000000001d","title":"Live D","dir":"@H/alpha","last":1700000600,"running":true,"wait":false,"bg":true,"alias":"Own Title D"},{"key":"s:00000003-aaaa-0000-0000-000000000003","kind":"session","id":"00000003-aaaa-0000-0000-000000000003","title":"Comma, name","dir":"@H/named","last":1700000300,"running":true,"wait":true,"bg":true,"alias":"Live Name"},{"key":"p:@H/proj","kind":"project","id":"00000004-aaaa-0000-0000-000000000004","title":"proj","dir":"@H/proj","last":1700000200,"running":true,"wait":false,"bg":false},{"key":"p:@H/empty","kind":"project","id":"","title":"empty","dir":"@H/empty","last":0,"running":false,"wait":false,"bg":false}]}
+{"v":1,"agents":true,"items":[{"key":"s:00000001-aaaa-0000-0000-000000000001","kind":"session","id":"00000001-aaaa-0000-0000-000000000001","title":"Alpha fallback","dir":"@H/alpha","last":1700000000,"running":false,"wait":false,"bg":false,"idle":false,"alias":"Title From App"},{"key":"s:00000002-aaaa-0000-0000-000000000002","kind":"session","id":"00000002-aaaa-0000-0000-000000000002","title":"Say \"hi\" \\ back $(touch pwned) `id` 🦊 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","dir":"@H","last":0,"running":false,"wait":false,"bg":false,"idle":false},{"key":"s:0000000b-aaaa-0000-0000-00000000000b","kind":"session","id":"0000000b-aaaa-0000-0000-00000000000b","title":"a|b","dir":"@H/alpha","last":1700000600,"running":true,"wait":true,"bg":false,"idle":false},{"key":"s:00000008-aaaa-0000-0000-000000000008","kind":"session","id":"00000008-aaaa-0000-0000-000000000008","title":"Beta","dir":"@H/beta","last":1700000500,"running":false,"wait":false,"bg":false,"idle":false},{"key":"s:1000000c-bbbb-0000-0000-00000000001c","kind":"session","id":"1000000c-bbbb-0000-0000-00000000001c","title":"Own Title C","dir":"@H/alpha","last":1700000600,"running":false,"wait":false,"bg":false,"idle":false},{"key":"s:1000000d-bbbb-0000-0000-00000000001d","kind":"session","id":"1000000d-bbbb-0000-0000-00000000001d","title":"Live D","dir":"@H/alpha","last":1700000600,"running":true,"wait":false,"bg":true,"idle":false,"alias":"Own Title D"},{"key":"s:00000003-aaaa-0000-0000-000000000003","kind":"session","id":"00000003-aaaa-0000-0000-000000000003","title":"Comma, name","dir":"@H/named","last":1700000300,"running":true,"wait":true,"bg":true,"idle":false,"alias":"Live Name"},{"key":"p:@H/proj","kind":"project","id":"00000004-aaaa-0000-0000-000000000004","title":"proj","dir":"@H/proj","last":1700000200,"running":true,"wait":false,"bg":false,"idle":true},{"key":"p:@H/empty","kind":"project","id":"","title":"empty","dir":"@H/empty","last":0,"running":false,"wait":false,"bg":false,"idle":false}]}
 GOLDEN_END
 )
 [ "${L//"$HOME"/@H}" = "$GOLDEN" ] && ok "list output byte-identical to the pinned document" || bad "list output pinned" "${L//"$HOME"/@H}"
@@ -136,7 +136,7 @@ check "hostile title byte-identical" "$L" --arg id "$ID2" --arg t "$HOSTILE" '.i
 check "active session: map name beats the live name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .title == "Comma, name"'
 check "active session with empty agents name keeps its title" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .title == "a|b"'
 check "blocked background session waits (state)" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .wait == true and .running == true'
-check "blocked interactive session waits (status)" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .wait == true'
+check "interactive session with an open question waits (status waiting)" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .wait == true'
 check "idle project does not wait, keeps its folder title" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .wait == false and .title == "proj"'
 check "inactive session does not wait" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .wait == false'
 check "name with | parsed from the right" "$L" --arg id "$IDB" --arg d "$HOME/alpha" '.items[] | select(.id == $id) | .title == "a|b" and .dir == $d'
@@ -150,7 +150,7 @@ check "project running by cwd" "$L" --arg d "$HOME/proj" '.items[] | select(.key
 check "folder with named session: no project row" "$L" --arg d "$HOME/named" '[.items[] | select(.key == "p:"+$d)] | length == 0'
 check "pinned folder without history" "$L" --arg d "$HOME/empty" '.items[] | select(.key == "p:"+$d) | .id == "" and .last == 0 and .running == false'
 check "missing pinned folder skipped" "$L" --arg d "$HOME/missing" '[.items[] | select(.dir == $d)] | length == 0'
-check "every item has all fields (alias optional)" "$L" '[.items[] | (keys - ["alias"] == ["bg","dir","id","key","kind","last","running","title","wait"])] | all'
+check "every item has all fields (alias optional)" "$L" '[.items[] | (keys - ["alias"] == ["bg","dir","id","idle","key","kind","last","running","title","wait"])] | all'
 # bg: the active entry (for a project: every active entry in its folder, and exactly one) runs in the background
 check "bg: background session" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .bg == true'
 check "bg: interactive session is not" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .bg == false'
@@ -207,6 +207,22 @@ L=$(run list "$HOME/proj")
 check "whitespace-only live name keeps the title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Alpha fallback" and .alias == "Title From App" and .running == true'
 check "project: waits if any session in its folder waits" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .running == true and .wait == true'
 check "bg: project with two active sessions (one background) is not" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .bg == false'
+
+# wait/idle (owner decision 2026-12-15): `wait` only for a real question (status "waiting"), or a blocked session
+# whose process is gone (state "blocked", no status); a finished turn (blocked + idle) is `idle`, not waiting.
+wi() { # wi <name> <entries json for $HOME/proj> <jq test on the project item>
+  jq --arg d "$HOME/proj" --argjson e "$2" '[.[] | objects | select(.cwd != $d)] + ($e | map(. + {cwd: $d}))' \
+    "$T/agents.orig" > "$HOME/agents.json"
+  check "$1" "$(run list "$HOME/proj")" --arg d "$HOME/proj" ".items[] | select(.key == \"p:\"+\$d) | $3"; }
+wi "background blocked+idle: not waiting, idle" '[{"sessionId":"e1","kind":"background","state":"blocked","status":"idle"}]' '.wait == false and .idle == true and .running == true'
+wi "background blocked+waiting (permission prompt): waits" '[{"sessionId":"e1","kind":"background","state":"blocked","status":"waiting","waitingFor":"permission prompt"}]' '.wait == true and .idle == false'
+wi "interactive status waiting, no state: waits" '[{"sessionId":"e1","kind":"interactive","status":"waiting","waitingFor":"input needed"}]' '.wait == true and .idle == false'
+wi "background blocked, no live status: waits" '[{"sessionId":"e1","kind":"background","state":"blocked"}]' '.wait == true and .idle == false'
+wi "background working+busy: running, not idle" '[{"sessionId":"e1","kind":"background","state":"working","status":"busy"}]' '.wait == false and .idle == false and .running == true'
+wi "background done+idle: idle" '[{"sessionId":"e1","kind":"background","state":"done","status":"idle"}]' '.wait == false and .idle == true'
+wi "blocked+busy is not waiting" '[{"sessionId":"e1","kind":"background","state":"blocked","status":"busy"}]' '.wait == false and .idle == false'
+wi "two sessions, one idle one waiting: waits, not idle" '[{"sessionId":"e1","kind":"background","state":"done","status":"idle"},{"sessionId":"e2","kind":"interactive","status":"waiting","waitingFor":"dialog open"}]' '.wait == true and .idle == false'
+wi "no active session: not idle" '[]' '.idle == false and .running == false'
 jq --arg d "$HOME/proj" '[.[] | objects | select(.cwd != $d)] + [{"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background"}]' \
   "$T/agents.orig" > "$HOME/agents.json"
 L=$(run list "$HOME/proj")

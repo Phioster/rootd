@@ -32,7 +32,7 @@ obwohl die Zeile schon drinsteht, ist genau das der Grund. Termux nie „Beenden
 beendet alle laufenden Claude-Sitzungen.
 
 `list` gibt `{"v":1,"agents":true|false,"items":[…]}` aus, je Eintrag
-`{key,kind,id,title,dir,last,running,wait,bg}` und wahlweise `alias`. `title` einer Sitzung ist der
+`{key,kind,id,title,dir,last,running,wait,bg,idle}` und wahlweise `alias`. `title` einer Sitzung ist der
 Name aus `~/.claude-sessions` (Leerzeichen und Tabs an den Enden abgeschnitten), sonst (Name leer oder nur
 Leerzeichen) bei einer aktiven Sitzung der Name,
 den `claude agents --json` meldet (wie in der Claude-App; leer zählt nicht), sonst der eigene Titel aus
@@ -40,8 +40,12 @@ den `claude agents --json` meldet (wie in der Claude-App; leer zählt nicht), so
 bestehender: dann `claude`); `new` schneidet den Namen genauso zu. `alias` ist der andere bekannte
 Name, wenn er vom gezeigten Titel abweicht: zuerst der Name aus der Claude-App, sonst der Titel aus
 `claude-titel` (damit der Filter in RootD die Sitzung auch unter ihm findet). `running`: die Sitzung ist aktiv, bei einer
-Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf den Besitzer
-(`state`/`status` = `blocked`). `bg`: genau eine Sitzung ist aktiv (bei einer
+Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf den Besitzer, also
+`status` = `waiting` (eine Rückfrage, Erlaubnis oder ein Dialog ist offen; dazu `waitingFor`), oder
+`state` = `blocked` ohne `status` (der Prozess ist weg). `blocked` mit `status` `idle` oder `busy` wartet nicht
+(Entscheidung des Besitzers 2026-12-15). `idle`: aktiv, keine wartet, und jede hat ihren Zug beendet (`status`
+`idle`, oder ohne `status` mit `state` `done`); RootD zeigt dann `idle` statt `running` und zählt sie auf der
+Kachel nicht mit (ein älteres Skript ohne `idle` heißt für RootD: wie bisher). `bg`: genau eine Sitzung ist aktiv (bei einer
 Projektzeile: genau eine in ihrem Ordner), und sie läuft im Hintergrund – nur dann bietet RootD `[stop]` an
 (ein älteres Skript ohne `bg` heißt für RootD: kein `[stop]`). `agents:false` heißt: `claude agents --json` hat
 nicht geantwortet, ob etwas läuft, ist unbekannt.

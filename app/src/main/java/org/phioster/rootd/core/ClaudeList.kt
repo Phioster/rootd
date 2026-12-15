@@ -23,6 +23,11 @@ data class ClaudeEntry(
     val alias: String = "",
     /** Its one active session runs in the background (`bg`; missing = false): only then may `[stop]` end it. */
     val background: Boolean = false,
+    /**
+     * Active, but every session of it has finished its turn and nothing waits (`idle`; missing = false: an old
+     * script, shown as before). Shown `idle` (dim) and not counted as running on the tile.
+     */
+    val idle: Boolean = false,
 )
 
 /** [agentsKnown] false: the script could not tell what runs, so every `running` is unknown (and false). */
@@ -48,6 +53,7 @@ private fun decodeEntry(o: JSONObject): ClaudeEntry? {
         waiting = o.opt("wait") as? Boolean ?: false,
         alias = o.str("alias") ?: "",
         background = o.opt("bg") as? Boolean ?: false,
+        idle = o.opt("idle") as? Boolean ?: false,
     )
 }
 
@@ -63,7 +69,7 @@ fun decodeClaudeList(text: String?): ClaudeListDoc? {
 }
 
 /** Cached lists never claim `running`, `waiting` or `background` (Review Focus 3). */
-fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> = map { it.copy(running = false, waiting = false, background = false) }
+fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> = map { it.copy(running = false, waiting = false, background = false, idle = false) }
 
 private val byRecent = compareByDescending<ClaudeEntry> { it.lastUsed }.thenBy { it.title }
 
@@ -96,9 +102,10 @@ fun claudeFilter(entries: List<ClaudeEntry>, query: String): List<ClaudeEntry> {
     }
 }
 
-/** "waiting" | "running" | "pinned" | "new" | relative time | "" */
+/** "waiting" | "idle" | "running" | "pinned" | "new" | relative time | "" */
 fun claudeTag(entry: ClaudeEntry, pins: List<String>, nowSeconds: Long): String = when {
     entry.waiting -> "waiting"
+    entry.running && entry.idle -> "idle"
     entry.running -> "running"
     entry.key in pins -> "pinned"
     !entry.canStartInBackground() -> "new"

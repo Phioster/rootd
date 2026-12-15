@@ -63,7 +63,8 @@ fun claudeFix(problem: ClaudeProblem): ClaudeFix? = when (problem) {
 /** The tile's value; running sessions are counted only from a list received in this process. */
 fun claudeTileValue(entries: List<ClaudeEntry>, fresh: Boolean, problem: ClaudeProblem?, agentsKnown: Boolean): String =
     claudeTileText(
-        if (fresh) entries.count { it.running || it.waiting } else 0, problem, agentsKnown,
+        // A session that finished its turn (idle) is not counted as running.
+        if (fresh) entries.count { it.waiting || (it.running && !it.idle) } else 0, problem, agentsKnown,
         waitingCount = if (fresh) entries.count { it.waiting } else 0,
     )
 

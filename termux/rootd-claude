@@ -1,7 +1,9 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # rootd-claude: Claude sessions for the RootD launcher.
 #   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
-#                               {key,kind,id,title,dir,last,running,wait,bg[,alias]}
+#                               {key,kind,id,title,dir,last,running,wait,bg,idle[,alias]}
+#                               wait: a session waits for the owner (status "waiting", or "blocked" with no live
+#                               process); idle: active, none waits, none is busy or working (finished its turn)
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions
@@ -145,7 +147,9 @@ cmd_list() {
     args+=(p "$id" "$(basename -- "$d")" "$d" "$n" "")
   done
   # The active entries of an item: by session id, or every one whose cwd is a project's folder. `running`:
-  # any is active; `wait`: any waits for the owner (state/status "blocked"); `bg`: exactly one is active and it
+  # any is active; `wait`: any waits for the owner (status "waiting": a question, permission or dialog is open; or
+  # state "blocked" without a live status: its process is gone); `idle`: active, none waits and every one has
+  # finished its turn (status "idle", or no status and state "done"); `bg`: exactly one is active and it
   # runs in the background (what `stop` may end). A session's title: the map's name (the owner's own list)
   # (trimmed) unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
   # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
@@ -156,8 +160,10 @@ cmd_list() {
       else {key:("p:"+.[3]),kind:"project",id:.[1],title:.[2],dir:.[3],last:(.[4] | tonumber)} end]
     | {v:1,agents:$k,items:map(. as $i
     | [$a[] | select(if $i.kind == "session" then .sessionId == $i.id else .cwd == $i.dir end)] as $es
-    | . + {running: ($es | length > 0), wait: any($es[]; .state == "blocked" or .status == "blocked"),
-           bg: (($es | length) == 1 and $es[0].kind == "background")}
+    | any($es[]; .status == "waiting" or (.state == "blocked" and .status == null)) as $w
+    | . + {running: ($es | length > 0), wait: $w,
+           bg: (($es | length) == 1 and $es[0].kind == "background"),
+           idle: (($es | length > 0) and ($w | not) and all($es[]; .status == "idle" or (.status == null and .state == "done")))}
     | ((if $i.kind == "session" then ($es[0].name? // "") else "" end)
         | if type == "string" and test("\\S") then . else "" end) as $live
     | ((.map? // "") | if type == "string" then . else "" end) as $m

@@ -186,6 +186,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 - [ ] `:c` und `:claude` in der Befehlszeile öffnen dieselbe Liste, die Befehlszeile ist danach leer.
 - [ ] Einträge heißen wie in der eigenen Liste: „Akahana Anime-Opening (alt)“, „973 the human“ und „RootD Launcher“ stehen so in der Liste (nicht „Anime opening“, „973-the-human“, „Nothing widget builder“), auch wenn sie laufen. Unter `[all N]` findet der Filter sie auch unter dem Namen aus der Claude-App.
 - [ ] Eine wartende Sitzung zeigt `waiting` (Akzentfarbe) und steht ganz oben, vor den anderen laufenden; die Kachel zeigt `1 wait`.
+- [ ] (Erst `bash ~/rootd/termux/install.sh` noch einmal ausführen: neues Skript.) Eine fertige Hintergrund-Sitzung (Zug beendet, keine Frage offen) zeigt `idle` (blass) und zählt auf der Kachel nicht als `run`; erst eine echte Rückfrage (Erlaubnis, Eingabe) zeigt `waiting` und `1 wait`.
 - [ ] Eine laufende Sitzung zeigt den aktuellen Namen aus Claude (z. B. „Dead Drop App“, in der Claude-App umbenannt in „flipper zero handy funktionen“: die Zeile zeigt „flipper zero handy funktionen“).
 - [ ] Ein angeheftetes Projekt (z. B. Sanctumd), in dessen Ordner mehrere Sitzungen laufen: die Zeile zeigt `running`, und `waiting`, sobald irgendeine davon wartet (nicht nur die erste).
 - [ ] Liste ein, zwei Minuten offen lassen: die Zeitangaben laufen mit (aus `now` wird `1m`, aus `59m` wird `1h`), ohne dass man die Liste neu öffnet.
