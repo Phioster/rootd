@@ -50,6 +50,7 @@ Es ist ein Werkzeug für ein Gerät und eine Person. Keine Veröffentlichung gep
   keine Sicherung/Wiederherstellung des Layouts, kein Tablet-/Querformat-Layout. [V]
 - Später, nicht jetzt [P]: Sprünge in einzelne App-Bereiche (Deeplinks), Jarvis als
   Assistent. Der Aufbau soll das nicht verbauen, aber nichts dafür vorbereiten.
+  (Die Sprünge kommen mit 0.5.0, siehe 7.17.)
 - Keine Play-Store- oder F-Droid-Veröffentlichung. [V]
 - Kein eigener Abruf von Sanctumd-Daten; das machen die Sanctumd-Widgets. [V]
 
@@ -142,6 +143,10 @@ Mono-Schrift. Akku `37 %` (`37 % +` beim Laden, unbekannt `-- %`); RAM bleibt de
 Speicher zeigt jetzt den freien Platz in GB wie die Systemeinstellungen (Bytes / 1 000 000 000; ab 10 ganze Zahl,
 darunter eine Stelle, beides abgerundet; unter 0,1 `0`; unbekannt `-- gb`), Beschriftung weiter `storage`.
 
+**Nachtrag 0.5.0 (entschieden 2026-12-15) [P]:** Eine Kachel kann ein Ziel sein (Chat, Playlist, Link, Datei,
+Ordner): oben die Herkunft, darunter der Name, ein Tipp öffnet es. Höchstens 6, frei zwischen den vorhandenen
+Kacheln; diese bleiben unverändert. Regeln in 7.17.
+
 ### 7.3 Fremde Widgets
 
 Standardweg über Androids Widget-Host. Bearbeiten-Modus per langem Druck auf eine freie
@@ -184,6 +189,11 @@ Ziehen bewegen dieselbe Position. Die Symbole werden nach dem Start im Hintergru
 Ein Eingabefeld über dem unteren Rand. Tippen zeigt passende Apps direkt darüber, Enter
 startet den obersten Treffer. Kein Treffer: Enter öffnet die Websuche im Standardbrowser.
 Keine eigene Befehlssprache in Version 1. [V]
+
+**Nachtrag 0.5.0 (entschieden 2026-12-15) [P]:** Die Treffer mischen Apps mit Zielen (Verknüpfungen der Apps,
+Links, Dateien, Ordner, Kontakte); rechts steht klein, was ein Treffer ist. `:` allein zeigt die Befehle.
+App-Treffer, ihre Reihenfolge und die Websuche ohne Treffer bleiben, wie sie sind. Rangfolge, Befehlstabelle
+und alle Regeln in 7.17.
 
 ### 7.6 Claude-Bereich
 
@@ -345,6 +355,7 @@ Philip will die Einstellungen nicht mehr als eine lange Liste. Vorlage: `~/downl
   rollt so ins Bild, dass seine Kopfzeile oben sichtbar ist.
 - Der Inhalt der Bereiche bleibt, was er heute ist; `home` enthält die Zeile zu Seiten/Elementen und
   `[reset home layout]`. Neue Einstellungen kommen als weitere Zeile oder in einen bestehenden Bereich.
+- Nachtrag 0.5.0: neuer Bereich `shortcuts` nach `dock` (Stand rechts `none` / `4 own`); Inhalt in 7.17.
 - Verworfen: Reiter oben (sechs und mehr Namen passen in der Schrift nicht nebeneinander, man müsste seitlich
   wischen); eigene Unterseiten je Bereich (ein Tipp mehr hin und einer zurück).
 
@@ -474,6 +485,366 @@ Kategorien der Feeds werden nicht gelesen; Werbung ohne Kennzeichnung im Titel e
 
 Ein Doppeltipp auf eine freie Stelle einer Startseite sperrt das Handy und schaltet das Display aus, so dass Fingerabdruck und Gesichtserkennung danach entsperren (Bedienungshilfe-Dienst „RootD lock“ mit `GLOBAL_ACTION_LOCK_SCREEN`, nicht `lockNow`, das die PIN erzwingt; keine neue Berechtigung). Der Dienst verlangt nichts: keinen Fensterinhalt, keine Gesten, keine Tasten, keine Ereignisse. Er wird nur zum Sperren benutzt, hält keinen Zustand, und RootD hängt nie von ihm ab (sicherer Start und Absturz-Rückfall bleiben unberührt). Gehört wird nur auf der freien Fläche (derselbe Tipp-Erkenner wie der lange Druck, mit denselben Sperren): nicht auf Widgets, Kacheln mit eigener Funktion (die RAM-Kachel hat keine und zählt wie die freie Fläche), Dock und Befehlszeile, nicht im Bearbeiten-Modus, nicht bei offenem Homemenü, `[from dock]`-Feld, Drawer, Einstellungen oder Claude-Bereich, nicht auf der Nachrichtenseite. Keine dieser Sperren darf beim ersten Tipp gelten und auch nicht beim Loslassen des zweiten (ein Tipp im Bearbeiten-Modus kann ihn selbst beenden: dann endet nur der Modus). Scheitert das Sperren, meldet die Befehlszeile `lock failed`. Ist der Dienst nicht eingeschaltet, öffnet der Doppeltipp die Bedienungshilfen von Android, ohne Rückfrage (7.13); danach sperrt der nächste Doppeltipp. Schalter `double tap locks` im Bereich `home` der Einstellungen, an ab Werk; aus heißt: der Doppeltipp tut nichts.
 
+**Nachtrag 0.5.0 (entschieden 2026-12-15) [P]:** Derselbe Dienst löst jetzt auch auf Befehl des Besitzers drei Dinge aus: `:lock` (sperren, wie der Doppeltipp), `:shot` (Androids Bildschirmfoto, `GLOBAL_ACTION_TAKE_SCREENSHOT`) und `:power` (Ausschalt-Menü, `GLOBAL_ACTION_POWER_DIALOG`); siehe 7.17. Alle drei sind Auslöser ohne Rückgabe: Das Bildschirmfoto macht und speichert Android, RootD bekommt es nie zu sehen (benutzt wird nicht `takeScreenshot()`, das dem Dienst das Bild gäbe und eine eigene Freigabe bräuchte). Der Dienst verlangt weiter nichts: keinen Fensterinhalt, keine Gesten, keine Tasten, keine Ereignisse, keine Bildschirmfoto-Freigabe. Die Beschreibung, die Android beim Einschalten zeigt, sagt das jetzt ehrlich: „Lets RootD lock the phone (double tap, :lock), take a screenshot (:shot) and open the power menu (:power) when you ask for it. RootD does not read the screen.“ Name („RootD lock“) und Klasse des Dienstes bleiben, damit er eingeschaltet bleibt. Der Schalter `double tap locks` gilt nur für den Doppeltipp, nicht für die Befehle.
+
+### 7.17 Ziele und Befehle in der Befehlszeile (Plan 5, entschieden 2026-12-15)
+
+Vorlage: `~/downloads/rootd/rootd-shortcuts-entwurf.png` (vom Besitzer freigegeben). Löst das „später“ aus
+Abschnitt 3 ein (Sprünge direkt in App-Bereiche) und füllt die Befehlstabelle aus Abschnitt 10.
+
+**Warum:** Der Besitzer will von der Startseite nicht nur Apps öffnen, sondern das, was er in ihnen meint: den
+Chat mit einer bestimmten Person, eine Playlist, einen Ordner, einen Link. Und er will kleine Handgriffe am
+Gerät (WLAN neu starten, Taschenlampe, Timer, Bildschirmfoto) tippen können, statt Menüs zu suchen. Beides
+soll sich anfühlen wie die App-Suche, die es schon gibt: tippen, Enter.
+
+**Grundgedanke [P]: Die Apps liefern die Ziele.** Android lässt Apps Verknüpfungen an den Launcher
+veröffentlichen (WhatsApp seine Chats samt Gruppen, Spotify Playlists und „Suche“; auf dem Gerät des
+Besitzers zusammen rund 200). RootD liest sie als Standard-Start-App und macht sie in der Befehlszeile
+findbar. Angelegt werden muss dafür nichts. In RootD selbst landet nur, was der Besitzer umbenennt, auf eine
+Kachel legt oder selbst hinzufügt.
+
+**Ziele**
+1. Veröffentlichte Verknüpfungen aller Apps sind in der Befehlszeile findbar wie Apps. [P]
+2. „Zum Startbildschirm hinzufügen“ aus jeder App wird angenommen, ohne eigene Rückfrage. [P]
+3. Eigene Ziele: Link, Datei, Ordner. [P]
+4. Eigener Kurzname für ein Ziel; ein Ziel kann eine Statuskachel sein. [P]
+5. `:` zeigt die Befehle; die Liste aus der Tabelle unten. [P]
+6. Nichts davon verlässt das Handy; die Funktion selbst nutzt kein Netz. [P]
+
+**Nicht-Ziele (0.5.0)**
+- Ziele im Dock oder als Feld auf den Seiten (nicht bestätigt). [P]
+- Flugmodus-Befehl (vom Besitzer gestrichen). [P]
+- Kontakte als benannte Ziele oder Kacheln. Wer einen Anruf als Kachel will, legt einen Link `tel:+49…` an. [V]
+- Eigene Kurznamen für Apps, App-Symbole in der Trefferliste (die Liste zeigt heute nur Text und bleibt so). [V]
+- Verknüpfungen, die im Nothing-Launcher angeheftet waren: Android zeigt einem Launcher nur die eigenen
+  Anheftungen (verifiziert laut Dokumentation: `LauncherApps.ShortcutQuery#FLAG_MATCH_PINNED`, „there's no
+  way to get shortcuts pinned by other launchers“). Sie werden einmal neu hinzugefügt.
+- Alte Verknüpfungs-Baukästen einzelner Apps (`ACTION_CREATE_SHORTCUT`), angeheftete Widgets auf Zuruf
+  (`CONFIRM_PIN_APPWIDGET`), Arbeitsprofil. [V]
+- Sicherung/Wiederherstellung; die Speicherform ist aber darauf vorbereitet (siehe Speicherung).
+
+**Anti-Ziele**
+- Enter tut etwas, das der Besitzer nicht gemeint hat: ein fremder Chat vor einer App, ein Anruf aus einem
+  Tippfehler, ein Absturzbefehl aus zwei getippten Buchstaben.
+- Etwas aus einer fremden App (Name, Anzahl, Antwortzeit) bringt den Launcher zum Absturz, Hängen oder
+  Aufblähen.
+- RootD liest den Bildschirm. Der Bedienungshilfe-Dienst bleibt blind (7.16).
+
+**Wege, die zur Wahl standen**
+
+| Weg | Was es heißt | Abwägung |
+|---|---|---|
+| **A) Die Apps liefern** | RootD liest die Verknüpfungen, die Apps an Launcher veröffentlichen, und nimmt „Zum Startbildschirm hinzufügen“ an | Nichts anzulegen, immer aktuell, rund 200 Ziele sofort da; geht nur als Standard-Start-App, und was eine App nicht veröffentlicht, gibt es nicht |
+| B) Eigener Baukasten | Der Besitzer legt jedes Ziel selbst an (App wählen, Art wählen, Adresse eintragen) | Geht für alles, was eine Adresse hat; aber jeder Chat wäre Handarbeit, und die inneren Adressen der Apps sind nicht dokumentiert und ändern sich |
+| C) Bildschirm lesen und in Apps tippen (Bedienungshilfe) | RootD öffnet die App und tippt sich zum Ziel | Verworfen: bräuchte Lesen des Bildschirms, bricht bei jedem App-Update |
+
+**Gewählt [P]: A, dazu aus B nur Link, Datei und Ordner** – die drei Dinge, die keine App veröffentlicht und
+für die Android einen festen Weg hat.
+
+#### Was ein Ziel ist
+
+| Art | Woher | Rechts in der Trefferzeile | Tipp öffnet |
+|---|---|---|---|
+| App | wie bisher | `app` | die App (unverändert) |
+| Verknüpfung einer App | von der App veröffentlicht (fest, wechselnd, gemerkt) oder per „Zum Startbildschirm hinzufügen“ angenommen | App-Name klein, dazu ein Wort, wenn es sich ableiten lässt: `whatsapp chat`, `spotify playlist`, sonst nur `spotify`, `chrome` | die Verknüpfung über Android (`LauncherApps.startShortcut`) |
+| Link | `[+ link]` | `link` | `ACTION_VIEW` auf die Adresse |
+| Datei | `[+ file]` | `file` | die App, die Android für den Dateityp wählt (ein Video z. B. in VLC) |
+| Ordner | `[+ folder]` | `folder` | die Dateien-App in diesem Ordner (siehe „Ordner öffnen“) |
+| Kontakt | Adressbuch, nur mit erteilter Berechtigung | `call` | die Telefon-App mit eingetragener Nummer |
+| Befehl | Tabelle unten | kurze Erklärung | führt aus |
+
+Das Wort hinter dem App-Namen: `chat`, wenn die Verknüpfung eine Unterhaltung ist (Kategorie enthält
+`conversation` oder Android hat sie als Unterhaltung gemerkt) oder aus einer bekannten Chat-App kommt
+(WhatsApp, WhatsApp Business, Telegram, Signal, Google Messages) und nicht fest im Manifest steht;
+`playlist`, `album`, `artist`, `search`, wenn dieses Wort in der Kennung der Verknüpfung vorkommt; sonst kein
+Wort. Welche Kennungen WhatsApp und Spotify wirklich liefern: auf dem Gerät zu prüfen (Vorab-Test); fehlt
+das Wort, steht dort nur der App-Name, nichts geht kaputt.
+
+Der App-Name rechts: Name der App, klein geschrieben, gesäubert, höchstens 14 Zeichen (länger: 13 und `…`).
+
+#### Treffer in der Befehlszeile
+
+Tippen zeigt wie bisher bis zu 4 Treffer über der Zeile, der oberste ist markiert, Enter öffnet ihn, ein
+Tipp auf eine Zeile öffnet diese. Links der Name, rechts klein und blass, was es ist. Aussehen der Zeilen wie
+heute (Markierung `▸`, nur Text).
+
+**Rangfolge (genau):** Wie gut ein Name passt, hat vier Stufen wie bisher bei Apps: 0 beginnt damit, 1 ein
+Wort darin beginnt damit, 2 enthält es, 3 die Buchstaben kommen in dieser Reihenfolge vor.
+1. **Gruppe A – selbst benannt:** Ziele mit eigenem Namen des Besitzers (dazu zählen alle Links, Dateien und
+   Ordner), deren *eigener Name* auf Stufe 0 oder 1 passt. Sortiert nach Stufe, dann Name.
+2. **Gruppe B – Apps:** genau die heutige Liste in genau der heutigen Reihenfolge (alle vier Stufen).
+3. **Gruppe C – alles andere,** nur Stufen 0 bis 2 (keine Buchstabenfolge): selbst benannte Ziele, die nur
+   auf Stufe 2 oder nur über ihren ursprünglichen Namen passen; die übrigen Verknüpfungen der Apps; Kontakte
+   (nur Stufe 0 und 1). Sortiert nach Stufe, dann in dieser Reihenfolge der Arten, dann Name.
+
+Folgen, die so gewollt sind: Kein fremder Chat und kein Kontakt steht je vor einer App. Ohne Ziele und
+Kontakte ist die Liste Zeichen für Zeichen die heutige. Ein selbst benanntes Ziel schlägt eine App nur, wenn
+sein Name mit dem Getippten beginnt (der Besitzer hat den Namen so gewählt); `pla` öffnet weiter den Play
+Store und nicht das Ziel `fahrplan`. Eine Verknüpfung mit eigenem Eintrag erscheint einmal, nicht doppelt.
+Verknüpfungen versteckter Apps (`settings → drawer`) erscheinen nicht, außer sie sind benannt oder auf einer
+Kachel. Kein Treffer: Enter öffnet die Websuche wie bisher. Weil jetzt mehr Namen passen können, gibt es
+`:web <text>` für die Websuche auf Wunsch.
+
+**Kontakte:** Ein Kontakt-Treffer in der normalen Suche öffnet die Telefon-App mit der Nummer, er wählt
+nicht (ein Tippfehler plus Enter darf niemanden anrufen). Direkt gewählt wird nur mit `:call`. Ohne erteilte
+Kontakte-Berechtigung gibt es in der normalen Suche keine Kontakt-Treffer und keinen Hinweis.
+
+**Langer Druck auf einen Treffer** (Verknüpfung, Link, Datei, Ordner; nicht App, Kontakt, Befehl): Die
+Trefferliste zeigt nur noch diese Zeile und darunter `[name] [tile]`.
+- `[tile]` legt das Ziel als letzte Kachel an, meldet `tile: <name>`, die Zeile leert sich, die Tastatur
+  schließt. Liegt es schon auf einer Kachel, steht dort `[untile]` (`tile removed: <name>`). Sind 6
+  Ziel-Kacheln belegt: `tiles full (6)`.
+- `[name]` leert das Eingabefeld, davor steht `name>`, als Platzhalter der bisherige Name. Enter speichert
+  (`named: <name>`), die Zeile leert sich. Enter mit leerem Feld nimmt einer App-Verknüpfung den eigenen
+  Namen wieder (`name removed`); bei Link, Datei, Ordner bleibt der alte.
+- Tipp daneben, Zurück, Home, Verlassen der App schließen das Feld ohne Änderung (7.13).
+
+**Namensregeln:** höchstens 24 Zeichen; Steuerzeichen und Richtungszeichen (U+202A–202E, U+2066–2069)
+entfernt, Leerraum zu einem Leerzeichen gefaltet, Ränder ab; Groß/klein bleibt, wie getippt. Zwei Ziele dürfen
+gleich heißen (`mama` als Chat und `mama` als Link). Derselbe Säuberer gilt für jeden Namen, den eine fremde
+App liefert (dort höchstens 60 Zeichen); eine Verknüpfung ohne lesbaren Namen wird übergangen.
+
+#### Eigene Ziele: `[+ link] [+ file] [+ folder]`
+
+Stehen unten im Bereich `shortcuts` der Einstellungen. Jedes klappt an Ort und Stelle auf und nach dem
+Hinzufügen von selbst zu; ein zweiter Tipp auf den Knopf klappt ohne Hinzufügen zu.
+
+- **`[+ link]`:** zwei Felder, `name` und `link`, daneben `[paste]` (liest die Zwischenablage nur bei diesem
+  Tipp), darunter `[add]`. Ohne Schema wird `https://` davorgesetzt (`host:8080/x` gilt als Adresse ohne
+  Schema). Erlaubt ist jedes Schema, das Android öffnen kann (`https`, `http`, `tel`, `mailto`, `geo`,
+  `spotify`, `vlc`, `obsidian` …), außer `javascript`, `file`, `content`, `intent`, `android-app`, `data`,
+  `blob`, `about`, `vbscript` (führen Code aus, greifen an RootDs Stelle auf Dateien zu oder lassen sich nicht
+  sicher öffnen). Höchstens 2000 Zeichen, kein Leerraum. Meldungen im Formular: `name and link needed`,
+  `this kind of link is not allowed`, `link too long`, `already there`. Ob eine App den Link öffnet, zeigt
+  erst der Tipp darauf.
+- **`[+ file]`:** öffnet Androids Dateiauswahl (`ACTION_OPEN_DOCUMENT`, alle Typen). RootD nimmt das dauerhafte
+  Leserecht an dieser einen Datei (`takePersistableUriPermission`, nur lesen) und merkt sich Namen und Typ.
+  Danach steht das Ziel in der Liste, das Feld `name` ist mit dem Dateinamen ohne Endung vorbelegt und
+  markiert; Enter oder ein Tipp woandershin lässt ihn stehen.
+- **`[+ folder]`:** öffnet Androids Ordnerauswahl (`ACTION_OPEN_DOCUMENT_TREE`), sonst wie `[+ file]`.
+  Android lässt den Download-Ordner selbst, die oberste Ebene des Speichers und `Android/data` nicht als
+  Ordner wählen (verifiziert laut Dokumentation:
+  developer.android.com/training/data-storage/shared/documents-files, „Access restrictions“); Unterordner von
+  Download gehen.
+- Höchstens 100 Einträge im Bereich `shortcuts` (Android hält je App nur eine begrenzte Zahl dauerhafter
+  Dateirechte); danach `list is full (100)`.
+
+**Datei öffnen:** `ACTION_VIEW` mit Adresse und Typ, Leserecht für die geöffnete App für diesen einen Aufruf.
+Android wählt die App (oder fragt einmal). Gibt es keine: `nothing opens this: <name>`. Ist die Datei
+verschoben oder gelöscht, ist auch das Recht weg (verifiziert laut Dokumentation, dieselbe Seite, „Persist
+permissions“): `gone: <name>`; der Eintrag bleibt stehen, bis der Besitzer ihn entfernt.
+
+**Ordner öffnen – ehrlich:** Android hat keinen dokumentierten Weg, die Dateien-App in einem bestimmten
+Ordner zu öffnen. Zwei Wege, in dieser Reihenfolge:
+1. `ACTION_VIEW` auf die Dokument-Adresse des Ordners mit dem Typ `vnd.android.document/directory`. Die
+   Dateien-App von Android und mehrere Dateimanager nehmen das an, zugesichert ist es nicht: **auf dem Gerät
+   zu prüfen** (Vorab-Test; dort mit drei Formen der Adresse).
+2. Rückfall, zugesichert: Androids Dateiauswahl, die in diesem Ordner beginnt (`ACTION_OPEN_DOCUMENT` mit
+   `DocumentsContract.EXTRA_INITIAL_URI`; verifiziert laut Dokumentation:
+   developer.android.com/reference/android/provider/DocumentsContract#EXTRA_INITIAL_URI). Der Besitzer tippt
+   dort eine Datei an, RootD öffnet sie wie eine Datei. Ein Tipp mehr, dafür verlässlich.
+Der Vorab-Test entscheidet, ob Weg 1 gebaut wird. Landet er auf dem Gerät nicht im Ordner, gilt nur Weg 2,
+und die Trefferzeile sagt rechts weiter `folder`.
+
+#### Annehmen von „Zum Startbildschirm hinzufügen“
+
+Android schickt die Anfrage an die Standard-Start-App (`LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT`,
+`PinItemRequest`; verifiziert laut Dokumentation:
+developer.android.com/reference/android/content/pm/LauncherApps.PinItemRequest). RootD nimmt sie sofort an
+(`accept()`), ohne eigenes Fenster mit Knöpfen, trägt das Ziel im Bereich `shortcuts` ein und zeigt am unteren
+Rand für 1,5 Sekunden eine Zeile in RootDs Schrift über der App, in der der Besitzer gerade ist:
+`added: <name>`. Ein Tipp schließt sie früher. Die Startseite kommt dabei nicht nach vorn.
+- Schon vorhanden: trotzdem annehmen (die App erwartet es), Zeile `already there: <name>`.
+- Anfrage ungültig oder zurückgezogen (`isValid` falsch, `accept()` falsch): `could not add`.
+- Liste voll: nicht annehmen, `list is full (100)`.
+- Anfrage für ein Widget: nicht annehmen, `widgets: long press on the home screen`.
+- Ob die Zeile über der fremden App erscheint, ohne dass RootDs Startseite nach vorn kommt, hängt an der
+  Fensterverwaltung des Geräts: **auf dem Gerät zu prüfen** (Vorab-Test). Rückfall, falls nicht: dieselbe
+  Worte als Android-Kurzmeldung (Toast), ohne eigenes Fenster.
+
+#### Kachel als Ziel (ergänzt 7.2)
+
+Oben die Herkunft klein (`whatsapp`, `spotify`, `chrome`, `link`, `file`, `folder`), darunter der Name des
+Besitzers, sonst der ursprüngliche Name. Ein Tipp öffnet das Ziel. Höchstens 6 solche Kacheln, beliebig
+zwischen den sieben vorhandenen; in `settings → tiles` stehen sie in derselben Liste mit denselben Pfeilen
+(Zeile `whatsapp: mama`), der Schalter dort nimmt die Kachel weg (das Ziel bleibt, wenn es benannt oder
+selbst hinzugefügt ist). Die sieben vorhandenen Kacheln bleiben, wie sie sind. Eine Ziel-Kachel braucht keine
+Abfrage: Herkunft und Name stehen im Eintrag. Im Bearbeiten-Modus reagiert sie wie die anderen nicht.
+
+#### Einstellungen, Bereich `shortcuts` (ergänzt 7.12)
+
+Neuer Bereich nach `dock`; rechts in der zugeklappten Zeile `none` oder `4 own`. Er listet nur, was der
+Besitzer umbenannt, auf eine Kachel gelegt oder selbst hinzugefügt hat (angenommene Anfragen zählen als
+selbst hinzugefügt). Je Zeile der Name, darunter klein die Art (`whatsapp chat`, `link` …) und, wenn etwas
+nicht stimmt, der Zustand (`gone`, `app missing`, `no access`); rechts `[name] [tile] [remove]`. Passen die
+Knöpfe nicht neben den Namen, rücken sie unter ihn (nichts scrollt seitlich).
+- `[name]`: klappt ein Feld mit dem jetzigen Namen auf; Enter speichert und klappt zu.
+- `[tile]`: gefüllt in Akzentfarbe, wenn das Ziel auf einer Kachel liegt; ein Tipp schaltet um.
+- `[remove]`: wirkt sofort, ohne Rückfrage (wie `remove` bei eigenen Feeds). Bei einer App-Verknüpfung
+  vergisst RootD Name und Kachel und gibt die Anheftung zurück; solange die App sie veröffentlicht, bleibt sie
+  findbar. Eine angenommene Verknüpfung, die die App sonst nicht veröffentlicht, ist danach weg (aus der App
+  neu hinzufügen). Bei Datei und Ordner gibt RootD das Leserecht zurück.
+- Darunter `[+ link] [+ file] [+ folder]`. Ohne Einträge steht über den Knöpfen blass
+  `nothing yet: long press a hit, or add below`.
+- Ist RootD nicht Start-App: oben eine Zeile `not the home app: app shortcuts are off`, darunter
+  `[set as home]`.
+
+#### Befehle
+
+Ein `:` allein zeigt die Befehle als Treffer in der Reihenfolge der Tabelle, rechts blass die Erklärung;
+sichtbar sind 6 Zeilen, die Liste rollt senkrecht. Weitertippen filtert (Anfang des Namens oder eines Wortes
+darin). Enter führt den obersten aus; ein Tipp auf eine Zeile führt diese aus.
+- Braucht der Befehl eine Angabe und fehlt sie, schreibt Enter oder Tipp nur `:name ` ins Feld, die Tastatur
+  bleibt offen.
+- Ist der getippte Text genau ein Befehl (auch das Kürzel `:c`), steht dieser oben, egal was sonst passt.
+- `:crash` und `:crashloop` laufen nur, wenn sie ganz ausgeschrieben sind; als oberster Treffer einer
+  Abkürzung oder per Tipp schreiben sie sich nur ins Feld.
+- Unbekannter Text hinter `:` und Enter: das Feld leert sich, sonst nichts (wie bisher).
+- Erfolg sagt eine kurze Zeile in normaler Farbe, ein Fehler eine in der Warnfarbe (wie `app not found`).
+- Befehle gehen auch auf der Nachrichtenseite.
+
+| Befehl | rechts | Was er tut | Braucht | Sagt, wenn es nicht geht |
+|---|---|---|---|---|
+| `:wifi` | `open switch` | öffnet Androids WLAN-Feld über RootD (`Settings.Panel.ACTION_WIFI`), sonst die WLAN-Einstellungen | nichts | `no wifi settings` |
+| `:wifi restart` | `off + on` | WLAN aus, 2 s, wieder an – über Termux (siehe unten). Sagt `wifi restarting…`, dann `wifi back on` | Termux erreichbar, Termux:API, Skript `rootd-sys` | siehe unten |
+| `:bt` | `bluetooth` | öffnet die Bluetooth-Einstellungen (ein Schnellfeld wie beim WLAN hat Android nicht; verifiziert laut Dokumentation: `Settings.Panel` kennt nur Internet, NFC, Lautstärke, WLAN) | nichts | `no bluetooth settings` |
+| `:torch` | `flashlight` | Taschenlampe an oder aus (`CameraManager.setTorchMode`, ohne Kamera-Berechtigung) | Blitz-LED | `no flashlight`, `flashlight busy` (Kamera offen) |
+| `:lock` | `screen off` | sperrt wie der Doppeltipp (7.16), unabhängig von dessen Schalter | Dienst „RootD lock“ | Dienst aus: öffnet die Bedienungshilfen; `lock failed` |
+| `:shot` | `screenshot` | leert die Zeile, schließt die Tastatur, löst nach 450 ms Androids Bildschirmfoto aus (`GLOBAL_ACTION_TAKE_SCREENSHOT`) – das Bild macht und speichert Android, RootD bekommt es nie | Dienst „RootD lock“ | Dienst aus: öffnet die Bedienungshilfen; `screenshot failed` |
+| `:timer 5` | `minutes` | startet einen Timer in der Uhr-App ohne Zwischenbild (`ACTION_SET_TIMER`, `EXTRA_SKIP_UI`); 1 bis 1440 Minuten. Sagt `timer: 5 min` | Uhr-App | `usage: :timer 1-1440`, `no clock app` |
+| `:alarm 7:30` | `time` | stellt einen Wecker (`ACTION_SET_ALARM`); `7:30`, `07.30`, `730`, `7` (= 7:00). Sagt `alarm: 07:30` | Uhr-App | `usage: :alarm 7:30`, `no clock app` |
+| `:call name` | `contact` | hinter `:call ` sind die Treffer Kontakte (rechts `mobile`, `home`, `work`, `other`); Enter ruft den obersten direkt an. `:call 0231…` wählt die Nummer | Kontakte lesen, Anrufen (siehe Berechtigungen) | `no contact: <text>`, `no phone app` |
+| `:maps place` | `place` | Kartensuche (`geo:0,0?q=…`; verifiziert laut Dokumentation: developer.android.com/guide/components/intents-common, „Maps“) | Karten-App | `no maps app` |
+| `:yt query` | `youtube morphe` | Suche in YouTube Morphe (`app.morphe.android.youtube`), nicht in der YouTube-App von Google; fehlt Morphe: dieselbe Suche als YouTube-Adresse (öffnet, was auf dem Gerät YouTube-Links nimmt), rechts steht dann `youtube` | – | `nothing opens youtube` |
+| `:sp query` | `spotify` | Suche in Spotify (`spotify:search:…`), sonst `open.spotify.com/search/…` | – | `nothing opens spotify` |
+| `:web text` | `web search` | Websuche wie Enter ohne Treffer, aber auf Wunsch | Browser | (wie bisher still) |
+| `:claude` (`:c`) | `sessions` | wie bisher | | |
+| `:news` | `news page` | wie bisher | | `news page is off` |
+| `:settings` | `rootd settings` | wie bisher | | |
+| `:power` | `power menu` | öffnet Androids Ausschalt-Menü (`GLOBAL_ACTION_POWER_DIALOG`) | Dienst „RootD lock“ | Dienst aus: öffnet die Bedienungshilfen; `power menu failed` |
+| `:crash` | `test: crash fallback` | wie bisher, nur ausgeschrieben | | |
+| `:crashloop` | `test: crash loop` | wie bisher, nur ausgeschrieben | | |
+
+Von mir ergänzt [V]: `:web` (weil mit Zielen und Kontakten öfter etwas passt, wo früher die Websuche kam)
+und `:power` (derselbe Dienst, ein Aufruf, nichts Neues an Rechten). Beide lesen nichts.
+
+**`:wifi restart` genau:** RootD darf das WLAN seit Android 10 nicht selbst schalten (verifiziert laut
+Dokumentation: `WifiManager#setWifiEnabled`, „For applications targeting Q or above, this API will always fail
+… If apps are targeting an older SDK (P or below), they can continue to use this API“). Termux:API 0.53.0 zielt
+auf SDK 28 und bringt `termux-wifi-enable` mit. RootD ruft über die vorhandene Termux-Brücke das neue Skript
+`rootd-sys wifi-restart`: aus, 2 s warten, an; das Wiedereinschalten wird in jedem Fall versucht, auch wenn
+das Skript vorher scheitert oder abgebrochen wird. Danach fragt RootD Android selbst, ob das WLAN an ist
+(lesen darf es das), und sagt die Wahrheit: `wifi back on` oder `wifi is still off: use :wifi` (lässt sich der
+Zustand nicht lesen: `wifi restart sent`). Ein zweites `:wifi restart`, während eines läuft: `wifi restart is
+running`. Ob Android 15/16
+dem Termux:API-Programm das Schalten wirklich noch erlaubt: **auf dem Gerät zu prüfen** (Vorab-Test, nur auf
+Tipp des Besitzers). Geht es nicht, bleibt `:wifi restart` in der Liste, öffnet aber das WLAN-Feld und sagt
+`wifi restart not possible here: switch opened`.
+Zustände, wenn Termux nicht mitspielt (Wortlaut wie im Claude-Bereich): `termux is not installed`,
+`termux permission missing`, `open termux once`, `termux: open termux, run termux-reload-settings`,
+`run termux/install.sh in termux` (Skript fehlt), `termux:api app missing`, `termux did not answer`,
+`wifi restart failed`. In keinem dieser Fälle wurde das WLAN ausgeschaltet, außer bei den beiden letzten; dort
+gilt die Rückfrage an Android (`wifi is still off: use :wifi`).
+
+**`:yt` und `:sp`:** Wie Morphe und Spotify eine Suche von außen annehmen, steht in keiner Dokumentation:
+**auf dem Gerät zu prüfen** (Vorab-Test mit je zwei Formen). Die Reihenfolge der Versuche legt der Test fest.
+
+#### Berechtigungen
+
+Für diesen Plan gilt abweichend von Abschnitt 10: gefragt wird beim ersten Gebrauch, nicht beim ersten Start.
+[P]
+- **Kontakte lesen (`READ_CONTACTS`):** Hinter `:call ` steht ohne Berechtigung eine einzige Trefferzeile
+  `allow contacts`; Tipp oder Enter öffnet Androids Frage. Erlaubt: die Kontakte erscheinen sofort, auch in
+  der normalen Suche. Abgelehnt: die Zeile bleibt; fragt Android nicht mehr, öffnet der Tipp RootDs Seite in
+  den Android-Einstellungen. `:call` mit einer Nummer geht immer.
+- **Anrufen (`CALL_PHONE`):** gefragt beim ersten Anruf über `:call`. Erlaubt: der Anruf geht sofort hinaus
+  (nichts muss doppelt getippt werden). Abgelehnt: die Telefon-App öffnet sich mit der Nummer, der Besitzer
+  drückt dort selbst. Notrufnummern öffnet Android immer nur in der Telefon-App.
+- **Dateien:** keine Berechtigung; Androids Auswahl gibt RootD das Recht an genau dem Gewählten.
+- **WLAN-Zustand lesen (`ACCESS_WIFI_STATE`):** ohne Frage (normale Berechtigung), nur für die ehrliche
+  Rückmeldung nach `:wifi restart`.
+- Bedienungshilfe-Dienst: siehe 7.16 (Nachtrag).
+
+#### Wenn RootD nicht die Standard-Start-App ist
+
+Android gibt die Verknüpfungen nur der Start-App (`LauncherApps#hasShortcutHostPermission`). Dann gilt:
+die übrigen Verknüpfungen der Apps fehlen in den Treffern; Anfragen „Zum Startbildschirm hinzufügen“ kommen
+nicht an (sie gehen an die andere Start-App); Apps, Links, Dateien, Ordner, Kontakte und alle Befehle gehen
+weiter. Benannte und auf Kacheln gelegte App-Verknüpfungen bleiben stehen und sollen laut Dokumentation
+weiter öffnen („If the calling launcher application contains pinned shortcuts, they will still work, even
+though the caller no longer has the shortcut host permission“; RootD heftet deshalb an, was der Besitzer
+benennt oder auf eine Kachel legt): **auf dem Gerät zu prüfen**. Öffnet eine doch nicht:
+`set rootd as home app first`. Der Bereich `shortcuts` sagt es oben (siehe dort). Nichts wird gelöscht.
+
+#### Was passiert, wenn etwas verschwindet
+
+| Fall | Was der Besitzer sieht |
+|---|---|
+| Chat gelöscht, Playlist weg, Verknüpfung von der App abgeschaltet | Tipp: `gone: <name>`; im Bereich `shortcuts` steht `gone` |
+| App deinstalliert | Tipp: `app missing: <name>`; der Eintrag bleibt (nach Neuinstallation kann die App dieselbe Verknüpfung wieder liefern) |
+| Datei oder Ordner gelöscht, verschoben, Recht entzogen | `gone: <name>` bzw. `no access: <name>` |
+| Keine App für den Link oder Dateityp | `nothing opens this: <name>` |
+| RootD nicht Start-App | siehe oben |
+| Handy noch nicht entsperrt (nach Neustart) | `unlock first` |
+| Irgendein anderer Fehler beim Öffnen | `could not open: <name>` |
+
+In keinem Fall ein Absturz, ein Dialog oder ein leerer Bildschirm. Eine verschwundene, nicht benannte
+Verknüpfung fällt beim nächsten Lesen einfach aus den Treffern.
+
+#### Laden, Grenzen, Stabilität (7.8 gilt)
+
+- Gelesen wird nie beim Start des Prozesses und nie auf dem Oberflächen-Thread. Die Verknüpfungen werden
+  gelesen, wenn die Befehlszeile den Fokus bekommt oder der Bereich `shortcuts` aufgeht, und nur, wenn noch
+  nie gelesen wurde, eine App Änderungen gemeldet hat oder der Stand älter als 10 Minuten ist. Eine Abfrage
+  für alle Apps, höchstens 5 Sekunden; scheitert sie, bleibt der alte Stand. Meldungen der Apps über geänderte
+  Verknüpfungen lösen selbst nichts aus (WhatsApp meldet bei jeder Nachricht), sie merken nur „veraltet“.
+- Die Liste der Verknüpfungen und die Kontakte liegen nur im Arbeitsspeicher, nicht in einer Datei.
+- Sicherer Start (7.11): Solange die Pause nach einem Absturz gilt, liest RootD weder Verknüpfungen noch
+  Kontakte von selbst. Apps, benannte Ziele, Kacheln und Befehle gehen (sie brauchen keine Abfrage).
+- Grenzen: je App höchstens 40 Verknüpfungen, zusammen 600; Kennung höchstens 200 Zeichen (längere werden
+  übergangen); Name 60 Zeichen; höchstens 3000 Zeilen aus dem Adressbuch, 2000 Kontakte; 100 eigene Einträge;
+  6 Ziel-Kacheln.
+- Namen aus fremden Apps und aus dem Adressbuch sind feindliche Eingaben: gesäubert wie oben, immer einzeilig
+  mit `…`, nie als Formatierung gedeutet, nie ins Protokoll geschrieben.
+- Ein Fehler beim Lesen, Öffnen oder Annehmen wird zu einer Zeile, nie zu einem Absturz; der Absturz-Rückfall
+  (7.8) fasst nichts davon an.
+
+#### Speicherung
+
+Die eigenen Einträge stehen in `settings.json` unter `targets` (Art, eigener Name, ursprünglicher Name,
+Paket und Kennung bzw. Adresse, Herkunft), die Ziel-Kacheln in der vorhandenen Liste `tiles` als `t:<kennung>`
+zwischen den Namen der festen Kacheln. Alte Dateien laden unverändert (kein `targets` = keine Einträge); eine
+neue Datei in einer älteren Version verliert nur die Ziel-Kacheln, die festen bleiben. Gelesen wird wie immer
+nachsichtig: ein kaputter Eintrag fällt einzeln weg, eine Adresse mit verbotenem Schema auch (wichtig für die
+spätere Wiederherstellung aus einer Sicherung, die damit `targets` und `tiles` einfach mitnimmt). Dauerhafte
+Dateirechte und Anheftungen hängen am Gerät und kommen aus keiner Sicherung zurück; solche Einträge zeigen
+dann `no access` bzw. `gone`.
+
+#### Privatsphäre [P]
+
+Namen von Chats, Kontakten, Dateien und Links bleiben auf dem Gerät: Diese Funktion öffnet keine
+Netzverbindung, schreibt keine Namen ins Protokoll und legt außer den eigenen Einträgen in `settings.json`
+(privater App-Speicher, von Androids Sicherung ausgenommen) nichts ab. `:yt`, `:sp`, `:maps`, `:web` und Links
+übergeben den getippten Text an die jeweilige App; was diese damit tut, ist deren Sache. Der Dienst „RootD
+lock“ liest weiter nichts.
+
+#### Vorab-Test am Gerät
+
+Fünf Dinge entscheiden über den Bau und stehen in keiner Dokumentation. Der Plan beginnt deshalb mit einem
+kleinen Testbefehl `:spike`, den der Besitzer einmal durchgeht: (1) liefert Android RootD als Start-App die
+Verknüpfungen, wie viele, wie schnell, mit welchen Kategorien; (2) kommt „Zum Startbildschirm hinzufügen“ an
+und bleibt die fremde App dabei vorn; (3) welche Form öffnet einen Ordner in der Dateien-App; (4) welche Form
+öffnet die Suche in Morphe und in Spotify; (5) schaltet `termux-wifi-enable` über die Brücke das WLAN. Der
+Test liest nur und nimmt nichts an; nur (5) ändert etwas, und nur auf Tipp. Er verschwindet vor 0.5.0 wieder.
+
+#### Dem Bauenden überlassen
+
+Innerer Aufbau, Zustandsverwaltung, Namen der Dateien; wie das Feld `[name] [tile]` gezeichnet wird, solange
+es die Regeln oben hält; die Reihenfolge der Versuche bei `:yt`, `:sp` und beim Ordner nach dem Vorab-Test.
+Nicht überlassen: die Rangfolge, die Grenzen, die Wortlaute, die Liste der verbotenen Schemata, „kein direkter
+Anruf aus der normalen Suche“, „Absturzbefehle nur ausgeschrieben“, „nichts beim Start, nichts beim sicheren
+Start“.
+
 ## 8. Technik – meine Festlegungen [V]
 
 - Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
@@ -495,7 +866,7 @@ Ein Doppeltipp auf eine freie Stelle einer Startseite sperrt das Handy und schal
 - Ob Fortsetzen mit oder ohne sichtbares Termux-Fenster läuft – am echten Gerät prüfen,
   was mit Philips Ablauf (Start in Termux, Weiterarbeit in der Claude-App) zuverlässig
   funktioniert; `tasks/Auftrag` ist das Vorbild für den fensterlosen Weg.
-- Rangfolge der Treffer in der Befehlszeile.
+- Rangfolge der Treffer in der Befehlszeile. (Seit 0.5.0 festgelegt, siehe 7.17.)
 - Reihenfolge der Bauabschnitte. Empfehlung: erst ein stabiler Kern (Startseite, Drawer,
   Dock, Absturz-Rückfall auf den Nothing-Launcher) als täglich nutzbare Version, dann Widgets, dann Claude-Bereich.
 - Herunterwischen für die Benachrichtigungsleiste: einbauen, wenn es ohne
@@ -513,6 +884,7 @@ Ein Doppeltipp auf eine freie Stelle einer Startseite sperrt das Handy und schal
   auch wichtige Funktionen. Version 1 bringt nur das Gerüst dafür (eine Befehlstabelle).
 - **Berechtigungen fragt RootD alle zusammen beim ersten Start ab** [P], nicht erst bei
   Bedarf. Das gilt auch für Berechtigungen, die spätere Versionen dazubringen.
+  Ausnahme 0.5.0 [P]: Kontakte lesen und Anrufen fragt RootD beim ersten Gebrauch (7.17).
 - **Langer Druck auf eine freie Stelle öffnet ein Menü** [P], nicht direkt die
   Einstellungen. Version 0.1.0: `[settings]` und `[wallpaper]`. Mit den Widgets (Plan 2)
   kommt `[+ widget]` dazu. Ordner bleiben für später (siehe Nicht-Ziele).
