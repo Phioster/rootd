@@ -8,12 +8,21 @@ const val PICTURE_MAX_BYTES = 4_000_000L
 const val PICTURE_DISK_CAP_BYTES = 30_000_000L
 /** The decoded pictures in memory, counted by their bitmaps' bytes. */
 const val PICTURE_MEMORY_CAP_BYTES = 12_000_000
+/** No decoded picture is larger than this (4 bytes a pixel); planned from the bounds before decoding. */
+const val PICTURE_MAX_DECODED_BYTES = 8_000_000L
+/** At most this many picture files on disk. */
+const val PICTURE_DISK_MAX_FILES = 600
+/** The deny list keeps at most this many hashes. */
+const val PICTURE_DENY_MAX = 200
 /** A picture that failed to download is not asked again for this long. */
 const val PICTURE_RETRY_MS = 10 * 60_000L
 /** Rows below the last visible one whose pictures may load already. */
 const val PICTURE_AHEAD = 3
 private const val MAX_EDGE = 8_000
 private const val MAX_PIXELS = 40_000_000L
+// Interlaced PNG and similar need a full-size buffer whatever the sampling.
+private const val MAX_PIXELS_NOT_JPEG = 16_000_000L
+private const val MARKER_PREFIX = "decoding-"
 private const val MIN_OWN_EDGE = 100
 private const val MIN_FEED_LOGO_EDGE = 48
 private const val MAX_ASPECT = 4L
@@ -22,6 +31,9 @@ private const val HEX = "0123456789abcdef"
 
 /** Where a row's picture comes from (spec 7.15): its own, or one of the source's fallbacks. */
 enum class PictureKind { OWN, SOURCE_DEFAULT, FEED_LOGO, SITE_ICON }
+
+/** What a row ended with: the picture's address and kind, or both null for a text row. */
+data class PictureChoice(val url: String?, val kind: PictureKind?)
 
 /** A rectangle in pixels. */
 data class PicRect(val x: Int, val y: Int, val w: Int, val h: Int)
@@ -47,11 +59,13 @@ fun isUsablePicture(w: Int, h: Int): Boolean {
 
 /**
  * Whether decoded bounds are acceptable for a picture of [kind]: never absurd ones (an edge not positive or over
- * 8 000 px, more than 40 MP); an own picture by [isUsablePicture]; the feed's logo with a shorter edge of at
- * least 48 px; the source's default picture and the site icon at any size.
+ * 8 000 px, more than 40 MP for a [jpeg], more than 16 MP for anything else); an own picture by
+ * [isUsablePicture]; the feed's logo with a shorter edge of at least 48 px; the source's default picture and the
+ * site icon at any size.
  */
-fun pictureBoundsOk(kind: PictureKind, w: Int, h: Int): Boolean {
-    if (w <= 0 || h <= 0 || w > MAX_EDGE || h > MAX_EDGE || w.toLong() * h > MAX_PIXELS) return false
+fun pictureBoundsOk(kind: PictureKind, w: Int, h: Int, jpeg: Boolean = true): Boolean {
+    if (w <= 0 || h <= 0 || w > MAX_EDGE || h > MAX_EDGE) return false
+    if (w.toLong() * h > (if (jpeg) MAX_PIXELS else MAX_PIXELS_NOT_JPEG)) return false
     return when (kind) {
         PictureKind.OWN -> isUsablePicture(w, h)
         PictureKind.FEED_LOGO -> minOf(w, h) >= MIN_FEED_LOGO_EDGE
@@ -71,18 +85,97 @@ fun cacheFileName(url: String): String {
 }
 
 /**
- * The files to delete so that the rest fits [capBytes]: [files] are (name, last use), [sizes] their bytes (a
- * missing size counts 0); the least recently used first, ties by name.
+ * The files to delete so that the rest fits [capBytes] and [maxFiles]: [files] are (name, last use), [sizes]
+ * their bytes (a missing size counts 0), [pinnedBytes] what files outside the list (being written) take; the
+ * least recently used first, ties by name.
  */
-fun evictOrder(files: List<Pair<String, Long>>, sizes: Map<String, Long>, capBytes: Long): List<String> {
-    var total = files.sumOf { (sizes[it.first] ?: 0L).coerceAtLeast(0L) }
+fun evictOrder(
+    files: List<Pair<String, Long>>,
+    sizes: Map<String, Long>,
+    capBytes: Long,
+    maxFiles: Int = Int.MAX_VALUE,
+    pinnedBytes: Long = 0L,
+): List<String> {
+    var total = pinnedBytes.coerceAtLeast(0L) + files.sumOf { (sizes[it.first] ?: 0L).coerceAtLeast(0L) }
+    var count = files.size
     val out = ArrayList<String>()
     for ((name, _) in files.sortedWith(compareBy<Pair<String, Long>> { it.second }.thenBy { it.first })) {
-        if (total <= capBytes) break
+        if (total <= capBytes && count <= maxFiles) break
         total -= (sizes[name] ?: 0L).coerceAtLeast(0L)
+        count--
         out += name
     }
     return out
+}
+
+/**
+ * How to decode a picture: [region] of the source (null: all of it), every [sample]th pixel, giving about
+ * [outW]×[outH] px.
+ */
+data class DecodePlan(val region: PicRect?, val sample: Int, val outW: Int, val outH: Int)
+
+/**
+ * The plan for a [srcW]×[srcH] picture of [kind] in a [slotW]×[slotH] px slot, or null when [pictureBoundsOk]
+ * refuses it. An own picture with [crop] decodes only its [cropRect] (both edges below twice the slot); without
+ * [crop] (the format has no region decoder) the whole picture so that the crop still covers the slot. A fallback
+ * is fitted: sampled so that its fitted size ([fitRect]) is still covered, i.e. by its longer edge. Sampled
+ * further until the result is at most [PICTURE_MAX_DECODED_BYTES] at 4 bytes a pixel.
+ */
+fun decodePlan(kind: PictureKind, srcW: Int, srcH: Int, jpeg: Boolean, slotW: Int, slotH: Int, crop: Boolean): DecodePlan? {
+    if (slotW <= 0 || slotH <= 0 || !pictureBoundsOk(kind, srcW, srcH, jpeg)) return null
+    val region = if (kind == PictureKind.OWN && crop) cropRect(srcW, srcH, slotW, slotH) else null
+    val w = region?.w ?: srcW
+    val h = region?.h ?: srcH
+    var sample = if (kind == PictureKind.OWN) {
+        sampleSize(w, h, slotW, slotH)
+    } else {
+        val fit = fitRect(srcW, srcH, slotW, slotH)
+        sampleSize(srcW, srcH, fit.w, fit.h)
+    }
+    while (sample <= MAX_SAMPLE) {
+        val outW = ceilDiv(w, sample)
+        val outH = ceilDiv(h, sample)
+        if (outW.toLong() * outH * 4 <= PICTURE_MAX_DECODED_BYTES) return DecodePlan(region, sample, outW, outH)
+        sample *= 2
+    }
+    return null
+}
+
+private fun ceilDiv(a: Int, b: Int): Int = ((a.toLong() + b - 1) / b).toInt()
+
+/**
+ * The address a picture is asked at: a safe `https` one as it is, `http` asked as `https`; null for anything
+ * else, also for a host that is an IPv4 address (names only, as `localhost` and IPv6 literals already are).
+ */
+fun pictureRequestUrl(url: String?): String? {
+    val u = feedRequestUrl(url) ?: return null
+    val rest = u.substring("https://".length)
+    val end = rest.indexOfFirst { it == '/' || it == '?' || it == '#' }.let { if (it < 0) rest.length else it }
+    val host = rest.substring(0, end).substringBefore(':')
+    if (host.split('.').all { label -> label.isNotEmpty() && label.all { it in '0'..'9' } }) return null
+    return u
+}
+
+/** Whether a file of the picture folder is a cached picture (its name a [cacheFileName]). */
+fun isCacheEntryName(name: String): Boolean = name.length == 64 && name.all { it in '0'..'9' || it in 'a'..'f' }
+
+/** The marker file that stands while the picture with [hash] is decoded for the first time. */
+fun markerName(hash: String): String = MARKER_PREFIX + hash
+
+/** The hash of a [markerName], or null for any other name. */
+fun markerHash(name: String): String? =
+    if (name.startsWith(MARKER_PREFIX)) name.substring(MARKER_PREFIX.length).takeIf(::isCacheEntryName) else null
+
+/** The deny list file's hashes: valid ones only, each once, the last [PICTURE_DENY_MAX]. */
+fun parseDenyList(text: String): List<String> =
+    addDenied(emptyList(), text.lineSequence().map { it.trim() }.toList(), PICTURE_DENY_MAX)
+
+/** [list] with the valid [new] hashes appended (each once), at most [max], the oldest dropped. */
+fun addDenied(list: List<String>, new: List<String>, max: Int = PICTURE_DENY_MAX): List<String> {
+    val out = LinkedHashSet<String>()
+    for (h in list) if (isCacheEntryName(h)) out += h
+    for (h in new) if (isCacheEntryName(h)) out += h
+    return out.toList().takeLast(max.coerceAtLeast(0))
 }
 
 /** The centred part of a [srcW]×[srcH] picture with the shape of a [boxW]×[boxH] box (crop to fill). */
@@ -129,30 +222,28 @@ fun nextPicture(
     source: NewsSource?,
     logo: SourceLogo?,
     nowMs: Long,
-    blocked: (String) -> Boolean,
+    blocked: (String, PictureKind) -> Boolean,
 ): Pair<String, PictureKind>? {
-    item.image?.let { if (!blocked(it)) return it to PictureKind.OWN }
+    item.image?.let { if (!blocked(it, PictureKind.OWN)) return it to PictureKind.OWN }
     if (source == null) return null
     val rejected = HashSet<String>()
     repeat(4) {
         val url = fallbackFor(source, logo, nowMs, rejected) ?: return null
-        if (!blocked(url)) {
-            val kind = when (url) {
-                safeNewsUrl(source.fallbackImage) -> PictureKind.SOURCE_DEFAULT
-                safeNewsUrl(logo?.feedLogo) -> PictureKind.FEED_LOGO
-                else -> PictureKind.SITE_ICON
-            }
-            return url to kind
+        val kind = when (url) {
+            safeNewsUrl(source.fallbackImage) -> PictureKind.SOURCE_DEFAULT
+            safeNewsUrl(logo?.feedLogo) -> PictureKind.FEED_LOGO
+            else -> PictureKind.SITE_ICON
         }
+        if (!blocked(url, kind)) return url to kind
         rejected += url
     }
     return null
 }
 
 /**
- * The addresses that gave no picture in this process: a failed download blocks for [PICTURE_RETRY_MS] (or until
- * the clock goes back), an unusable picture for good. At most [maxEntries], the least recently used dropped.
- * Safe from any thread.
+ * The addresses that gave no picture in this process, per address and kind (a picture too small to be an own
+ * picture may still be a site icon): a failure blocks for [PICTURE_RETRY_MS] (or until the clock goes back), an
+ * unusable picture for good. At most [maxEntries], the least recently used dropped. Safe from any thread.
  */
 class PictureMisses(private val maxEntries: Int = 2_000) {
     private val map = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
@@ -160,21 +251,23 @@ class PictureMisses(private val maxEntries: Int = 2_000) {
     }
 
     @Synchronized
-    fun record(url: String, nowMs: Long, permanent: Boolean) {
-        map[url] = if (permanent) PERMANENT else nowMs
+    fun record(url: String, kind: PictureKind, nowMs: Long, permanent: Boolean) {
+        map[key(url, kind)] = if (permanent) PERMANENT else nowMs
     }
 
     @Synchronized
-    fun blocks(url: String, nowMs: Long): Boolean {
-        val at = map[url] ?: return false
+    fun blocks(url: String, kind: PictureKind, nowMs: Long): Boolean {
+        val at = map[key(url, kind)] ?: return false
         if (at == PERMANENT) return true
         return at <= nowMs && nowMs - at < PICTURE_RETRY_MS
     }
 
     @Synchronized
-    fun forget(url: String) {
-        map.remove(url)
+    fun forget(url: String, kind: PictureKind) {
+        map.remove(key(url, kind))
     }
+
+    private fun key(url: String, kind: PictureKind) = kind.name + " " + url
 
     private companion object {
         const val PERMANENT = Long.MIN_VALUE

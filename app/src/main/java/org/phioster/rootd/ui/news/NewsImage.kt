@@ -10,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.NewsItem
 import org.phioster.rootd.core.NewsSource
+import org.phioster.rootd.core.PictureChoice
 import org.phioster.rootd.core.PictureKind
 import org.phioster.rootd.core.SourceLogo
 import org.phioster.rootd.core.cropRect
@@ -40,12 +40,33 @@ private const val MAX_TRIES = 5
 /** A row's picture: its address and kind; [settled] once the whole chain was tried, else the first candidate. */
 internal data class PictureSlot(val url: String, val kind: PictureKind, val settled: Boolean)
 
+/** The slot a picture is decoded for, in px; [hero]: the big one on top. */
+internal class SlotSize(val w: Int, val h: Int, val hero: Boolean)
+
 /**
- * The pictures of one composed news page, per row key: which picture each row ended with (or a text row), kept
- * while the page is composed, so a row scrolled out and back keeps its form. A row's chain (own picture, then
- * [nextPicture]'s fallbacks) is tried off-screen in one go, so the row changes its form at most once. Loads
- * wait for [allowed] (page in front, no safe start) and for the row to be in view or up to 3 rows below it.
- * The loader is touched only by the first load, never by composing.
+ * One row's picture, kept per row key: [first] is the candidate the row shows as its placeholder until the whole
+ * chain is [settled] (so the row changes its form at most once); [bitmap] is what the chain or a reload handed
+ * on, held only while the row is composed. Each row has its own state: one settled picture recomposes one row.
+ */
+@Stable
+internal class RowPicture(val image: String?, private val first: Pair<String, PictureKind>?, settled: PictureChoice?) {
+    var settled by mutableStateOf(settled)
+    var bitmap by mutableStateOf<ImageBitmap?>(null)
+
+    /** What the row shows: its settled picture, else its first candidate; null: a text row. */
+    val slot: PictureSlot?
+        get() {
+            val s = settled
+            if (s != null) return if (s.url != null && s.kind != null) PictureSlot(s.url, s.kind, settled = true) else null
+            return first?.let { PictureSlot(it.first, it.second, settled = false) }
+        }
+}
+
+/**
+ * The pictures of the composed news page. A row's chain (own picture, then [nextPicture]'s fallbacks) is tried
+ * off-screen; every try waits for [allowed] (page in front, no safe start) and for the row to be in view or up
+ * to 3 rows below. What a row ended with is kept for the process by the loader, so a row settled as text stays
+ * text. The loader is created by the first load, never by composing.
  */
 @Stable
 internal class NewsPictures(
@@ -53,66 +74,66 @@ internal class NewsPictures(
     private val list: LazyListState,
     private val allowed: State<Boolean>,
 ) {
-    private class Resolved(val image: String?, val url: String?, val kind: PictureKind?)
-
-    private val resolved = mutableStateMapOf<String, Resolved>()
+    private val rows = HashMap<String, RowPicture>()
     /** Logo results already told to the repository (main thread only). */
     private val reported = HashSet<String>()
 
     private val loader: NewsImages? get() = if (app.newsImagesCreated) app.newsImages else null
 
-    /** What row [key] shows now; null: a text row. Cheap: a map lookup and the pure chain. */
-    fun slot(key: String, item: NewsItem, source: NewsSource?, logo: SourceLogo?, nowMs: Long): PictureSlot? {
-        val r = resolved[key]
-        if (r != null && r.image == item.image) {
-            return if (r.url != null && r.kind != null) PictureSlot(r.url, r.kind, settled = true) else null
-        }
+    /** Row [key]'s picture state; made once per key and own picture (a memo, no state is written). */
+    fun row(key: String, item: NewsItem, source: NewsSource?, logo: SourceLogo?, nowMs: Long): RowPicture {
+        rows[key]?.takeIf { it.image == item.image }?.let { return it }
         val images = loader
-        val next = nextPicture(item, source, logo, nowMs) { images?.blocked(it) == true } ?: return null
-        return PictureSlot(next.first, next.second, settled = false)
+        val settled = images?.settledRow(key, item.image)
+        val first = if (settled != null) null else nextPicture(item, source, logo, nowMs) { u, k -> images?.blocked(u, k) == true }
+        return RowPicture(item.image, first, settled).also { rows[key] = it }
     }
 
     /** The decoded picture if it is in memory (no IO). */
-    fun peek(url: String, wantW: Int, wantH: Int): ImageBitmap? = loader?.peek(url, wantW, wantH)
+    fun peek(url: String, size: SlotSize): ImageBitmap? = loader?.peek(url, size.w, size.h)
 
     /**
-     * Tries row [key]'s chain until a picture loads ([size] gives the slot in px for a kind) and remembers the
-     * result; a feed logo's or site icon's answer goes to the repository. Cancelled when the row leaves.
+     * Brings row [key]'s picture: its settled one again (it left the memory cache), else, or when that fails, the
+     * chain until a picture loads, then settles the row once. Cancelled when the row leaves.
      */
-    suspend fun resolve(
+    suspend fun work(
+        row: RowPicture,
         key: String,
         item: NewsItem,
         source: NewsSource?,
         logo: SourceLogo?,
         index: () -> Int,
-        size: (PictureKind) -> IntSize,
+        size: (PictureKind) -> SlotSize,
     ) {
-        awaitTurn(index)
-        val images = app.newsImages
-        repeat(MAX_TRIES) {
-            val (url, kind) = nextPicture(item, source, logo, System.currentTimeMillis()) { images.blocked(it) }
-                ?: run {
-                    resolved[key] = Resolved(item.image, null, null)
-                    return
-                }
-            val want = size(kind)
-            val out = images.fetch(url, kind, want.width, want.height)
-            if (source != null && (kind == PictureKind.FEED_LOGO || kind == PictureKind.SITE_ICON)) report(source, url, out)
+        val s = row.settled
+        if (s?.url != null && s.kind != null) {
+            awaitTurn(index)
+            val want = size(s.kind)
+            val out = app.newsImages.fetch(s.url, s.kind, want.w, want.h, want.hero)
             if (out is NewsImages.Outcome.Ok) {
-                resolved[key] = Resolved(item.image, url, kind)
+                row.bitmap = out.bitmap
                 return
             }
+            // Failing now: the row keeps its form while the rest of the chain is tried.
         }
-        resolved[key] = Resolved(item.image, null, null)
+        repeat(MAX_TRIES) {
+            awaitTurn(index)
+            val images = app.newsImages
+            val (url, kind) = nextPicture(item, source, logo, System.currentTimeMillis()) { u, k -> images.blocked(u, k) }
+                ?: return settle(row, key, null, null, null)
+            val want = size(kind)
+            val out = images.fetch(url, kind, want.w, want.h, want.hero)
+            if (source != null && (kind == PictureKind.FEED_LOGO || kind == PictureKind.SITE_ICON)) report(source, url, out)
+            if (out is NewsImages.Outcome.Ok) return settle(row, key, url, kind, out.bitmap)
+        }
+        settle(row, key, null, null, null)
     }
 
-    /** A resolved row's picture again (it left the memory cache); failing now, the row becomes a text row. */
-    suspend fun load(key: String, item: NewsItem, slot: PictureSlot, index: () -> Int, wantW: Int, wantH: Int): ImageBitmap? {
-        awaitTurn(index)
-        val out = app.newsImages.fetch(slot.url, slot.kind, wantW, wantH)
-        if (out is NewsImages.Outcome.Ok) return out.bitmap
-        resolved[key] = Resolved(item.image, null, null)
-        return null
+    private fun settle(row: RowPicture, key: String, url: String?, kind: PictureKind?, bitmap: ImageBitmap?) {
+        val choice = PictureChoice(url, kind)
+        row.bitmap = bitmap
+        row.settled = choice
+        loader?.settleRow(key, row.image, choice)
     }
 
     /** The page was left: the decoded pictures go (the loader is not created for it). */
@@ -124,7 +145,7 @@ internal class NewsPictures(
         val ok = when (out) {
             is NewsImages.Outcome.Ok -> true
             NewsImages.Outcome.Gone -> false
-            // Offline or a timeout says nothing about the logo.
+            // Offline, a timeout, out of memory: says nothing about the logo.
             NewsImages.Outcome.Unavailable -> return
         }
         if (reported.add("${source.id} $ok $url")) app.newsRepository.reportLogo(source.id, url, ok)
@@ -144,23 +165,12 @@ internal class NewsPictures(
  * Drawing only; the bitmap was decoded off the main thread.
  */
 @Composable
-internal fun NewsPicture(
-    pictures: NewsPictures,
-    key: String,
-    item: NewsItem,
-    slot: PictureSlot,
-    index: () -> Int,
-    wantW: Int,
-    wantH: Int,
-) {
-    val initial = remember(slot.url, wantW, wantH) { pictures.peek(slot.url, wantW, wantH) }
-    var bitmap by remember(slot.url, wantW, wantH) { mutableStateOf(initial) }
-    // Shown at once when it was there at the row's first composition (scrolled back), else faded in.
-    val alpha = remember(key) { Animatable(if (initial != null) 1f else 0f) }
-    if (bitmap == null && slot.settled) {
-        LaunchedEffect(slot.url, wantW, wantH) { bitmap = pictures.load(key, item, slot, index, wantW, wantH) }
-    }
-    LaunchedEffect(bitmap) { if (bitmap != null) alpha.animateTo(1f, tween(FADE_MS)) }
+internal fun NewsPicture(pictures: NewsPictures, row: RowPicture, slot: PictureSlot, slotSize: SlotSize) {
+    val peeked = remember(slot.url, slotSize.w, slotSize.h) { pictures.peek(slot.url, slotSize) }
+    val bitmap = row.bitmap ?: peeked
+    // Shown at once when it was there at the first composition (scrolled back), else faded in.
+    val alpha = remember(row) { Animatable(if (bitmap != null) 1f else 0f) }
+    LaunchedEffect(bitmap != null) { if (bitmap != null) alpha.animateTo(1f, tween(FADE_MS)) }
     val panel = Term.Panel
     val fitted = slot.kind != PictureKind.OWN
     Canvas(Modifier.fillMaxSize()) {

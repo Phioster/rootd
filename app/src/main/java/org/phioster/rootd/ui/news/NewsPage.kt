@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -43,7 +44,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -107,7 +107,8 @@ fun NewsPage(
     val listState = rememberLazyListState()
     val app = LocalContext.current.applicationContext as RootdApp
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val allowed = rememberUpdatedState(lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !app.picturesPaused)
+    val paused by app.picturesPaused.collectAsState()
+    val allowed = rememberUpdatedState(lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !paused)
     val pictures = remember(app, listState) { NewsPictures(app, listState, allowed) }
     DisposableEffect(pictures) { onDispose { pictures.trim() } }
     val sourceById = remember(sources) { sources.associateBy { it.id } }
@@ -115,6 +116,8 @@ fun NewsPage(
     val heroW = with(density) { (LocalConfiguration.current.screenWidthDp.dp - 32.dp).roundToPx() }.coerceAtLeast(1)
     val heroH = with(density) { NewsHeroHeight.roundToPx() }
     val thumbPx = with(density) { NewsThumbSize.roundToPx() }
+    val heroSize = remember(heroW, heroH) { SlotSize(heroW, heroH, hero = true) }
+    val thumbSize = remember(thumbPx) { SlotSize(thumbPx, thumbPx, hero = false) }
     // With stable keys the list keeps its first visible row in place when rows come in above it, also at the very
     // top. So: a list at its very top before new rows stays at the top (the newest headline shows); a scrolled
     // one keeps its place; a new topic starts at its top. Checked after the composition, before the list measures
@@ -168,13 +171,22 @@ fun NewsPage(
                 val key = model.keys[i]
                 val source = sourceById[item.sourceId]
                 val logo = state.logos[item.sourceId]
-                val slot = pictures.slot(key, item, source, logo, now)
+                // After a safe start: text rows only, exactly the page without pictures, until `[load widgets]`.
+                val row = if (paused) null else pictures.row(key, item, source, logo, now)
+                val slot = row?.slot
                 val index by rememberUpdatedState(i)
                 val kind = pictureRowKind(i, slot?.kind)
-                if (slot != null && !slot.settled) {
-                    LaunchedEffect(key, item.image) {
-                        pictures.resolve(key, item, source, logo, { index }) { k ->
-                            if (pictureRowKind(index, k) == NewsRowKind.HERO) IntSize(heroW, heroH) else IntSize(thumbPx, thumbPx)
+                val slotSize = if (kind == NewsRowKind.HERO) heroSize else thumbSize
+                if (row != null) {
+                    // The handed-on bitmap is held only while the row is composed.
+                    DisposableEffect(row) { onDispose { row.bitmap = null } }
+                    val needsWork = slot != null &&
+                        (!slot.settled || (row.bitmap == null && pictures.peek(slot.url, slotSize) == null))
+                    if (needsWork) {
+                        LaunchedEffect(row) {
+                            pictures.work(row, key, item, source, logo, { index }) { k ->
+                                if (pictureRowKind(index, k) == NewsRowKind.HERO) heroSize else thumbSize
+                            }
                         }
                     }
                 }
@@ -184,13 +196,7 @@ fun NewsPage(
                     kind = kind,
                     onOpen = { onOpen(item) },
                     image = {
-                        if (slot != null) {
-                            val hero = kind == NewsRowKind.HERO
-                            NewsPicture(
-                                pictures, key, item, slot, { index },
-                                if (hero) heroW else thumbPx, if (hero) heroH else thumbPx,
-                            )
-                        }
+                        if (row != null && slot != null) NewsPicture(pictures, row, slot, slotSize)
                     },
                 )
             }

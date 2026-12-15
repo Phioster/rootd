@@ -168,61 +168,63 @@ class NewsImageMathTest {
     @Test fun ownPictureFirstThenTheFallbackChain() {
         val logo = SourceLogo(feedLogo = "https://s.example/logo.png")
         assertEquals("https://s.example/own.jpg" to PictureKind.OWN,
-            nextPicture(item(plain, "https://s.example/own.jpg"), plain, logo, now) { false })
+            nextPicture(item(plain, "https://s.example/own.jpg"), plain, logo, now) { _, _ -> false })
         assertEquals("https://img.example/logo" to PictureKind.SOURCE_DEFAULT,
-            nextPicture(item(police, null), police, logo, now) { false })
+            nextPicture(item(police, null), police, logo, now) { _, _ -> false })
         assertEquals("https://s.example/logo.png" to PictureKind.FEED_LOGO,
-            nextPicture(item(plain, null), plain, logo, now) { false })
+            nextPicture(item(plain, null), plain, logo, now) { _, _ -> false })
         assertEquals("https://s.example/apple-touch-icon.png" to PictureKind.SITE_ICON,
-            nextPicture(item(plain, null), plain, null, now) { false })
+            nextPicture(item(plain, null), plain, null, now) { _, _ -> false })
     }
 
     @Test fun blockedAddressesGiveTheNextCandidateUntilNone() {
         val logo = SourceLogo(feedLogo = "https://s.example/logo.png")
         val own = item(plain, "https://s.example/own.jpg")
         assertEquals("https://s.example/logo.png" to PictureKind.FEED_LOGO,
-            nextPicture(own, plain, logo, now) { it == "https://s.example/own.jpg" })
+            nextPicture(own, plain, logo, now) { u, _ -> u == "https://s.example/own.jpg" })
         assertEquals("https://s.example/apple-touch-icon.png" to PictureKind.SITE_ICON,
-            nextPicture(own, plain, logo, now) { it != "https://s.example/apple-touch-icon.png" })
-        assertNull(nextPicture(own, plain, logo, now) { true })
+            nextPicture(own, plain, logo, now) { u, _ -> u != "https://s.example/apple-touch-icon.png" })
+        assertNull(nextPicture(own, plain, logo, now) { _, _ -> true })
         // a source unknown to the settings: only the own picture
-        assertNull(nextPicture(item(plain, null), null, logo, now) { false })
+        assertNull(nextPicture(item(plain, null), null, logo, now) { _, _ -> false })
         // a failed site icon is not asked again for 7 days
-        assertNull(nextPicture(item(plain, null), plain, SourceLogo(siteIcon = SiteIcon.Failed(now - 1000)), now) { false })
+        assertNull(nextPicture(item(plain, null), plain, SourceLogo(siteIcon = SiteIcon.Failed(now - 1000)), now) { _, _ -> false })
     }
 
     // --- remembered misses
 
+    private val own = PictureKind.OWN
+
     @Test fun aFailureBlocksTenMinutesAnUnusablePictureForTheProcess() {
         val m = PictureMisses(maxEntries = 10)
-        m.record("a", now, permanent = false)
-        m.record("b", now, permanent = true)
-        assertTrue(m.blocks("a", now + PICTURE_RETRY_MS - 1))
-        assertFalse(m.blocks("a", now + PICTURE_RETRY_MS))
-        assertTrue(m.blocks("b", now + 1000 * PICTURE_RETRY_MS))
-        assertFalse(m.blocks("c", now))
+        m.record("a", own, now, permanent = false)
+        m.record("b", own, now, permanent = true)
+        assertTrue(m.blocks("a", own, now + PICTURE_RETRY_MS - 1))
+        assertFalse(m.blocks("a", own, now + PICTURE_RETRY_MS))
+        assertTrue(m.blocks("b", own, now + 1000 * PICTURE_RETRY_MS))
+        assertFalse(m.blocks("c", own, now))
         // the clock went back: the failure no longer blocks
-        m.record("d", now, permanent = false)
-        assertFalse(m.blocks("d", now - 1))
+        m.record("d", own, now, permanent = false)
+        assertFalse(m.blocks("d", own, now - 1))
     }
 
     @Test fun missesAreBoundedTheLeastRecentlyUsedGoesFirst() {
         val m = PictureMisses(maxEntries = 3)
-        m.record("a", now, permanent = true)
-        m.record("b", now, permanent = true)
-        m.record("c", now, permanent = true)
-        assertTrue(m.blocks("a", now)) // touches a
-        m.record("d", now, permanent = true)
-        assertFalse(m.blocks("b", now))
-        assertTrue(m.blocks("a", now))
-        assertTrue(m.blocks("c", now))
-        assertTrue(m.blocks("d", now))
+        m.record("a", own, now, permanent = true)
+        m.record("b", own, now, permanent = true)
+        m.record("c", own, now, permanent = true)
+        assertTrue(m.blocks("a", own, now)) // touches a
+        m.record("d", own, now, permanent = true)
+        assertFalse(m.blocks("b", own, now))
+        assertTrue(m.blocks("a", own, now))
+        assertTrue(m.blocks("c", own, now))
+        assertTrue(m.blocks("d", own, now))
     }
 
     @Test fun aSuccessForgetsTheMiss() {
         val m = PictureMisses(maxEntries = 3)
-        m.record("a", now, permanent = false)
-        m.forget("a")
-        assertFalse(m.blocks("a", now))
+        m.record("a", own, now, permanent = false)
+        m.forget("a", own)
+        assertFalse(m.blocks("a", own, now))
     }
 }

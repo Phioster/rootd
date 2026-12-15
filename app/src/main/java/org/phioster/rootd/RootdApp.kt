@@ -78,10 +78,13 @@ class RootdApp : Application() {
     /** Whether [newsImages] exists; asking this never creates it. */
     val newsImagesCreated: Boolean get() = newsImagesLazy.isInitialized()
 
-    /** A safe start happened in this process: the news page loads no pictures until RootD restarts. */
-    @Volatile
-    var picturesPaused = false
-        private set
+    private val picturesPausedFlow = MutableStateFlow(false)
+
+    /**
+     * A safe start happened in this process: the news page shows text rows only, until `[load widgets]`
+     * ([loadWidgets]: the owner trusts RootD again) or a restart.
+     */
+    val picturesPaused: StateFlow<Boolean> = picturesPausedFlow.asStateFlow()
 
     private val widgetReleaseStarted = AtomicBoolean(false)
     private val orphansReleased = AtomicBoolean(false)
@@ -155,14 +158,15 @@ class RootdApp : Application() {
      */
     fun decideSafeStart(paused: Boolean) {
         if (!safeStartDecided.compareAndSet(false, true) || !paused) return
-        picturesPaused = true
+        picturesPausedFlow.value = true
         pausedIds.value = widgetIds(layoutStore.layout.value)
         Log.w("RootdApp", "safe start after a crash: widgets paused ${pausedIds.value}")
     }
 
-    /** `[load widgets]`: the paused widgets get their views now, for the rest of this process. */
+    /** `[load widgets]`: the paused widgets get their views now, and the news page its pictures, for the rest of this process. */
     fun loadWidgets() {
         pausedIds.value = emptySet()
+        picturesPausedFlow.value = false
     }
 
     /**

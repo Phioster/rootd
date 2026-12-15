@@ -454,7 +454,7 @@ Alles aus 0.3.0 geht noch
 - [ ] Dock-Symbol lange drücken (`[from dock]`), dann nach rechts wischen: das Feld schließt sich, die Nachrichtenseite öffnet sich; nach dem Schließen ist das Dock wieder da.
 
 ### Task 5
-- [ ] Nachrichtenseite öffnen: die oberste Meldung zeigt ihr eigenes Bild groß über die Breite (echte Farben); die übrigen Meldungen mit Bild zeigen ein quadratisches Bild rechts.
+- [ ] Nachrichtenseite öffnen: die oberste Meldung zeigt, wenn sie ein eigenes Bild hat, dieses groß über die Breite (echte Farben); die übrigen Meldungen mit Bild zeigen ein quadratisches Bild rechts.
 - [ ] Beim Scrollen erscheinen die Bilder der neu sichtbaren Zeilen (kurz einblendend); Zeilen ohne Bild sind reine Textzeilen über die volle Breite, keine grauen Kästen bleiben stehen.
 - [ ] Thema `[polizei]`: eine Polizeimeldung ohne eigenes Bild zeigt rechts das Behördenlogo ganz sichtbar auf weißem Grund (ein breiter Streifen in der Mitte des Quadrats), nie groß oben.
 - [ ] Eine Quelle ohne Bilder (z. B. eine eigene Quelle) zeigt rechts ihr Feed-Logo oder das Seitensymbol, eingepasst auf weißem Grund – oder, wenn es keins gibt, eine Textzeile.
@@ -464,6 +464,8 @@ Alles aus 0.3.0 geht noch
 - [ ] Nach langem Scrollen über alle Themen: Einstellungen → Apps → RootD → Speicher → Cache bleibt unter etwa 30 MB.
 - [ ] Nach einer Stunde mit anderen Apps zurück zu RootD und die Nachrichtenseite öffnen: sie funktioniert, die Bilder laden wieder.
 - [ ] Nachrichtenseite offen lassen, eine andere App öffnen und einige Minuten warten (Datenverbrauch der App in den Einstellungen ansehen): im Hintergrund lädt RootD keine Bilder nach.
+- [ ] Sicherer Start (nach einem Absturz, Kacheln zeigen `widget paused`): die Nachrichtenseite zeigt nur Textzeilen, keine leeren Bildkästen. Nach `[load widgets]` erscheinen die Bilder wieder.
+- [ ] Einstellungen → Apps → RootD → Speicher → Cache leeren, zurück zur Nachrichtenseite (ohne RootD neu zu starten): die Bilder laden wieder.
 
 ### Task 6
 
