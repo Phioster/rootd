@@ -632,12 +632,12 @@ Dauert etwa 25 Minuten.
 
 Vorher einmal in Termux: `bash ~/rootd/termux/install.sh` (legt `rootd-sys` neben `rootd-claude`; meldet `fehlt: termux-wifi-enable`, falls Termux:API fehlt).
 
-Achtung: die `:call`-Prüfungen rufen wirklich an (eine eigene Zweitnummer oder Mailbox nehmen, gleich auflegen); `:wifi restart` und `:r` trennen kurz das WLAN (nichts laden, kein WLAN-Anruf).
+Achtung: die `:call`-Prüfungen rufen wirklich an (eine eigene Zweitnummer oder Mailbox nehmen, gleich auflegen); `:wifi restart` (ausgeschrieben, Enter) trennt kurz das WLAN (nichts laden, kein WLAN-Anruf). `:r` und `:call ma` schreiben nur ins Feld; erst das zweite Enter handelt.
 
 Die Tabelle der Befehle, in ihrer Reihenfolge (die Berechtigungs-Prüfungen für `:call` stehen davor, weil sie nach dem Erlauben nicht mehr gehen):
 - [ ] `:wifi` + Enter: Androids WLAN-Feld geht auf (unten am Bildschirm), die Zeile ist leer und die Tastatur zu.
 - [ ] In Termux einmal `bash ~/rootd/termux/install.sh` laufen lassen (legt `rootd-sys` an); ohne das steht bei `:wifi restart` `run termux/install.sh in termux`.
-- [ ] `:wifi restart` + Enter: unten `wifi restarting…` (normale Schrift), das WLAN-Symbol geht aus und nach etwa 2 Sekunden wieder an, nach ein paar Sekunden mehr unten `wifi back on`.
+- [ ] `:wifi restart` (ganz ausgeschrieben) + Enter: unten `wifi restarting…` (normale Schrift), das WLAN-Symbol geht aus und nach etwa 2 Sekunden wieder an, nach ein paar Sekunden mehr unten `wifi back on`.
 - [ ] `:bt` + Enter: die Bluetooth-Einstellungen gehen auf.
 - [ ] `:torch` + Enter: die Taschenlampe geht an; noch einmal `:torch`: sie geht aus. Mit offener Kamera-App (Bild im Splitscreen) sagt `:torch` rot `flashlight busy`.
 - [ ] Taschenlampe mit `:torch` an, dann eine andere App öffnen: die Lampe bleibt an, bis man sie ausschaltet (`:torch` oder Schnelleinstellungen).
@@ -648,10 +648,10 @@ Die Tabelle der Befehle, in ihrer Reihenfolge (die Berechtigungs-Prüfungen für
 - [ ] Ohne Kontakte-Berechtigung zeigt die normale Suche keine Kontakte und keinen Hinweis; `:call 0231…` mit Nummer geht trotzdem.
 - [ ] Noch ohne Kontakte-Berechtigung: `:call ma` zeigt nur die Zeile `allow contacts`. Tipp darauf → Androids Frage → „Nicht zulassen“: die Zeile `allow contacts` bleibt.
 - [ ] Noch einmal Tipp auf `allow contacts` → „Nicht zulassen“: unten rot `contacts denied: tap again for settings`. Der nächste Tipp öffnet RootDs Seite in den Android-Einstellungen; dort Kontakte erlauben und zurück: die Kontakte stehen sofort da, und `ma` in der normalen Suche zeigt jetzt auch Kontakte mit `call` rechts.
-- [ ] Gleich nach dem Erlauben (oder nach einem Neustart von RootD) `:call ma`: kurz kann blass `loading contacts` stehen (nicht antippbar), dann kommen die Kontakte. Enter in diesem Moment wartet höchstens eine Sekunde und ruft dann den Kontakt an, der danach oben steht.
+- [ ] Gleich nach dem Erlauben (oder nach einem Neustart von RootD) `:call ma`: kurz kann blass `loading contacts` stehen (nicht antippbar), dann kommen die Kontakte. Enter in diesem Moment tut nichts (kein Anruf, keine Zeile).
 - [ ] Erster Anruf über `:call` (mit der Zweitnummer): Android fragt nach der Anruf-Berechtigung; „Nicht zulassen“ → statt eines Anrufs öffnet sich die Telefon-App mit der Nummer; man drückt dort selbst (oder nicht).
 - [ ] Danach noch einmal `:call` mit der Zweitnummer: Android fragt wieder; nach „Zulassen“ geht der Anruf sofort hinaus, ohne zweites Tippen.
-- [ ] `:call ma` zeigt die passenden Kontakte, rechts `mobile`, `home`, `work` oder `other`; Enter ruft den obersten gezeigten direkt an. `:call 0231…` (eine Nummer) + Enter wählt diese Nummer.
+- [ ] `:call ma` zeigt die passenden Kontakte, rechts `mobile`, `home`, `work` oder `other`. Enter schreibt nur `:call Mama` (den ganzen Namen des obersten Kontakts) ins Feld, die Tastatur bleibt offen; das zweite Enter (nach einer kurzen Pause) ruft an. Ein Tipp auf eine Kontaktzeile ruft sofort genau diese Nummer an. `:call 0231…` (eine Nummer) + Enter wählt diese Nummer sofort.
 - [ ] `:call zzz` (kein solcher Kontakt) + Enter: unten rot `no contact: zzz`, niemand wird angerufen.
 - [ ] `:maps dortmund hbf` + Enter: die Karten-App zeigt die Suche.
 - [ ] `:yt katzen` + Enter: YouTube Morphe öffnet die Suche nach „katzen“. Rechts in der Liste steht bei `:yt` `youtube morphe`.
@@ -667,7 +667,9 @@ Die Tabelle der Befehle, in ihrer Reihenfolge (die Berechtigungs-Prüfungen für
 Dazu:
 - [ ] `:` zeigt die Liste aller Befehle mit der Erklärung rechts; sechs Zeilen sind zu sehen, die Liste rollt nur senkrecht (nichts seitlich). `:` + Enter leert nur die Zeile.
 - [ ] `:to` + Enter schaltet die Lampe.
-- [ ] Kurze Wege, bitte sagen, ob das zu eifrig ist: `:s` + Enter macht sofort ein Bildschirmfoto, `:t` + Enter schaltet die Lampe, `:r` + Enter startet das WLAN neu, `:p` + Enter öffnet das Ausschalt-Menü, `:l` + Enter sperrt den Bildschirm.
+- [ ] Kurze Wege, bitte sagen, ob das zu eifrig ist: `:s` + Enter macht sofort ein Bildschirmfoto, `:t` + Enter schaltet die Lampe, `:p` + Enter öffnet das Ausschalt-Menü, `:l` + Enter sperrt den Bildschirm.
+- [ ] `:r` + Enter schreibt nur `:wifi restart` ins Feld (Cursor am Ende, Tastatur offen), das WLAN bleibt an; ein Tipp auf die Zeile `:wifi restart` ebenso. Erst Enter auf dem ausgeschriebenen `:wifi restart` startet ihn. `:w` + Enter öffnet weiter das WLAN-Feld.
+- [ ] `:call ma` + Enter und sofort noch einmal Enter (schnell hintereinander): es wird nicht angerufen, im Feld steht `:call Mama`.
 - [ ] `:cr` + Enter schreibt nur `:crash` ins Feld (Cursor am Ende, Tastatur bleibt offen); es stürzt nichts ab. Ein Tipp auf die Zeile `:crash` ebenso.
 - [ ] `:cr` + Enter und sofort noch einmal Enter (schnell hintereinander): es stürzt nichts ab, im Feld steht `:crash`. Erst ein Enter nach einer kurzen Pause löst den Absturz-Test aus.
 - [ ] `:c` + Enter öffnet die Claude-Liste (nicht `:call`, nicht `:crash`).

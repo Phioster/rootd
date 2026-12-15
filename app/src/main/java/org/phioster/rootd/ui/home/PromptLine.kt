@@ -30,9 +30,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +53,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.AppHit
@@ -76,6 +71,7 @@ import org.phioster.rootd.core.TargetHit
 import org.phioster.rootd.core.commandHint
 import org.phioster.rootd.core.commandPanel
 import org.phioster.rootd.core.commandRowTap
+import org.phioster.rootd.core.contactRowTap
 import org.phioster.rootd.core.commandSubmit
 import org.phioster.rootd.core.enterTooSoon
 import org.phioster.rootd.core.fillArmsEnterGuard
@@ -91,8 +87,6 @@ private const val CRASH_DELAY_MS = 150L
 private const val COMMAND_ROWS_SHOWN = 6
 /** How long a `usage:` line stays over the command rows (the field keeps its text). */
 private const val USAGE_LINE_MS = 2000L
-/** Enter on `:call <name>` while the contacts are still being read waits at most this long for them. */
-private const val CONTACTS_WAIT_MS = 1000L
 private val PanelHeight = 48.dp
 
 /** The prompt panel's height (no hits shown), for the home grid's bottom limit. */
@@ -112,7 +106,8 @@ internal val PromptPanelHeight = PanelHeight
  * A query starting with `:` shows the commands (spec 7.17, core/CommandPanel.kt) instead of hits, at most six rows
  * at a time. Enter and a tap go through `commandEnter` / `commandTap`: [onRun] runs a command and the line clears and
  * closes (`:crash` / `:crashloop` are thrown here a moment after the keyboard closed); a command that needs its
- * argument only fills the field (keyboard open, cursor at the end). Behind `:call ` with a name the rows are
+ * argument only fills the field (keyboard open, cursor at the end), and so do `:crash`, `:crashloop`, `:wifi restart`
+ * and a part contact name unless written out (owner's decision 2026-12-15). Behind `:call ` with a name the rows are
  * contacts ([contacts], [contactsGranted]; else `allow contacts`, [onAskContacts]) and the chosen one goes to
  * [onDirectCall]. [morpheInstalled] picks `:yt`'s hint. The exact text `:spike` calls [onSpike] (0.5.0 spike).
  */
@@ -157,17 +152,12 @@ fun PromptLine(
     val commands = remember(query, contacts, contactsGranted, contactsReady) {
         commandPanel(query, contacts, contactsGranted, contactsReady)
     }
-    // For the short wait of Enter on `:call <name>` while the contacts are read.
-    val scope = rememberCoroutineScope()
-    val latestContacts by rememberUpdatedState(contacts)
-    val latestGranted by rememberUpdatedState(contactsGranted)
-    val latestReady by rememberUpdatedState(contactsReady)
     val latestNeedContacts by rememberUpdatedState(onNeedContacts)
-    var waitingForContacts by remember { mutableStateOf(false) }
     // `:call <name>` typed and no read done yet: the owner's own use starts the first read (also in the safe start).
     val loadingContacts = commands is CommandPanel.LoadingContacts
     LaunchedEffect(loadingContacts) { if (loadingContacts) latestNeedContacts() }
-    // When a crash command was only written into the field: an Enter right after it is ignored (fast double Enter).
+    // When a command that acts only written out (`:crash`, `:wifi restart`, `:call <full name>`) was only written into
+    // the field: an Enter right after it is ignored (a fast double Enter must not run it).
     var fillGuardAt by remember { mutableStateOf<Long?>(null) }
     // A `usage:` line said by Enter on a command: shown over the rows until the text changes or its time is up.
     var usageLine by remember { mutableStateOf<String?>(null) }
@@ -245,23 +235,9 @@ fun PromptLine(
             PromptCommand.Spike -> { onSpike(); finish() }
             // Android's question (or RootD's app page) comes up; the line stays, so the contacts show once allowed.
             PromptCommand.AskContacts -> onAskContacts()
-            // Decided again from the loaded list once the read is done (at most 1 s), exactly as the rows then show it:
-            // the top contact is the one the panel puts first, else `no contact:`. A changed line meanwhile: nothing.
-            PromptCommand.WaitForContacts -> if (!waitingForContacts) {
-                waitingForContacts = true
-                val typed = queryValue.text
-                latestNeedContacts()
-                scope.launch {
-                    try {
-                        withTimeoutOrNull(CONTACTS_WAIT_MS) { snapshotFlow { latestReady }.first { it } }
-                        if (queryValue.text != typed || held != null) return@launch
-                        val list = if (latestReady) latestContacts else emptyList()
-                        commandPanel(typed, list, latestGranted, contactsReady = true)?.let { perform(commandSubmit(it)) }
-                    } finally {
-                        waitingForContacts = false
-                    }
-                }
-            }
+            // Contacts still being read: nothing happens (no call, no line); the dim `loading contacts` row stays
+            // until the list is there (owner's decision 2026-12-15).
+            PromptCommand.WaitForContacts -> latestNeedContacts()
             is PromptCommand.Call -> { onDirectCall(command.hit); finish() }
             is PromptCommand.Step -> when (val step = command.step) {
                 is CommandStep.Run -> if (step.id == CommandId.CRASH || step.id == CommandId.CRASHLOOP) {
@@ -494,13 +470,13 @@ private fun CommandRows(
                 // Keyed by place and hit (contact keys may repeat): a list that changes under the finger is a new row.
                 key(i, hit) {
                     Box(measure) {
-                        HitRow(title = hit.title, tag = hit.tag, top = i == 0, onClick = { onCommand(PromptCommand.Call(hit)) }, onLongClick = null)
+                        HitRow(title = hit.title, tag = hit.tag, top = i == 0, onClick = { onCommand(contactRowTap(hit)) }, onLongClick = null)
                     }
                 }
             }
             CommandPanel.AllowContacts ->
                 HitRow(title = "allow contacts", tag = "", top = true, onClick = { onCommand(PromptCommand.AskContacts) }, onLongClick = null)
-            // Dim and not clickable: Enter waits for the read instead.
+            // Dim and not clickable; Enter does nothing until the list is there.
             is CommandPanel.LoadingContacts -> Text(
                 "  loading contacts",
                 color = Term.InkDim,

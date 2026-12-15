@@ -13,7 +13,8 @@ data class CommandSpec(
 
 val COMMANDS: List<CommandSpec> = listOf(
     CommandSpec(CommandId.WIFI, "wifi", ArgKind.NONE, "", "open switch"),
-    CommandSpec(CommandId.WIFI_RESTART, "wifi restart", ArgKind.NONE, "", "off + on"),
+    // Runs only when written out (owner's decision 2026-12-15): a prefix or a tap only fills the field.
+    CommandSpec(CommandId.WIFI_RESTART, "wifi restart", ArgKind.NONE, "", "off + on", fullOnly = true),
     CommandSpec(CommandId.BT, "bt", ArgKind.NONE, "", "bluetooth"),
     CommandSpec(CommandId.TORCH, "torch", ArgKind.NONE, "", "flashlight"),
     CommandSpec(CommandId.LOCK, "lock", ArgKind.NONE, "", "screen off"),

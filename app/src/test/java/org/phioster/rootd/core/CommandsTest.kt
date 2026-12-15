@@ -29,8 +29,9 @@ class CommandsTest {
         )
     }
 
-    @Test fun onlyCrashCommandsAreFullOnlyAndClaudeHasAliasC() {
-        assertEquals(listOf("crash", "crashloop"), COMMANDS.filter { it.fullOnly }.map { it.name })
+    // Owner's decision 2026-12-15: `:wifi restart` too runs only when written out.
+    @Test fun onlyCrashCommandsAndWifiRestartAreFullOnlyAndClaudeHasAliasC() {
+        assertEquals(listOf("wifi restart", "crash", "crashloop"), COMMANDS.filter { it.fullOnly }.map { it.name })
         assertEquals(listOf("c"), spec("claude").aliases)
         assertTrue(COMMANDS.filter { it.name != "claude" }.all { it.aliases.isEmpty() })
     }
@@ -150,7 +151,7 @@ class CommandsTest {
 
     @Test fun enterRunsTopHitOfAFilter() {
         assertEquals(CommandStep.Run(CommandId.TORCH, ""), enter(":to"))
-        assertEquals(CommandStep.Run(CommandId.WIFI_RESTART, ""), enter(":wifi r"))
+        assertEquals(CommandStep.Fill(":wifi restart"), enter(":wifi r")) // written out only (owner, 2026-12-15)
         assertEquals(CommandStep.Run(CommandId.CLAUDE, ""), enter(":c"))
         assertEquals(CommandStep.Run(CommandId.WIFI, ""), enter(":wifi"))
     }
@@ -200,7 +201,7 @@ class CommandsTest {
 
     @Test fun tapRunsOrFills() {
         assertEquals(CommandStep.Run(CommandId.TORCH, ""), commandTap(spec("torch")))
-        assertEquals(CommandStep.Run(CommandId.WIFI_RESTART, ""), commandTap(spec("wifi restart")))
+        assertEquals(CommandStep.Fill(":wifi restart"), commandTap(spec("wifi restart"))) // written out only
         assertEquals(CommandStep.Fill(":timer "), commandTap(spec("timer")))
         assertEquals(CommandStep.Fill(":yt "), commandTap(spec("yt")))
         assertEquals(CommandStep.Fill(":crash"), commandTap(spec("crash")))
@@ -335,11 +336,24 @@ class CommandsTest {
     @Test fun singleLetterPrefixesPinTheTableOrder() {
         assertEquals(CommandStep.Run(CommandId.SHOT, ""), enter(":s"))      // shot, sp, settings
         assertEquals(CommandStep.Run(CommandId.TORCH, ""), enter(":t"))     // torch, timer
-        assertEquals(CommandStep.Run(CommandId.WIFI_RESTART, ""), enter(":r")) // word "restart"
+        assertEquals(CommandStep.Fill(":wifi restart"), enter(":r")) // word "restart"; written out only
         assertEquals(CommandStep.Run(CommandId.POWER, ""), enter(":p"))
         assertEquals(CommandStep.Run(CommandId.WIFI, ""), enter(":w"))      // wifi, wifi restart, web
         assertEquals(CommandStep.Run(CommandId.CLAUDE, ""), enter(":c"))
         assertEquals(listOf("shot", "sp", "settings"), names(":s"))
         assertEquals(listOf("torch", "timer"), names(":t"))
+    }
+
+    // ---- owner's decision 2026-12-15: :wifi restart only written out ----
+
+    @Test fun wifiRestartRunsOnlyWrittenOut() {
+        assertEquals(CommandStep.Run(CommandId.WIFI_RESTART, ""), enter(":wifi restart"))
+        assertEquals(CommandStep.Run(CommandId.WIFI_RESTART, ""), enter(":WIFI  RESTART"))
+        assertEquals(CommandStep.Run(CommandId.WIFI_RESTART, ""), enter("  :wifi restart "))
+        for (q in listOf(":r", ":re", ":restart", ":wifi r", ":wifi res", ":wifi restar")) assertEquals(q, CommandStep.Fill(":wifi restart"), enter(q))
+        // The Wi-Fi panel stays one letter away.
+        assertEquals(CommandStep.Run(CommandId.WIFI, ""), enter(":w"))
+        assertEquals(CommandStep.Run(CommandId.WIFI, ""), enter(":wifi"))
+        assertEquals(CommandStep.Run(CommandId.WIFI, ""), enter(":wi"))
     }
 }
