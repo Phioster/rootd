@@ -4,9 +4,7 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +42,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextRange
@@ -77,7 +74,7 @@ import org.phioster.rootd.core.callerLineOverRows
 import org.phioster.rootd.core.heldStillThere
 import org.phioster.rootd.core.PromptBack
 import org.phioster.rootd.core.PromptState
-import org.phioster.rootd.core.keyboardHideLeaves
+import org.phioster.rootd.core.listRoom
 import org.phioster.rootd.core.promptBack
 import org.phioster.rootd.core.promptHits
 import org.phioster.rootd.core.promptRowsShowing
@@ -111,7 +108,6 @@ internal val PromptPanelHeight = PanelHeight
  * contacts ([contacts], [contactsGranted]; else `allow contacts`, [onAskContacts]) and the chosen one goes to
  * [onDirectCall]. [morpheInstalled] picks `:yt`'s hint. The rows and what Enter or a tap does live in PromptCommands.kt.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PromptLine(
     apps: List<AppEntry>,
@@ -137,7 +133,9 @@ fun PromptLine(
     contactsReady: Boolean = true,
     onNeedContacts: () -> Unit = {},
     rowsCeilingPx: Float = 0f,
+    aboveRowsPx: Float = 0f,
     onRowsShownChange: (Boolean) -> Unit = {},
+    dock: @Composable () -> Unit = {},
 ) {
     // The field's whole value (not only its text): a command that fills the field puts the cursor at the end.
     var queryValue by remember { mutableStateOf(TextFieldValue("")) }
@@ -286,14 +284,17 @@ fun PromptLine(
     // A line said while the field keeps its text (a `usage:` line, or one from the caller such as
     // `contacts denied: …`): the empty field that normally shows [message] is not empty here.
     val lineOverRows = if (shownCommands != null) usageLine ?: callerLineOverRows(message, typedWhenSaid, query) else null
-    // The one notion of "rows show above the field" (hits, hold panel, command rows, a line): the dock steps aside.
+    // The one notion of "rows show above the field" (hits, hold panel, command rows, a line). Rows or [dock] are
+    // composed from it in this same pass (below), so no frame ever shows both or neither. The caller only hears of
+    // it afterwards, for things that may lag a frame (closing the dock's confirm panel).
     val rowsShowing = promptRowsShowing(top.size, shownCommands, lineOverRows != null)
     val latestRowsShown by rememberUpdatedState(onRowsShownChange)
     LaunchedEffect(rowsShowing) { latestRowsShown(rowsShowing) }
     DisposableEffect(Unit) { onDispose { latestRowsShown(false) } }
 
-    // Back (spec 7.13): name mode and the hold panel first; with text, rows or focus it empties and closes the line
-    // in one go; an empty, unfocused line leaves Back to the home screen as in 0.4.1 (core/PromptBack.kt).
+    // Back (spec 7.13, owner's decision 2026-12-15): with the keyboard up the first Back is the keyboard's (it only
+    // hides; text, focus and rows stay). Then: name mode and the hold panel first; with text, rows or focus the line
+    // is emptied and closed; an empty, unfocused line leaves Back to the home screen as in 0.4.1 (core/PromptBack.kt).
     val backState = PromptState(focused, query, rowsShowing, naming, held != null, active)
     val back = promptBack(backState)
     BackHandler(enabled = back != PromptBack.PASS) {
@@ -303,30 +304,19 @@ fun PromptLine(
             PromptBack.PASS -> Unit
         }
     }
-    // The keyboard takes the first Back itself (it only hides). Hidden by the owner while typing, it leaves the
-    // line as Back would; never when RootD is not resumed or its window lost the focus (permission question, pin
-    // window, shade, background), in name mode or with the hold panel open (keyboardHideLeaves).
-    val imeVisible = WindowInsets.isImeVisible
-    val windowFocused = LocalWindowInfo.current.isWindowFocused
-    val latestBackState by rememberUpdatedState(backState)
-    val latestWindowFocused by rememberUpdatedState(windowFocused)
-    var imeWasVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(imeVisible) {
-        val resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        val leave = keyboardHideLeaves(latestBackState, imeWasVisible, imeVisible, resumed, latestWindowFocused)
-        imeWasVisible = imeVisible
-        if (leave) finish()
-    }
-    // How high the command list may reach: up to the status tiles' bottom (or the status bar), never over them.
+    // How high the command list may reach: up to the status tiles' bottom (or the status bar), never over them,
+    // with room left for what stands above the rows in the home column ([aboveRowsPx]).
     val density = LocalDensity.current
     val statusBarTop = WindowInsets.statusBars.getTop(density).toFloat()
     var fieldTopPx by remember { mutableStateOf(Float.NaN) }
     val listRoomPx = with(density) {
-        fieldTopPx - maxOf(rowsCeilingPx, statusBarTop) - (8.dp + 12.dp + 8.dp).toPx()
+        listRoom(fieldTopPx, rowsCeilingPx, statusBarTop, aboveRowsPx, (8.dp + 12.dp + 8.dp).toPx())
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (top.isNotEmpty()) {
+        if (!rowsShowing) {
+            dock()
+        } else if (top.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().background(fill, RectangleShape).padding(horizontal = 12.dp, vertical = 6.dp)) {
                 // One composition per (place, hit): when the list changes under the finger (a shortcut load arrives
                 // between down and up), the row at that place is a new one whose touch handler never saw the down,

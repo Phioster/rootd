@@ -5,7 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Owner's findings on 483ac1d: Back leaves the prompt; the dock steps aside while rows show; the list fits.
+// Owner's findings on 483ac1d / 8b6986f: Back (second gesture) leaves the prompt; the dock steps aside while rows
+// show; the list fits under the tiles and whatever stands above the rows.
 class PromptBackTest {
     private fun st(
         focused: Boolean = true, text: String = ":", rows: Boolean = true, naming: Boolean = false,
@@ -36,26 +37,12 @@ class PromptBackTest {
         assertEquals(PromptBack.PASS, promptBack(st(active = false, naming = true, held = true)))
     }
 
-    // ---- the keyboard hidden by the user (the IME took the Back) leaves the prompt too ----
+    // ---- owner's decision 2026-12-15: two gestures. The first Back only hides the keyboard (the system's);
+    // the field keeps its text and focus, so the second Back finds it here and clears it.
 
-    private fun hide(s: PromptState = st(), was: Boolean = true, now: Boolean = false, resumed: Boolean = true, windowFocused: Boolean = true) =
-        keyboardHideLeaves(s, was, now, resumed, windowFocused)
-
-    @Test fun aKeyboardHiddenWhileTypingLeavesThePrompt() {
-        assertTrue(hide())
-        assertTrue(hide(st(text = "ma")))
-        assertTrue(hide(st(text = "", rows = false)))
-    }
-
-    @Test fun otherReasonsForTheKeyboardToGoKeepTheText() {
-        assertFalse(hide(was = false))                                 // it was never up
-        assertFalse(hide(now = true))                                  // still up
-        assertFalse(hide(resumed = false))                             // permission question, pin window, background
-        assertFalse(hide(windowFocused = false))                       // a dialog or the shade took the window's focus
-        assertFalse(hide(st(naming = true, held = true)))              // name mode: Back closes it on its own
-        assertFalse(hide(st(held = true)))                             // hold panel: the next Back closes it
-        assertFalse(hide(st(focused = false)))                         // RootD hid it itself (drawer, finish)
-        assertFalse(hide(st(active = false)))                          // something covers the prompt
+    @Test fun afterTheKeyboardWentTheNextBackClears() {
+        assertEquals(PromptBack.CLEAR, promptBack(st(focused = true, text = ":", rows = true)))
+        assertEquals(PromptBack.CLEAR, promptBack(st(focused = true, text = "ma", rows = false))) // nothing matches
     }
 
     // ---- rows showing: one notion for the dock ----
@@ -82,5 +69,13 @@ class PromptBackTest {
         assertEquals(1, commandRowsThatFit(-20f, 100f, 6))
         assertEquals(6, commandRowsThatFit(Float.POSITIVE_INFINITY, 100f, 6)) // not measured yet
         assertEquals(6, commandRowsThatFit(300f, 0f, 6))      // row height unknown
+    }
+
+    @Test fun whatStandsAboveTheRowsComesOffTheRoom() {
+        // Field top 1500, tiles end at 300, a paused-widgets line and the home card take 200 above the rows.
+        assertEquals(1000f, listRoom(fieldTopPx = 1500f, ceilingPx = 300f, statusBarPx = 50f, aboveRowsPx = 200f, gapsPx = 0f))
+        assertEquals(4, commandRowsThatFit(listRoom(1500f, 300f, 50f, 600f, 0f), 140f, 6))
+        assertEquals(1150f, listRoom(1500f, 0f, 50f, 300f, 0f)) // no tiles measured: the status bar is the limit
+        assertTrue(listRoom(Float.NaN, 300f, 50f, 0f, 0f).isNaN()) // field not measured yet
     }
 }

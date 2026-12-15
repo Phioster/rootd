@@ -244,8 +244,10 @@ fun HomeScreen(
     }
 
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) say("app not found") }
-    // Rows above the prompt (PromptLine's one notion of it): the dock steps aside meanwhile.
-    var promptRows by remember { mutableStateOf(false) }
+    // How far the prompt's own column starts below the bottom column's top (the `widgets paused` line, the home-app
+    // card and their gaps): the command list leaves room for them under the status tiles.
+    var bottomColumnTopPx by remember { mutableFloatStateOf(Float.NaN) }
+    var promptColumnTopPx by remember { mutableFloatStateOf(Float.NaN) }
     // The status tiles' bottom edge in the root (px), for the command list's top limit; 0 until drawn.
     var statusBottomPx by remember { mutableFloatStateOf(0f) }
     // Hits and target tiles (TargetActions.kt); registers the folder picker's launcher, so never conditional.
@@ -634,7 +636,8 @@ fun HomeScreen(
                     .then(if (claudeOpen) Modifier else Modifier.imePadding())
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     // Its content's height (no keyboard): where the news list ends; state only while news shows.
-                    .onSizeChanged { newsControl.bottomColumnMeasured(it.height.toFloat()) },
+                    .onSizeChanged { newsControl.bottomColumnMeasured(it.height.toFloat()) }
+                    .onGloballyPositioned { bottomColumnTopPx = it.positionInRoot().y },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (anyPaused) WidgetsPausedLine(onLoad = { app.loadWidgets() })
@@ -660,26 +663,12 @@ fun HomeScreen(
                     )
                 } else Column(
                     Modifier.onGloballyPositioned { c ->
+                        promptColumnTopPx = c.positionInRoot().y
                         val rootHeight = c.findRootCoordinates().size.height
                         claudeBottom = with(density) { (rootHeight - c.positionInRoot().y).coerceAtLeast(0f).toDp() }
                     },
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Fades out over the first half of the pull, gone (no touches) past it. Not there while the
-                    // prompt shows rows (hits, hold panel, commands): they would push it up over the tiles, and no tap
-                    // may land on it through a row; it comes back the moment the rows go.
-                    if (!newsControl.covers && !promptRows) Dock(
-                        modifier = Modifier.graphicsLayer { alpha = (1f - 2f * news.shown).coerceIn(0f, 1f) },
-                        apps = dockApps,
-                        icons = app.iconCache,
-                        tintIcons = settings.tintIcons,
-                        confirmKey = dockConfirm,
-                        onConfirmChange = { dockConfirm = it },
-                        onLaunch = launchApp,
-                        onRemove = { a -> store.update { it.toggleDock(a.key) } },
-                        onMove = { key, to -> store.update { it.moveDockTo(key, to) } },
-                        onPanelPositioned = { geometry.panel = it },
-                    )
                     PromptLine(
                         apps = apps,
                         hidden = settings.hidden,
@@ -712,7 +701,25 @@ fun HomeScreen(
                         onAskContacts = commands.askContacts,
                         onDirectCall = commands.runner::directCall,
                         rowsCeilingPx = statusBottomPx,
-                        onRowsShownChange = { shown -> promptRows = shown; if (shown) dockConfirm = null },
+                        aboveRowsPx = (promptColumnTopPx - bottomColumnTopPx).takeIf { it.isFinite() && it > 0f } ?: 0f,
+                        onRowsShownChange = { shown -> if (shown) dockConfirm = null },
+                        dock = {
+                            // Fades out over the first half of the pull, gone (no touches) past it. Composed by
+                            // PromptLine in its place above the field only while no rows show (hits, hold panel,
+                            // commands), decided in the same pass as the rows: never both, never neither.
+                            if (!newsControl.covers) Dock(
+                                modifier = Modifier.graphicsLayer { alpha = (1f - 2f * news.shown).coerceIn(0f, 1f) },
+                                apps = dockApps,
+                                icons = app.iconCache,
+                                tintIcons = settings.tintIcons,
+                                confirmKey = dockConfirm,
+                                onConfirmChange = { dockConfirm = it },
+                                onLaunch = launchApp,
+                                onRemove = { a -> store.update { it.toggleDock(a.key) } },
+                                onMove = { key, to -> store.update { it.moveDockTo(key, to) } },
+                                onPanelPositioned = { geometry.panel = it },
+                            )
+                        },
                     )
                 }
             }

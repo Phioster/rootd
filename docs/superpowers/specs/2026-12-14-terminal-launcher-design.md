@@ -382,6 +382,14 @@ für die es geöffnet wurde; nichts muss doppelt getan oder bestätigt werden, w
 Aktion landet man im sinnvollen Folgezustand; nichts muss seitlich gewischt oder erst gesucht werden, um eine
 Aktion zu erreichen. Jede neue Fläche legt fest, was sie schließt (Aktion erledigt, Tipp daneben, Zurück, Home).
 
+**Befehlszeile: Dock und Zurück (Entscheidung des Besitzers 2026-12-15).** Das Dock tritt zur Seite, solange
+über der Zeile Zeilen zu sehen sind (Treffer, `[name] [tile]`, Befehle oder eine Zeile darüber); es kommt zurück,
+sobald sie weg sind, nie zusammen mit ihnen. Die erste Zurück-Geste klappt die Tastatur ein (Text, Fokus und
+Liste bleiben; ein Tipp ins Feld holt die Tastatur mit dem Text zurück), die zweite leert das Feld und schließt
+die Liste. Ist die Tastatur schon zu, genügt eine. Namensmodus und `[name] [tile]` schließt Zurück vorher; ein
+leeres Feld ohne Fokus lässt Zurück wie in 0.4.1. Die Befehlsliste reicht nie in die Statuskacheln, auch nicht mit
+der Zeile `widgets paused after a crash` oder der Karte für die Start-App darüber.
+
 ### 7.14 Claude-Bereich als Kachel mit Liste (Plan 3, entschieden 2026-12-14)
 
 Ersetzt die Platzierung aus 7.1 und 7.6 (Liste mitten auf Seite 1). Die Skript-Seite von 7.6 gilt weiter.
