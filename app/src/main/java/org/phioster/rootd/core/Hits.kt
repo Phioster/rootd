@@ -129,7 +129,12 @@ data class CallHit(val contact: Contact, val number: PhoneNumber, val direct: Bo
     override val key get() = "c:${contact.name}/${number.number}"
 }
 
-private class Cand(val tier: Int, val kind: Int, val title: String, val key: String, val hit: Hit)
+private class Cand(val tier: Int, val kind: Int, val title: String, val key: String, val hit: Hit) {
+    // Computed once per candidate, not per comparison.
+    val role: Int by lazy(LazyThreadSafetyMode.NONE) { roleOf(hit) }
+    val person: String by lazy(LazyThreadSafetyMode.NONE) { personKey(title) }
+    val chat: Int by lazy(LazyThreadSafetyMode.NONE) { chatFirst(hit) }
+}
 
 private val candOrder = compareBy<Cand>({ it.tier }, { it.kind }, { it.title }, { it.key })
 
@@ -158,7 +163,10 @@ private fun chatFirst(hit: Hit): Int = if (hit is ShortcutHit && hit.shortcut.wo
 /** The label as two apps write the same person: emoji variation selectors and joiners do not count. */
 internal fun personKey(labelLc: String): String = labelLc.filterNot { it == '\uFE0F' || it == '\uFE0E' || it == '\u200D' }
 
-private val personOrder = compareBy<Cand>({ it.tier }, { roleOf(it.hit) }, { personKey(it.title) }, { chatFirst(it.hit) }, { it.title }, { it.key })
+private val personOrder = compareBy<Cand>({ it.tier }, { it.role }, { it.person }, { it.chat }, { it.title }, { it.key })
+
+/** Prefix, word start or contained ([matchTier] 0 to 2); tier 3 (scattered letters) is weak. */
+private const val STRONG_TIERS = 2
 
 private fun low(s: String) = s.lowercase(Locale.ROOT)
 
@@ -184,7 +192,13 @@ fun promptHits(
     a.forEach { out.add(it.hit) }
 
     // B: apps, exactly as before.
-    rankApps(q, apps, hidden).forEach { out.add(AppHit(it)) }
+    // Ruling 2026-12-15 after the device test: strong matches of every group before weak ones. Only apps match
+    // weakly (A takes tiers 0-1, C 0-2), so the apps' scattered-letter hits move below C, in rankApps' order.
+    val ranked = rankApps(q, apps, hidden)
+    val weakApps = ArrayList<AppEntry>()
+    for (app in ranked) {
+        if ((matchTier(low(app.displayName), q) ?: Int.MAX_VALUE) <= STRONG_TIERS) out.add(AppHit(app)) else weakApps.add(app)
+    }
 
     // C: the rest, tiers 0 to 2 (contacts 0 and 1).
     val c = ArrayList<Cand>()
@@ -220,6 +234,7 @@ fun promptHits(
         if (sc != null && !perPersonApp.add(sc.shortcut.pkg + "\u0000" + personKey(cand.title))) continue
         out.add(cand.hit)
     }
+    weakApps.forEach { out.add(AppHit(it)) }
     return out.take(max)
 }
 

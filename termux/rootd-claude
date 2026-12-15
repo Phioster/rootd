@@ -2,8 +2,9 @@
 # rootd-claude: Claude sessions for the RootD launcher.
 #   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
 #                               {key,kind,id,title,dir,last,running,wait,bg,idle[,alias]}
-#                               wait: a session waits for the owner (status "waiting", or "blocked" with no live
-#                               process); idle: active, none waits, none is busy or working (finished its turn)
+#                               wait: a session waits for the owner (status "waiting", or state "blocked" with no
+#                               status: its process is gone); idle: active, none waits, and every session has
+#                               status "idle" (or no status and state "done")
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions

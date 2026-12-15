@@ -404,7 +404,9 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
   angeheftete Projekte, dann zuletzt benutzte; darunter `[+ new project]` und `[all N]`. `:c` in der
   Befehlszeile öffnet dieselbe Liste. [V]
 - **Tipp auf eine Zeile [P]:** Sitzung im Hintergrund starten (wie `tasks/Auftrag`: `--bg --remote-control`)
-  und die Claude-App nach vorne holen. Läuft sie schon (`running`), nur die App öffnen.
+  und die Claude-App nach vorne holen. Läuft sie schon (`running`, `waiting` oder `idle`), nur die App öffnen.
+  Rechts in der Zeile: `waiting` (eine echte Rückfrage), `idle` (aktiv, Zug beendet, blass; zählt auf der
+  Kachel nicht als `run`), `running`, sonst `pinned` oder die Zeitangabe (Entscheidung des Besitzers 2026-12-15).
 - **Langer Druck auf eine Zeile [P]:** `[terminal]` öffnet die Sitzung im Termux-Fenster; dazu `[pin]`/`[unpin]`. [V]
 - **Kurze Wege (7.13):** Die Liste schließt sich nach jeder ausgeführten Aktion selbst, ebenso bei Tipp
   daneben, Zurück und Home. Keine Rückfragen.
@@ -591,7 +593,14 @@ Wort darin beginnt damit, 2 enthält es, 3 die Buchstaben kommen in dieser Reihe
    (Nachrichten), dann alles andere (Kontakte-App, Telefon-App …). Für denselben Namen (Emoji-Varianten
    wie ❤ und ❤️ gelten als gleich) zeigt jede App höchstens eine Zeile, ein Chat vor ihren anderen Einträgen.
 
-Folgen, die so gewollt sind: Kein fremder Chat und kein Kontakt steht je vor einer App. Ohne Ziele und
+**Entscheidung 2026-12-15 nach Gerätetest: gute Treffer vor verstreuten Buchstaben, danach die abgesprochene
+Reihenfolge.** (`enge` zeigte MeinMagenta und NextDNS Manager über dem Chat „Engel“.) Gute Treffer sind Stufe 0
+bis 2 (Anfang, Wortanfang, enthalten), schwache Stufe 3 (Buchstaben verstreut in dieser Reihenfolge; das gibt es
+nur bei Apps). Alle guten Treffer aller Gruppen kommen vor allen schwachen; innerhalb der guten gilt A, B, C wie
+oben, die schwachen Apps folgen in ihrer heutigen Reihenfolge.
+
+Folgen, die so gewollt sind: Kein fremder Chat und kein Kontakt steht vor einer App, die gut passt (nur vor
+Apps, die nur über verstreute Buchstaben passen). Ohne Ziele und
 Kontakte ist die Liste Zeichen für Zeichen die heutige. Ein selbst benanntes Ziel schlägt eine App nur, wenn
 sein Name mit dem Getippten beginnt (der Besitzer hat den Namen so gewählt); `pla` öffnet weiter den Play
 Store und nicht das Ziel `fahrplan`. Eine Verknüpfung mit eigenem Eintrag erscheint einmal, nicht doppelt.

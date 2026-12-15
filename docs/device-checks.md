@@ -188,7 +188,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 - [ ] Eine wartende Sitzung zeigt `waiting` (Akzentfarbe) und steht ganz oben, vor den anderen laufenden; die Kachel zeigt `1 wait`.
 - [ ] (Erst `bash ~/rootd/termux/install.sh` noch einmal ausführen: neues Skript.) Eine fertige Hintergrund-Sitzung (Zug beendet, keine Frage offen) zeigt `idle` (blass) und zählt auf der Kachel nicht als `run`; erst eine echte Rückfrage (Erlaubnis, Eingabe) zeigt `waiting` und `1 wait`.
 - [ ] Eine laufende Sitzung zeigt den aktuellen Namen aus Claude (z. B. „Dead Drop App“, in der Claude-App umbenannt in „flipper zero handy funktionen“: die Zeile zeigt „flipper zero handy funktionen“).
-- [ ] Ein angeheftetes Projekt (z. B. Sanctumd), in dessen Ordner mehrere Sitzungen laufen: die Zeile zeigt `running`, und `waiting`, sobald irgendeine davon wartet (nicht nur die erste).
+- [ ] Ein angeheftetes Projekt (z. B. Sanctumd), in dessen Ordner mehrere Sitzungen laufen: die Zeile zeigt `running` (oder `idle`, wenn alle ihren Zug beendet haben), und `waiting`, sobald irgendeine davon wartet (nicht nur die erste).
 - [ ] Liste ein, zwei Minuten offen lassen: die Zeitangaben laufen mit (aus `now` wird `1m`, aus `59m` wird `1h`), ohne dass man die Liste neu öffnet.
 - [ ] Tipp daneben (auch auf Dock oder Befehlszeile), `close`, Zurück und Home schließen die Liste; Home schließt sie, ohne die Seite zu wechseln. In einer anderen App und zurück: die Liste ist zu. `close` (bzw. später `back`) reagiert auch auf einen Tipp knapp links neben dem Wort.
 - [ ] Bei offener Liste: kein Seitenwechsel, kein Drawer-Wischen, kein Homemenü durch Wischen oder langen Druck neben der Liste.
@@ -212,7 +212,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 
 Nur mit einer Sitzung testen, die beendet werden darf (z. B. vorher über die Liste eine gespeicherte Sitzung im Hintergrund starten).
 
-- [ ] Langer Druck auf eine im Hintergrund laufende Zeile (`running` oder `waiting`): in der Zeile stehen `[terminal]` `[stop]` `[pin]`, in dieser Reihenfolge, alles ohne seitliches Wischen sichtbar.
+- [ ] Langer Druck auf eine im Hintergrund laufende Zeile (`running`, `idle` oder `waiting`): in der Zeile stehen `[terminal]` `[stop]` `[pin]`, in dieser Reihenfolge, alles ohne seitliches Wischen sichtbar.
 - [ ] `[stop]` antippen (keine Rückfrage): die Knöpfe gehen weg, die Zeile zeigt `stopping`, die Liste bleibt offen. Ein Tipp auf die Zeile währenddessen tut nichts. Nach ein paar Sekunden zeigt die Zeile statt `stopping` die Zeitangabe (z. B. `now`; eine angeheftete Zeile zeigt `pinned`), die Kachel zählt eine Sitzung weniger (`N run`), in `claude agents` fehlt sie; in der Befehlszeile erscheint dabei nichts.
 - [ ] Danach Tipp auf dieselbe Zeile: die Claude-App kommt nach vorne und setzt dasselbe Gespräch fort (der bisherige Verlauf ist da, keine neue leere Sitzung).
 - [ ] Gleich nach dem ersten `[stop]` (Liste noch offen) eine zweite Hintergrund-Sitzung beenden: geht genauso, ohne die Liste neu zu öffnen.
@@ -568,6 +568,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 **Verknüpfungen der Apps in der Befehlszeile**
 - [ ] `ma` zeigt Apps zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
 - [ ] `engel` (eine Person, die in WhatsApp, Nachrichten, Kontakte und Telefon vorkommt): oben steht der WhatsApp-Chat (`whatsapp chat`, Enter öffnet ihn), darunter die Kontaktzeile (`call`), dann `messages chat`; keine App steht zweimal da.
+- [ ] `enge` (mit Apps wie MeinMagenta oder NextDNS Manager, die nur über verstreute Buchstaben passen): oben der WhatsApp-Chat „Engel“, dann `call`, erst danach diese Apps; Enter öffnet den Chat. `spo` zeigt Spotify weiter vor einem Chat „Sport“.
 - [ ] Ein Tipp auf einen Chat öffnet genau diesen Chat.
 - [ ] `pla` + Enter öffnet weiter den Play Store, auch wenn später ein Ziel `fahrplan` heißt.
 - [ ] Ein Wort, das zufällig einen Chat-Namen trifft (aber keine App), öffnet mit Enter diesen Chat statt der Websuche. Für die Websuche dann `:web <wort>`. Bitte sagen, ob das im Alltag stört.

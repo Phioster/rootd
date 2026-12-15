@@ -257,15 +257,16 @@ class HitsTest {
 
     // --- review fix round 1
     private val whatsapp = AppEntry("WhatsApp", "com.whatsapp", "com.whatsapp.Main")
-    @Test fun shortcutOfInstalledVisibleAppAppearsButNeverAboveAnApp() {
-        // Camera matches "ma" only at tier 3 (letters in order), Mama at tier 0: the app still comes first.
+    @Test fun shortcutOfInstalledVisibleAppAppearsAboveOnlyAWeakApp() {
+        // Camera matches "ma" only at tier 3 (letters in order), Mama at tier 0. Ruling 2026-12-15 (device test):
+        // strong before weak, so the chat and the contact now come before the app (was: app first).
         val h = promptHits("ma", listOf(app("Camera"), whatsapp), emptySet(), emptyList(), listOf(pub("Mama")), listOf(contact("Mama", "1")))
-        assertEquals(listOf("Camera", "Mama", "Mama"), titles(h))
-        assertTrue(h[0] is AppHit); assertTrue(h[1] is ShortcutHit); assertTrue(h[2] is CallHit)
+        assertEquals(listOf("Mama", "Mama", "Camera"), titles(h))
+        assertTrue(h[0] is ShortcutHit); assertTrue(h[1] is CallHit); assertTrue(h[2] is AppHit)
     }
     @Test fun hiddenWhatsappDropsOnlyItsShortcut() {
         val h = promptHits("ma", listOf(app("Camera"), whatsapp), setOf(whatsapp.key), emptyList(), listOf(pub("Mama")), listOf(contact("Mama", "1")))
-        assertEquals(listOf("Camera", "Mama"), titles(h)); assertTrue(h[1] is CallHit)
+        assertEquals(listOf("Mama", "Camera"), titles(h)); assertTrue(h[0] is CallHit)
     }
     @Test fun contactsFromDedupesSameNameAndNumberAcrossIds() {
         val cs = contactsFrom(listOf(row(1, "Mama", "0231 1"), row(2, "Mama", "0231-1"), row(3, "Mama", "0231 2")))
