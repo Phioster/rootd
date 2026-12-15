@@ -19,6 +19,7 @@ data class RawShortcut(
 /** A shortcut an app publishes, already cleaned and capped. */
 data class Published(val pkg: String, val id: String, val label: String, val source: String, val word: String) {
     val targetId: String get() = "s:$pkg/$id"
+    internal val labelLc: String by lazy(LazyThreadSafetyMode.PUBLICATION) { label.lowercase(Locale.ROOT) }
 
     fun asTarget(added: Boolean = false): Target =
         Target(kind = TargetKind.SHORTCUT, label = label, pkg = pkg, shortcutId = id, source = source, word = word, added = added)
@@ -60,7 +61,9 @@ fun publishedFrom(raw: List<RawShortcut>, appLabels: Map<String, String>): List<
 
 data class ContactRow(val contactId: Long, val name: String?, val number: String?, val type: Int, val superPrimary: Boolean)
 data class PhoneNumber(val number: String, val type: String)
-data class Contact(val name: String, val numbers: List<PhoneNumber>)
+data class Contact(val name: String, val numbers: List<PhoneNumber>) {
+    internal val nameLc: String by lazy(LazyThreadSafetyMode.PUBLICATION) { name.lowercase(Locale.ROOT) }
+}
 
 private fun numberType(t: Int) = when (t) { 2 -> "mobile"; 1 -> "home"; 3 -> "work"; else -> "other" }
 private fun numberKey(n: String) = n.filter { it != ' ' && it != '-' && it != '/' && it != '(' && it != ')' && it != '[' && it != ']' }
@@ -79,11 +82,16 @@ fun contactsFrom(rows: List<ContactRow>): List<Contact> {
         val acc = byId[row.contactId] ?: Acc(name).also { byId[row.contactId] = it }
         acc.nums.add(Triple(rank, order++, PhoneNumber(number, type)))
     }
-    return byId.values.take(MAX_CONTACTS).map { acc ->
+    val seenPairs = HashSet<String>() // the same name with the same number is one hit, even across contact ids
+    val out = ArrayList<Contact>()
+    for (acc in byId.values) {
+        if (out.size >= MAX_CONTACTS) break
         val sorted = acc.nums.sortedWith(compareBy({ it.first }, { it.second }))
         val seen = HashSet<String>()
-        Contact(acc.name, sorted.map { it.third }.filter { seen.add(numberKey(it.number)) })
+        val nums = sorted.map { it.third }.filter { seen.add(numberKey(it.number)) && seenPairs.add(acc.name + "\u0000" + numberKey(it.number)) }
+        if (nums.isNotEmpty()) out.add(Contact(acc.name, nums))
     }
+    return out
 }
 
 sealed interface Hit { val title: String; val tag: String; val key: String }
@@ -120,7 +128,7 @@ fun promptHits(
     published: List<Published>, contacts: List<Contact>, max: Int = 4,
 ): List<Hit> {
     val q = low(query.trim())
-    if (q.isEmpty() || max <= 0) return emptyList()
+    if (q.isEmpty() || q.startsWith(":") || max <= 0) return emptyList() // ":" is for commands
     val out = ArrayList<Hit>()
 
     // A: owner entries whose own name starts with, or has a word starting with, the query.
@@ -155,14 +163,14 @@ fun promptHits(
         for (p in published) {
             if (p.targetId in ownerIds) continue
             if (p.pkg in known && p.pkg !in visible) continue
-            val tier = matchTier(low(p.label), q)?.takeIf { it <= 2 } ?: continue
-            c.add(Cand(tier, 1, low(p.label), p.targetId, ShortcutHit(p)))
+            val tier = matchTier(p.labelLc, q)?.takeIf { it <= 2 } ?: continue
+            c.add(Cand(tier, 1, p.labelLc, p.targetId, ShortcutHit(p)))
         }
     }
     for (ct in contacts) {
         val number = ct.numbers.firstOrNull() ?: continue
-        val tier = matchTier(low(ct.name), q)?.takeIf { it <= 1 } ?: continue
-        c.add(Cand(tier, 2, low(ct.name), "c:${ct.name}/${number.number}", CallHit(ct, number, direct = false)))
+        val tier = matchTier(ct.nameLc, q)?.takeIf { it <= 1 } ?: continue
+        c.add(Cand(tier, 2, ct.nameLc, "c:${ct.name}/${number.number}", CallHit(ct, number, direct = false)))
     }
     c.sortWith(candOrder)
     c.forEach { out.add(it.hit) }
@@ -175,8 +183,8 @@ fun callHits(arg: String, contacts: List<Contact>, max: Int = 4): List<CallHit> 
     if (q.isEmpty() || max <= 0) return emptyList()
     val found = ArrayList<Cand>()
     for (ct in contacts) {
-        val tier = matchTier(low(ct.name), q)?.takeIf { it <= 1 } ?: continue
-        found.add(Cand(tier, 0, low(ct.name), ct.name, CallHit(ct, ct.numbers.firstOrNull() ?: continue, direct = true)))
+        val tier = matchTier(ct.nameLc, q)?.takeIf { it <= 1 } ?: continue
+        found.add(Cand(tier, 0, ct.nameLc, ct.name, CallHit(ct, ct.numbers.firstOrNull() ?: continue, direct = true)))
     }
     found.sortWith(candOrder)
     val out = ArrayList<CallHit>()

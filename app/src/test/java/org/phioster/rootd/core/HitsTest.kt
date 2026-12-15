@@ -37,7 +37,7 @@ class HitsTest {
     }
     @Test fun appMatchingStaysLowercaseOnly() { // like rankApps: no diacritic folding
         val a = listOf(app("Bär"))
-        assertEquals(rankApps("bar", a), promptHits("bar", a, emptySet(), emptyList(), emptyList(), emptyList()).map { (it as AppHit).app })
+        assertTrue(promptHits("bar", a, emptySet(), emptyList(), emptyList(), emptyList()).isEmpty())
         assertTrue(promptHits("BÄR", a, emptySet(), emptyList(), emptyList(), emptyList()).isNotEmpty())
     }
 
@@ -119,8 +119,10 @@ class HitsTest {
         assertEquals(listOf("Anna Schmidt"), titles(promptHits("ann", emptyList(), emptySet(), emptyList(), emptyList(), cs)))
         assertEquals(listOf("Anna Schmidt"), titles(promptHits("sch", emptyList(), emptySet(), emptyList(), emptyList(), cs)))
     }
-    @Test fun noContactsNoCallHit() =
-        assertTrue(promptHits("ma", emptyList(), emptySet(), emptyList(), emptyList(), emptyList()).none { it is CallHit })
+    @Test fun noContactsNoCallHit() {
+        val h = promptHits("ma", listOf(app("Maps")), emptySet(), listOf(link("mama")), listOf(pub("Mama chat")), emptyList(), max = 10)
+        assertEquals(3, h.size); assertTrue(h.none { it is CallHit })
+    }
     @Test fun callHitsOnePerNumberBestFirst() {
         val c = Contact("Mama", listOf(PhoneNumber("1", "mobile"), PhoneNumber("2", "home")))
         val h = callHits("ma", listOf(c, contact("Peter", "9")))
@@ -238,5 +240,44 @@ class HitsTest {
             OpenResult.NOT_HOME to "set rootd as home app first", OpenResult.NO_ACCESS to "no access: mama",
             OpenResult.NO_APP to "nothing opens this: mama", OpenResult.LOCKED to "unlock first", OpenResult.FAILED to "could not open: mama")
         e.forEach { (r, s) -> assertEquals(s, openLine(r, "mama")) }
+    }
+
+    // --- review fix round 1
+    private val whatsapp = AppEntry("WhatsApp", "com.whatsapp", "com.whatsapp.Main")
+    @Test fun shortcutOfInstalledVisibleAppAppearsButNeverAboveAnApp() {
+        // Camera matches "ma" only at tier 2, Mama at tier 0: the app still comes first.
+        val h = promptHits("ma", listOf(app("Camera"), whatsapp), emptySet(), emptyList(), listOf(pub("Mama")), listOf(contact("Mama", "1")))
+        assertEquals(listOf("Camera", "Mama", "Mama"), titles(h))
+        assertTrue(h[0] is AppHit); assertTrue(h[1] is ShortcutHit); assertTrue(h[2] is CallHit)
+    }
+    @Test fun hiddenWhatsappDropsOnlyItsShortcut() {
+        val h = promptHits("ma", listOf(app("Camera"), whatsapp), setOf(whatsapp.key), emptyList(), listOf(pub("Mama")), listOf(contact("Mama", "1")))
+        assertEquals(listOf("Camera", "Mama"), titles(h)); assertTrue(h[1] is CallHit)
+    }
+    @Test fun contactsFromDedupesSameNameAndNumberAcrossIds() {
+        val cs = contactsFrom(listOf(row(1, "Mama", "0231 1"), row(2, "Mama", "0231-1"), row(3, "Mama", "0231 2")))
+        assertEquals(listOf(listOf("0231 1"), listOf("0231 2")), cs.map { c -> c.numbers.map { it.number } })
+    }
+    @Test fun hitKeysAreUniqueOverHostileInput() {
+        val cs = contactsFrom(List(50) { row((it % 7).toLong(), "Mama", if (it % 2 == 0) "1" else "2") } + List(20) { row(100L + it, "Mama", "1") })
+        val ps = publishedFrom(List(30) { raw(pkg = "com.whatsapp", id = "m${it % 5}", short = "Mama") }, emptyMap())
+        val h = promptHits("ma", listOf(app("Maps")), emptySet(), listOf(link("mama")), ps, cs, max = 100)
+        assertEquals(h.size, h.map { it.key }.toSet().size)
+        val c = callHits("ma", cs, max = 100)
+        assertEquals(c.size, c.map { it.key }.toSet().size)
+    }
+    @Test fun colonQueryGivesNoHits() =
+        assertTrue(promptHits(":ma", listOf(app("Maps")), emptySet(), listOf(link(":mama")), listOf(pub(":Mama")), listOf(contact(":Mama", "1"))).isEmpty())
+    @Test fun groupATieBreaksOnId() {
+        val a = link("same", "https://a.org/1"); val b = link("same", "https://b.org/2")
+        val ids = listOf(a.id, b.id).sorted()
+        assertEquals(ids, promptHits("sa", emptyList(), emptySet(), listOf(a, b), emptyList(), emptyList()).map { it.key })
+        assertEquals(ids, promptHits("sa", emptyList(), emptySet(), listOf(b, a), emptyList(), emptyList()).map { it.key })
+    }
+    @Test fun loadRuleEdges() {
+        val min = 60_000L; val t = 100 * min
+        assertFalse(shouldLoadShortcuts(t, t + 10 * min - 1, false, false, false))
+        assertFalse(shouldLoadShortcuts(t, t - 5, false, false, true))
+        assertFalse(shouldLoadShortcuts(t, t - 5, true, false, true))
     }
 }
