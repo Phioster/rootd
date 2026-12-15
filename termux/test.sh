@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Tests for termux/rootd-claude. Runs only against a throwaway HOME under $TMPDIR with a stub
+# Tests for termux/rootd-claude and termux/rootd-sys. Run only against a throwaway HOME under $TMPDIR with a stub
 # `claude` and a stub `claude-titel`; the real HOME and the real claude are never touched.
 set -u
 cd "$(dirname "$0")"
@@ -561,6 +561,73 @@ sed 's#^PATH=.*#PATH=/nonexistent#' "$SCRIPT" > "$T/nojq"
 O=$(PATH=/nonexistent /data/data/com.termux/files/usr/bin/bash "$T/nojq" list 2>/dev/null); rc=$?
 check "jq missing: answers jq missing" "$O" '. == {"ok":false,"error":"jq missing"}'
 [ $rc = 1 ] && ok "jq missing: exits 1" || bad "jq missing: exits 1" "rc=$rc"
+
+# --- rootd-sys: device chores. Only fake binaries, never the real termux-wifi-enable: the script puts Termux's
+# bin first in PATH, so the fake is named through ROOTD_WIFI_BIN (an absolute path) in every single call. ---
+SYS="$PWD/rootd-sys"
+WLOG="$T/wifi.log"
+mkdir -p "$T/sysbin"
+# fake <name> <body>: a termux-wifi-enable stand-in that logs its argument first, then runs <body>.
+fake() { printf '#!/data/data/com.termux/files/usr/bin/bash\nprintf "%%s\\n" "$1" >> "%s"\necho "noise on stdout"\n%s\n' "$WLOG" "$2" > "$T/sysbin/$1"
+  chmod +x "$T/sysbin/$1"; }
+fake wifi-ok 'exit 0'
+fake wifi-offfail '[ "$1" = false ] && exit 1; exit 0'
+fake wifi-onfail '[ "$1" = true ] && exit 1; exit 0'
+fake wifi-hang '[ "$1" = false ] && exec sleep 30; exit 0'
+# sys <fake> [env...] -- <args>: one run with that fake and no wait between off and on
+sys() { local b=$1; shift; : > "$WLOG"; ROOTD_WIFI_BIN="$T/sysbin/$b" ROOTD_WIFI_WAIT=${WAIT_:-0} "$SYS" "$@" 2>>"$T/stderr"; }
+calls() { tr '\n' ' ' < "$WLOG" 2>/dev/null; }
+
+O=$(sys wifi-ok wifi-restart); rc=$?
+check "sys wifi-restart: ok" "$O" '. == {"ok":true}'
+[ $rc = 0 ] && ok "sys wifi-restart: exit 0" || bad "sys wifi-restart: exit 0" "rc=$rc"
+[ "$(calls)" = "false true " ] && ok "sys wifi-restart: exactly false then true" || bad "sys wifi-restart: exactly false then true" "$(calls)"
+[ "$(printf '%s' "$O" | jq -s length 2>/dev/null)" = 1 ] && ok "sys wifi-restart: stdout is one JSON document (tool noise kept off it)" \
+  || bad "sys wifi-restart: stdout is one JSON document" "$O"
+s=$(date +%s%N); O=$(WAIT_=1 sys wifi-ok wifi-restart); e=$(( ($(date +%s%N) - s) / 1000000 ))
+[ "$e" -ge 1000 ] && ok "sys wifi-restart: waits ROOTD_WIFI_WAIT between off and on" || bad "sys wifi-restart: waits ROOTD_WIFI_WAIT" "${e} ms"
+
+O=$(sys wifi-offfail wifi-restart); rc=$?
+check "sys failing off: off failed" "$O" '. == {"ok":false,"error":"off failed"}'
+[ $rc = 1 ] && ok "sys failing off: exit 1" || bad "sys failing off: exit 1" "rc=$rc"
+[ "$(calls)" = "false true " ] && ok "sys failing off: true is still sent" || bad "sys failing off: true is still sent" "$(calls)"
+O=$(sys wifi-onfail wifi-restart)
+check "sys failing on: on failed" "$O" '. == {"ok":false,"error":"on failed"}'
+
+s=$(date +%s); O=$(sys wifi-hang wifi-restart); e=$(( $(date +%s) - s ))
+check "sys hanging off: off failed" "$O" '. == {"ok":false,"error":"off failed"}'
+[ "$(calls)" = "false true " ] && ok "sys hanging off: true is still sent" || bad "sys hanging off: true is still sent" "$(calls)"
+[ "$e" -ge 5 ] && [ "$e" -le 10 ] && ok "sys hanging off: cut by timeout 6" || bad "sys hanging off: cut by timeout 6" "${e} s"
+
+O=$(sys no-such-tool wifi-restart); rc=$?
+check "sys termux-api missing: api missing" "$O" '. == {"ok":false,"error":"api missing"}'
+[ $rc = 1 ] && ok "sys termux-api missing: exit 1" || bad "sys termux-api missing: exit 1" "rc=$rc"
+[ ! -s "$WLOG" ] && ok "sys termux-api missing: nothing switched" || bad "sys termux-api missing: nothing switched" "$(calls)"
+
+for a in "" "nosuch" "wifi-restart extra"; do
+  O=$(sys wifi-ok $a); rc=$?
+  check "sys '$a': usage" "$O" '. == {"ok":false,"error":"usage"}'
+  [ $rc = 1 ] && ok "sys '$a': exit 1" || bad "sys '$a': exit 1" "rc=$rc"
+  [ ! -s "$WLOG" ] && ok "sys '$a': nothing switched" || bad "sys '$a': nothing switched" "$(calls)"
+done
+
+sed 's#^PATH=.*#PATH=/nonexistent#' "$SYS" > "$T/sysnojq"
+: > "$WLOG"; O=$(PATH=/nonexistent ROOTD_WIFI_BIN="$T/sysbin/wifi-ok" ROOTD_WIFI_WAIT=0 /data/data/com.termux/files/usr/bin/bash "$T/sysnojq" wifi-restart 2>/dev/null); rc=$?
+[ "$O" = '{"ok":false,"error":"jq missing"}' ] && ok "sys jq missing: the plain line" || bad "sys jq missing: the plain line" "$O"
+[ $rc = 1 ] && ok "sys jq missing: exit 1" || bad "sys jq missing: exit 1" "rc=$rc"
+[ ! -s "$WLOG" ] && ok "sys jq missing: nothing switched" || bad "sys jq missing: nothing switched" "$(calls)"
+
+# TERM while waiting between off and on (and while the off call hangs): the on is still sent, at once.
+for b in wifi-ok wifi-hang; do
+  : > "$WLOG"
+  ROOTD_WIFI_BIN="$T/sysbin/$b" ROOTD_WIFI_WAIT=20 "$SYS" wifi-restart > "$T/sys.out" 2>>"$T/stderr" & pid=$!
+  for i in $(seq 100); do grep -qx false "$WLOG" 2>/dev/null && break; sleep 0.05; done
+  sleep 0.2; s=$(date +%s); kill -TERM $pid; wait $pid; rc=$?; e=$(( $(date +%s) - s ))
+  [ "$(calls)" = "false true " ] && ok "sys TERM ($b): true is still sent" || bad "sys TERM ($b): true is still sent" "$(calls)"
+  [ "$e" -le 3 ] && ok "sys TERM ($b): handled at once" || bad "sys TERM ($b): handled at once" "${e} s"
+  check "sys TERM ($b): one JSON document, interrupted" "$(cat "$T/sys.out")" '. == {"ok":false,"error":"interrupted"}'
+  [ $rc = 143 ] && ok "sys TERM ($b): exit 143" || bad "sys TERM ($b): exit 143" "rc=$rc"
+done
 
 echo "--- $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

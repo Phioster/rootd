@@ -1,8 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Installiert rootd-claude nach ~/.local/bin. Ändert sonst nichts.
+# Installiert rootd-claude und rootd-sys nach ~/.local/bin. Ändert sonst nichts.
 set -u
-SRC="$(cd "$(dirname "$0")" && pwd)/rootd-claude"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SRC="$HERE/rootd-claude"
 DEST="$HOME/.local/bin/rootd-claude"
+SYS_SRC="$HERE/rootd-sys"
+SYS_DEST="$HOME/.local/bin/rootd-sys"
 PROPS="$HOME/.termux/termux.properties"
 FEHLER=0
 
@@ -16,6 +19,11 @@ if C=$(PATH="$TBIN:$PATH" command -v claude); then
   echo "ok:     claude gefunden: $C -> $(readlink -f "$C")"
   case $C in "$TBIN"/*) ;; *) echo "achtung: claude liegt nicht in $TBIN; unter RUN_COMMAND evtl. nicht auffindbar."; FEHLER=1 ;; esac
 else echo "fehlt:  claude (Claude Code nicht gefunden)"; FEHLER=1; fi
+# :wifi restart (rootd-sys) schaltet das WLAN über Termux:API; nur geprüft, nie aufgerufen.
+if W=$(PATH="$TBIN:$PATH" command -v termux-wifi-enable); then
+  echo "ok:     termux-wifi-enable gefunden: $W"
+  echo "        (dazu muss die App Termux:API installiert sein)"
+else echo "fehlt:  termux-wifi-enable (pkg install termux-api, dazu die App Termux:API) – nur für :wifi restart"; FEHLER=1; fi
 
 # Termux liest seine Einstellungen nur neu ein, wenn sein Fenster offen ist: nach dem Eintragen
 # Termux öffnen und dort termux-reload-settings ausführen. Nie "Beenden erzwingen" – das beendet
@@ -38,6 +46,12 @@ fi
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$SRC" "$DEST" || { echo "abbruch: kopieren nach $DEST fehlgeschlagen."; exit 1; }
 echo "ok:     $DEST installiert"
-[ "$FEHLER" = 0 ] && echo "fertig: RootD kann Claude-Sitzungen anzeigen und starten." \
+if [ -e "$SYS_DEST" ] && ! head -n 3 "$SYS_DEST" 2>/dev/null | grep -q '^# rootd-sys:'; then
+  echo "abbruch: $SYS_DEST gibt es schon und ist kein rootd-sys; nichts überschrieben."
+  exit 1
+fi
+install -m 755 "$SYS_SRC" "$SYS_DEST" || { echo "abbruch: kopieren nach $SYS_DEST fehlgeschlagen."; exit 1; }
+echo "ok:     $SYS_DEST installiert"
+[ "$FEHLER" = 0 ] && echo "fertig: RootD kann Claude-Sitzungen anzeigen und starten und das WLAN neu starten." \
   || echo "fertig, aber oben fehlt noch etwas."
 exit "$FEHLER"

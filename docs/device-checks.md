@@ -625,3 +625,51 @@ Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der E
 - [ ] Im Namensmodus die Tastatur mit Zurück schließen und dann warten: links steht weiter `name>`, bis Zurück oder Home gedrückt wird. Bitte sagen, ob das hängend wirkt.
 - [ ] Bei einem Chat mit Namen: langer Druck → `[name]`, das Feld leer lassen, Enter → unten `name removed`; der Chat heißt wieder wie in WhatsApp.
 - [ ] `:settings`, `:claude` und `:news` öffnen wie in 0.4.1.
+
+### Befehle
+
+Vorher einmal in Termux: `bash ~/rootd/termux/install.sh` (legt `rootd-sys` neben `rootd-claude`; meldet `fehlt: termux-wifi-enable`, falls Termux:API fehlt).
+
+Die Tabelle der Befehle, in ihrer Reihenfolge:
+- [ ] `:wifi` + Enter: Androids WLAN-Feld geht auf (unten am Bildschirm), die Zeile ist leer und die Tastatur zu.
+- [ ] `:wifi restart` + Enter: unten `wifi restarting…` (normale Schrift), das WLAN-Symbol geht aus und nach etwa 2 Sekunden wieder an, nach ein paar Sekunden mehr unten `wifi back on`.
+- [ ] `:bt` + Enter: die Bluetooth-Einstellungen gehen auf.
+- [ ] `:torch` + Enter: die Taschenlampe geht an; noch einmal `:torch`: sie geht aus. Mit offener Kamera-App (Bild im Splitscreen) sagt `:torch` rot `flashlight busy`.
+- [ ] Taschenlampe mit `:torch` an, dann eine andere App öffnen: die Lampe bleibt an, bis man sie ausschaltet (`:torch` oder Schnelleinstellungen).
+- [ ] `:lock` + Enter: das Handy sperrt wie beim Doppeltipp, auch wenn `double tap locks` in den Einstellungen aus ist; Fingerabdruck entsperrt.
+- [ ] `:shot` + Enter: die Zeile leert sich, die Tastatur geht zu, dann macht Android ein Bildschirmfoto. Auf dem Bild sind weder Tastatur noch getippter Text.
+- [ ] `:timer 5` + Enter: unten `timer: 5 min` (normale Schrift); in der Uhr-App läuft ein Timer über 5 Minuten, ohne dass die Uhr-App sich öffnet. `:timer 0` + Enter: rot `usage: :timer 1-1440` über der Liste, der Text bleibt im Feld.
+- [ ] `:alarm 7:30` + Enter: unten `alarm: 07:30`; in der Uhr-App steht ein Wecker auf 7:30. `:alarm 730`, `:alarm 07.30` und `:alarm 7` (= 7:00) gehen genauso. `:alarm 25` + Enter: rot `usage: :alarm 7:30`, der Text bleibt.
+- [ ] `:call ma` zeigt die passenden Kontakte, rechts `mobile`, `home`, `work` oder `other`; Enter ruft den obersten gezeigten direkt an. `:call 0231…` (eine Nummer) + Enter wählt diese Nummer.
+- [ ] `:call zzz` (kein solcher Kontakt) + Enter: unten rot `no contact: zzz`, niemand wird angerufen.
+- [ ] `:maps dortmund hbf` + Enter: die Karten-App zeigt die Suche.
+- [ ] `:yt katzen` + Enter: YouTube Morphe öffnet die Suche nach „katzen“. Rechts in der Liste steht bei `:yt` `youtube morphe`.
+- [ ] `:sp queen` + Enter: Spotify öffnet die Suche nach „queen“.
+- [ ] `:web wetter` + Enter: die Websuche nach „wetter“ geht auf, auch wenn „wetter“ eine App trifft.
+- [ ] `:claude` + Enter öffnet die Claude-Liste wie in 0.4.1; `:c` + Enter auch.
+- [ ] `:news` + Enter öffnet die Nachrichtenseite (ist sie aus: rot `news page is off`).
+- [ ] `:settings` + Enter öffnet RootDs Einstellungen.
+- [ ] `:power` + Enter: Androids Ausschalt-Menü geht auf.
+- [ ] `:crash` (ganz ausgeschrieben) + Enter: die Tastatur geht zu, RootD stürzt ab, der Rückfall kommt wie in 0.4.1.
+- [ ] `:crashloop` (ganz ausgeschrieben) + Enter: wie in 0.4.1.
+
+Dazu:
+- [ ] `:` zeigt die Liste aller Befehle mit der Erklärung rechts; sechs Zeilen sind zu sehen, die Liste rollt nur senkrecht (nichts seitlich). `:` + Enter leert nur die Zeile.
+- [ ] `:to` + Enter schaltet die Lampe.
+- [ ] Kurze Wege, bitte sagen, ob das zu eifrig ist: `:s` + Enter macht sofort ein Bildschirmfoto, `:t` + Enter schaltet die Lampe, `:r` + Enter startet das WLAN neu, `:p` + Enter öffnet das Ausschalt-Menü.
+- [ ] `:cr` + Enter schreibt nur `:crash` ins Feld (Cursor am Ende, Tastatur bleibt offen); es stürzt nichts ab. Ein Tipp auf die Zeile `:crash` ebenso.
+- [ ] `:c` + Enter öffnet die Claude-Liste (nicht `:call`, nicht `:crash`).
+- [ ] `:timer` + Enter schreibt `:timer ` (mit Leerzeichen) und lässt die Tastatur offen, der Cursor steht am Ende; ein Tipp auf die Zeile `:timer 5` ebenso.
+- [ ] Ein Tipp auf `:torch` in der Liste schaltet die Lampe, die Zeile leert sich und die Tastatur geht zu.
+- [ ] `:call` ohne Kontakte-Berechtigung: `:call ma` zeigt nur die Zeile `allow contacts`. Tipp darauf → Androids Frage; „Zulassen“ → die Kontakte stehen sofort da (und `ma` in der normalen Suche zeigt jetzt auch Kontakte mit `call` rechts).
+- [ ] Bei der Kontakte-Frage zweimal „Nicht zulassen“: die Zeile `allow contacts` bleibt, der nächste Tipp öffnet RootDs Seite in den Android-Einstellungen. Dort erlauben und zurück: die Kontakte erscheinen.
+- [ ] Ohne Kontakte-Berechtigung zeigt die normale Suche keine Kontakte und keinen Hinweis; `:call 0231…` mit Nummer geht trotzdem.
+- [ ] Der erste Anruf über `:call` fragt nach der Anruf-Berechtigung; nach „Zulassen“ geht der Anruf sofort hinaus, ohne zweites Tippen.
+- [ ] Mit „Nicht zulassen“ bei der Anruf-Berechtigung öffnet sich stattdessen die Telefon-App mit der Nummer; man drückt dort selbst.
+- [ ] `mama` in der normalen Suche: der Treffer mit `call` rechts öffnet die Telefon-App mit der Nummer und wählt nicht (auch mit Enter nicht).
+- [ ] `:wifi restart` nach einem Neustart des Handys, ohne Termux zu öffnen: unten rot `open termux once`, das WLAN bleibt an. Mit laufendem Termux: `wifi restarting…`, dann `wifi back on`.
+- [ ] Ein zweites `:wifi restart`, während das erste läuft: rot `wifi restart is running`.
+- [ ] Ohne Termux:API (falls zum Probieren deinstalliert): `termux:api app missing`, das WLAN bleibt an.
+- [ ] `:shot`, `:lock`, `:power` bei ausgeschaltetem Dienst „RootD lock“: Androids Bedienungshilfen gehen auf, ohne Rückfrage.
+- [ ] In den Android-Bedienungshilfen steht bei „RootD lock“ der neue Satz („Lets RootD lock the phone (double tap, :lock), take a screenshot (:shot) and open the power menu (:power) when you ask for it. RootD does not read the screen.“), und der Dienst ist nach dem Update noch eingeschaltet.
+- [ ] Die Befehle gehen auch, während die Nachrichtenseite offen ist.

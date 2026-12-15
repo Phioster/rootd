@@ -112,3 +112,29 @@ Sitzung braucht keine Sperre.
   A–Z, a–z, 0–9 wird `-`.
 - Eine Sitzung, die nie gespeichert wurde, kann nicht im Hintergrund starten (`--bg` übergeht
   `--session-id`): `start` antwortet `unsaved`, `term` öffnet sie im Termux-Fenster.
+
+# rootd-sys
+
+Zweites Skript, für kleine Handgriffe am Gerät, die RootD selbst nicht darf. RootD ruft es über dieselbe
+Termux-Brücke auf (`RUN_COMMAND`), `install.sh` legt es neben `rootd-claude` nach `~/.local/bin/rootd-sys`.
+Es gibt immer genau ein JSON-Dokument aus; was die Termux-Werkzeuge selbst schreiben, geht nach stderr.
+
+```
+rootd-sys wifi-restart   # WLAN aus, 2 s warten, WLAN an (:wifi restart in RootD)
+```
+
+`wifi-restart` braucht `termux-wifi-enable` (`pkg install termux-api` und die App Termux:API). Es prüft
+erst seine Werkzeuge und schaltet nur, wenn alles da ist; fehlt `termux-wifi-enable`, antwortet es
+`{"ok":false,"error":"api missing"}` und schaltet nichts (RootD zeigt dann `run pkg install termux-api in
+termux`). Ist das Ausschalten einmal geschickt, wird das Einschalten in jedem Fall geschickt: auch wenn das
+Ausschalten scheitert oder hängt (jeder Aufruf wird nach 6 s abgebrochen) und auch wenn das Skript
+währenddessen `TERM`, `INT` oder `HUP` bekommt (eine `trap`; der laufende Aufruf wird erst beendet, dann
+kommt das Einschalten). Nur ein `kill -9` kann das verhindern.
+
+Antworten: `{"ok":true}` (Exit 0) oder `{"ok":false,"error":"…"}` (Exit 1) mit `off failed`, `on failed`,
+`api missing`, `usage` (unbekannter Befehl oder ein Argument zu viel), `interrupted` (Signal, Exit 143),
+ohne `jq` die feste Zeile `{"ok":false,"error":"jq missing"}`. Ob das WLAN danach wirklich an ist, fragt
+RootD Android selbst (`wifi back on` oder `wifi is still off: use :wifi`); der Exit-Code beweist nur, dass
+ein Befehl geschickt wurde. Die Wartezeit lässt sich für die Tests mit `ROOTD_WIFI_WAIT` (Sekunden, 0–99)
+ändern, das Werkzeug mit `ROOTD_WIFI_BIN`; `termux/test.sh` benutzt nur falsche Werkzeuge und schaltet
+nie wirklich.

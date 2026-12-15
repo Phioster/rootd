@@ -328,6 +328,15 @@ fun HomeScreen(
     )
     val pageSwipe = pages.swipe
     val openNews = rememberOpenNews(newsControl, pages.pager) { say(it) }
+    // The prompt's commands (CommandRunner.kt); registers the contacts and call permission launchers, so never
+    // conditional. Touches contacts only after the owner's action.
+    val commands = rememberCommandRunner(
+        app,
+        say = { text, ok -> say(text, ok) },
+        openSettings = { setSettingsOpen(true) },
+        openClaude = { setClaudeOpen(true) },
+        openNews = openNews,
+    )
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
     // The edit mode (EditMode.kt): on by a long press on an item, off by done, Back, Home, the drawer, a stop.
     val edit = rememberEditState()
@@ -682,24 +691,22 @@ fun HomeScreen(
                                 PromptAction.None -> Unit
                             }
                         },
-                        onCommand = { name ->
-                            runPromptCommand(
-                                name,
-                                openSettings = { setSettingsOpen(true) },
-                                openClaude = { setClaudeOpen(true) },
-                                news = openNews,
-                                openSpike = { setSpikeOpen(true) },
-                            )
-                        },
+                        onRun = commands.runner::run,
+                        onSpike = { setSpikeOpen(true) },
                         resetKey = promptResetTick,
                         message = if (showMessage) messageText else null,
                         messageIsError = !messageOk,
                         targets = settings.targets,
                         published = targetActions.published,
+                        contacts = commands.contacts,
                         tiled = targetActions.tiledIds,
-                        onFocus = targetActions.promptFocused,
+                        onFocus = { targetActions.promptFocused(); commands.promptFocused() },
                         onName = targetActions.nameTarget,
                         onTile = targetActions.tileTarget,
+                        morpheInstalled = commands.morpheInstalled,
+                        contactsGranted = commands.contactsGranted,
+                        onAskContacts = commands.askContacts,
+                        onDirectCall = commands.runner::directCall,
                     )
                 }
             }

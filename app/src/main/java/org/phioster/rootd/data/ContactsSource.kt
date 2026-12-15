@@ -1,0 +1,104 @@
+package org.phioster.rootd.data
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.SystemClock
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.util.Log
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.phioster.rootd.core.Contact
+import org.phioster.rootd.core.ContactRow
+import org.phioster.rootd.core.MAX_CONTACT_ROWS
+import org.phioster.rootd.core.contactsFrom
+import org.phioster.rootd.core.shouldLoadShortcuts
+
+/**
+ * The address book's phone numbers for `:call` and the prompt's `call` hits (spec 7.17). Memory only: nothing is
+ * written anywhere and nothing about a contact is logged (counts only). Loads nothing by itself: only the owner's
+ * prompt focus (once granted, never during the safe-start pause, at most every 10 minutes) and a fresh grant. One
+ * read at a time, on [Dispatchers.IO], at most [MAX_CONTACT_ROWS] rows; any failure keeps the old list.
+ */
+class ContactsSource(context: Context, private val scope: CoroutineScope, private val paused: () -> Boolean) {
+    private val app = context.applicationContext
+    private val state = MutableStateFlow<List<Contact>>(emptyList())
+    private val loading = AtomicBoolean(false)
+
+    /** When the last read ended (elapsedRealtime), also a failed one; 0 before the first. */
+    private val loadedAtMs = AtomicLong(0L)
+
+    /** Empty without READ_CONTACTS or before the first read; a stable instance between reads. */
+    val contacts: StateFlow<List<Contact>> = state.asStateFlow()
+
+    val granted: Boolean
+        get() = runCatching { app.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED }
+            .getOrDefault(false)
+
+    /** The prompt got focus: reads when granted, not paused, and never read or 10 minutes old. */
+    fun promptFocused() {
+        if (!granted) return
+        val busy = loading.get()
+        if (!shouldLoadShortcuts(loadedAtMs.get(), SystemClock.elapsedRealtime(), false, busy, runCatching { paused() }.getOrDefault(true))) return
+        load()
+    }
+
+    /** The owner just allowed contacts: reads at once. */
+    fun grantedNow() {
+        if (granted) load()
+    }
+
+    private fun load() {
+        if (!loading.compareAndSet(false, true)) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                val rows = read()
+                val list = contactsFrom(rows)
+                Log.i(TAG, "contacts: ${list.size} from ${rows.size} rows")
+                state.value = list
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "contacts read failed: ${t.javaClass.name}")
+            } finally {
+                loadedAtMs.set(SystemClock.elapsedRealtime())
+                loading.set(false)
+            }
+        }
+    }
+
+    private fun read(): List<ContactRow> {
+        val rows = ArrayList<ContactRow>()
+        val columns = arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.IS_SUPER_PRIMARY)
+        app.contentResolver.query(Phone.CONTENT_URI, columns, null, null, null)?.use { c ->
+            val id = c.getColumnIndexOrThrow(Phone.CONTACT_ID)
+            val name = c.getColumnIndexOrThrow(Phone.DISPLAY_NAME)
+            val number = c.getColumnIndexOrThrow(Phone.NUMBER)
+            val type = c.getColumnIndexOrThrow(Phone.TYPE)
+            val primary = c.getColumnIndexOrThrow(Phone.IS_SUPER_PRIMARY)
+            while (rows.size < MAX_CONTACT_ROWS && c.moveToNext()) {
+                rows.add(
+                    ContactRow(
+                        contactId = c.getLong(id),
+                        name = c.getString(name),
+                        number = c.getString(number),
+                        type = if (c.isNull(type)) 0 else c.getInt(type),
+                        superPrimary = !c.isNull(primary) && c.getInt(primary) != 0,
+                    ),
+                )
+            }
+        }
+        return rows
+    }
+
+    private companion object {
+        const val TAG = "ContactsSource"
+    }
+}

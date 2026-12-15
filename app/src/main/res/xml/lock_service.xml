@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- RootD lock: asks for nothing. No window content, no gestures, no key filtering, no flags; the event mask is
-     cleared again when the service connects. It is only used to lock the phone on a double tap. -->
+     cleared again when the service connects. It is only used on the owner's request for three global actions: lock
+     the phone (double tap, :lock), Android's own screenshot (:shot; RootD never gets the picture) and the power menu
+     (:power). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/lock_service_description"
     android:accessibilityFeedbackType="feedbackGeneric"

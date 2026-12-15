@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lock_service_label">RootD lock</string>
-    <string name="lock_service_description">Lets a double tap on RootD\'s home screen lock the phone. RootD does not read the screen.</string>
+    <string name="lock_service_description">Lets RootD lock the phone (double tap, :lock), take a screenshot (:shot) and open the power menu (:power) when you ask for it. RootD does not read the screen.</string>
 </resources>

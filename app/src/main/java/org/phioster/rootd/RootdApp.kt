@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.phioster.rootd.data.AppRepository
 import org.phioster.rootd.data.ClaudeRepository
+import org.phioster.rootd.data.ContactsSource
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.data.NewsImages
@@ -35,6 +36,7 @@ import org.phioster.rootd.data.StatusSource
 import org.phioster.rootd.data.TargetOpener
 import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.data.TermuxResults
+import org.phioster.rootd.data.Torch
 import org.phioster.rootd.data.WeatherRepository
 import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.core.PictureVisits
@@ -96,6 +98,15 @@ class RootdApp : Application() {
      * owner's action only (the settings section, a hit or tile tap), never at start.
      */
     val targetOpener by lazy { TargetOpener(this, shortcutRepository) }
+
+    /**
+     * The address book for `:call` and the prompt's call hits: created by the owner's action only (prompt focus
+     * with the permission granted, the grant itself), never at start; memory only, loads nothing by itself.
+     */
+    val contactsSource by lazy { ContactsSource(this, appScope, paused = { picturesPaused.value }) }
+
+    /** `:torch`: created by the first `:torch`, never at start. */
+    val torch by lazy { Torch(this) }
 
     /** The news pictures' visits, misses and last row results: for the process; pure memory, loads nothing. */
     val newsVisits = PictureVisits()

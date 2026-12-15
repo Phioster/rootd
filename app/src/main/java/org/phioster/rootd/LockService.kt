@@ -6,9 +6,11 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * RootD's accessibility service, used for one thing only: the double tap on free space of a home page locks the
- * phone ([lock], `GLOBAL_ACTION_LOCK_SCREEN`), which keeps fingerprint and face unlock working (unlike
- * `DevicePolicyManager.lockNow`). It asks for nothing (no window content, no gestures, no keys, no events: the
+ * RootD's accessibility service, used only on the owner's request: the double tap on free space of a home page and
+ * `:lock` lock the phone ([lock], `GLOBAL_ACTION_LOCK_SCREEN`), which keeps fingerprint and face unlock working
+ * (unlike `DevicePolicyManager.lockNow`); `:shot` asks Android for its own screenshot ([screenshot]; Android takes
+ * and stores it, RootD never sees it: `takeScreenshot()` is never called) and `:power` opens the power menu
+ * ([powerMenu]). It asks for nothing (no window content, no gestures, no keys, no events: the
  * event mask is cleared at connection) and holds no state; RootD never depends on it (safe start and the crash
  * fallback do not touch it).
  */
@@ -45,6 +47,22 @@ class LockService : AccessibilityService() {
             connected?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false
         } catch (t: Throwable) {
             Log.w("LockService", "lock failed: $t")
+            false
+        }
+
+        /** Android's own screenshot (`GLOBAL_ACTION_TAKE_SCREENSHOT`); false when not connected or failed. Never throws. */
+        fun screenshot(): Boolean = try {
+            connected?.performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) ?: false
+        } catch (t: Throwable) {
+            Log.w("LockService", "screenshot failed: $t")
+            false
+        }
+
+        /** Android's power menu (`GLOBAL_ACTION_POWER_DIALOG`); false when not connected or failed. Never throws. */
+        fun powerMenu(): Boolean = try {
+            connected?.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) ?: false
+        } catch (t: Throwable) {
+            Log.w("LockService", "power menu failed: $t")
             false
         }
     }

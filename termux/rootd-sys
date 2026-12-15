@@ -1,0 +1,55 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# rootd-sys: device chores for the RootD launcher.
+#   wifi-restart   Wi-Fi off, wait ROOTD_WIFI_WAIT seconds (default 2), Wi-Fi on, through Termux:API's
+#                  termux-wifi-enable. The tools are checked before anything is switched; once the off was
+#                  sent, the on is sent in every case: after a failing or hanging off (each call is cut after
+#                  6 s), and on TERM, INT or HUP (a trap; the call in flight is stopped first).
+# stdout carries exactly one JSON document, built with jq: {"ok":true} or {"ok":false,"error":"…"} with
+# "usage", "api missing" (termux-wifi-enable not installed: pkg install termux-api), "off failed",
+# "on failed", "interrupted" (exit 143). A missing jq is answered as {"ok":false,"error":"jq missing"}.
+# The tool's own output goes to stderr. Exit 0 only for {"ok":true}.
+set -u
+# RUN_COMMAND may start us without the interactive PATH; jq and termux-wifi-enable live here.
+PATH=/data/data/com.termux/files/usr/bin:$PATH
+WIFI=${ROOTD_WIFI_BIN:-termux-wifi-enable}
+WAIT=${ROOTD_WIFI_WAIT:-2}
+[[ $WAIT =~ ^[0-9]{1,2}$ ]] || WAIT=2
+STEP_TIMEOUT=6
+
+CHILD=""   # the background step being waited for (so a signal can stop it)
+ON_DUE=0   # 1 from just before the off is sent until the on has returned
+
+fail() { jq -cn --arg e "$1" '{ok:false,error:$e}'; [ -n "${2:-}" ] && printf 'rootd-sys: %s\n' "$2" >&2; exit 1; }
+
+# In the background and waited for, so that a signal is handled at once and not after the step. Only the child's
+# output goes to stderr: the script's own stdout stays where it is, also for a trap that runs meanwhile.
+step() { "$@" >&2 </dev/null & CHILD=$!; wait "$CHILD"; local rc=$?; CHILD=""; return $rc; }
+switch() { step timeout "$STEP_TIMEOUT" "$WIFI" "$1"; }
+stop_child() { [ -n "$CHILD" ] || return 0; kill -TERM "$CHILD" 2>/dev/null; wait "$CHILD" 2>/dev/null; CHILD=""; }
+back_on() { [ "$ON_DUE" = 1 ] || return 0; timeout "$STEP_TIMEOUT" "$WIFI" true >&2 </dev/null; ON_DUE=0; }
+interrupted() { trap '' TERM INT HUP; stop_child; back_on; trap - EXIT
+  jq -cn '{ok:false,error:"interrupted"}'; exit 143; }
+
+cmd_wifi_restart() {
+  [ $# = 0 ] || fail usage "wifi-restart takes no arguments"
+  command -v "$WIFI" >/dev/null || fail "api missing" "no $WIFI: pkg install termux-api"
+  local off=0 on=0
+  ON_DUE=1
+  switch false || off=$?
+  step sleep "$WAIT"
+  switch true || on=$?
+  ON_DUE=0
+  [ "$off" = 0 ] || fail "off failed" "off: exit $off"
+  [ "$on" = 0 ] || fail "on failed" "on: exit $on"
+  jq -cn '{ok:true}'
+}
+
+if ! command -v jq >/dev/null; then printf '%s\n' '{"ok":false,"error":"jq missing"}'; exit 1; fi
+trap interrupted TERM INT HUP
+# Any other way out (an error in the script itself) still switches Wi-Fi back on.
+trap 'stop_child; back_on' EXIT
+cmd=${1:-}; [ $# -gt 0 ] && shift
+case $cmd in
+  wifi-restart) cmd_wifi_restart "$@" ;;
+  *) fail usage "usage: rootd-sys wifi-restart" ;;
+esac
