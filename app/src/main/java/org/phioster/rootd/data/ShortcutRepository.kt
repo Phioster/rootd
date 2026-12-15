@@ -32,10 +32,12 @@ import org.phioster.rootd.core.OpenResult
 import org.phioster.rootd.core.PinOutcome
 import org.phioster.rootd.core.Published
 import org.phioster.rootd.core.RawShortcut
+import org.phioster.rootd.core.ShortcutLoad
 import org.phioster.rootd.core.Target
 import org.phioster.rootd.core.TargetKind
 import org.phioster.rootd.core.addTarget
 import org.phioster.rootd.core.cleanLabel
+import org.phioster.rootd.core.dirtyAfterLoad
 import org.phioster.rootd.core.pinnedShortcutIds
 import org.phioster.rootd.core.publishedFrom
 import org.phioster.rootd.core.shortcutWord
@@ -120,8 +122,9 @@ class ShortcutRepository(
 
     /**
      * On IO; never throws; applies its own result (also when it comes after the time-out). Home -> not home: the
-     * old list is kept until it is stale or dirty (only [hostPermission] flips); opening one of its shortcuts then
-     * says NOT_HOME ([open]'s SecurityException path).
+     * old list stays until the next load (stale or dirty); that load finds no host permission, empties the list and
+     * leaves it dirty ([dirtyAfterLoad]), so the first focus after RootD is home again reads at once. Opening one of
+     * the old shortcuts meanwhile says NOT_HOME ([open]'s SecurityException path).
      */
     private fun query(): Load = try {
         val apps = launcherApps ?: throw IllegalStateException("no launcher apps")
@@ -130,6 +133,7 @@ class ShortcutRepository(
             // Not the home app (any more): the apps' other shortcuts leave the hits at this reload (spec 7.17);
             // named and tiled ones stay, they are owner entries in the settings.
             publishedState.value = emptyList()
+            dirty.set(dirtyAfterLoad(ShortcutLoad.NO_HOST, dirty.get()))
             Load.NoHost
         } else {
             dirty.set(false) // a change during the query makes the list stale again

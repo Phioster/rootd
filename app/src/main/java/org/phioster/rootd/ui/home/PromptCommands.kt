@@ -20,6 +20,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onSizeChanged
@@ -38,12 +39,17 @@ import org.phioster.rootd.core.contactRowTap
 import org.phioster.rootd.crash.triggerCrash
 import org.phioster.rootd.ui.theme.Term
 
-// The prompt's command mode (spec 7.17), moved out of PromptLine.kt unchanged: what Enter or a tap decided, and the rows.
+// The prompt's command mode (spec 7.17), moved out of PromptLine.kt: what Enter or a tap decided, and the rows. Changed
+// since the move (Task 9): a command row's tap passes the typed input (`commandRowTap(spec, panel.input)`), and every
+// row here is at least [CommandRowHeight] tall.
 
 private const val CRASH_DELAY_MS = 150L
 
 /** Command rows visible at once; the list scrolls vertically past them (spec 7.17). */
 private const val COMMAND_ROWS_SHOWN = 6
+
+/** Every row of the command mode (commands, contacts, `allow contacts`): a touch target of at least 48 dp (spec 7.13). */
+private val CommandRowHeight = 48.dp
 
 /**
  * Carries out what Enter or a tap decided in command mode (core/CommandPanel.kt). [finish] clears and closes the line,
@@ -98,10 +104,13 @@ internal fun CommandRows(
     onCommand: (PromptCommand) -> Unit,
 ) {
     // One row's height: measured from a drawn row, seeded from HitRow's own make-up (a bodyLarge line and 6 dp above
-    // and below), so the first frame already has the right cap; kept while the rows switch between commands and contacts.
+    // and below, at least [CommandRowHeight]), so the first frame already has the right cap; kept while the rows switch
+    // between commands and contacts.
     val density = LocalDensity.current
     val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-    val seedPx = with(density) { ((if (lineHeight.isSp) lineHeight.toPx() else 24.dp.toPx()) + 12.dp.toPx()).roundToInt() }
+    val seedPx = with(density) {
+        maxOf((if (lineHeight.isSp) lineHeight.toPx() else 24.dp.toPx()) + 12.dp.toPx(), CommandRowHeight.toPx()).roundToInt()
+    }
     var rowPx by remember { mutableIntStateOf(0) }
     val measure = Modifier.onSizeChanged { if (it.height > 0) rowPx = it.height }
     val empty = when (panel) {
@@ -137,6 +146,7 @@ internal fun CommandRows(
                                 top = i == 0,
                                 onClick = { onCommand(commandRowTap(spec, panel.input)) },
                                 onLongClick = null,
+                                minHeight = CommandRowHeight,
                             )
                         }
                     }
@@ -146,20 +156,27 @@ internal fun CommandRows(
                 // Keyed by place and hit (contact keys may repeat): a list that changes under the finger is a new row.
                 key(i, hit) {
                     Box(measure) {
-                        HitRow(title = hit.title, tag = hit.tag, top = i == 0, onClick = { onCommand(contactRowTap(hit)) }, onLongClick = null)
+                        HitRow(title = hit.title, tag = hit.tag, top = i == 0, onClick = { onCommand(contactRowTap(hit)) }, onLongClick = null,
+                            minHeight = CommandRowHeight)
                     }
                 }
             }
             CommandPanel.AllowContacts ->
-                HitRow(title = "allow contacts", tag = "", top = true, onClick = { onCommand(PromptCommand.AskContacts) }, onLongClick = null)
+                HitRow(title = "allow contacts", tag = "", top = true, onClick = { onCommand(PromptCommand.AskContacts) }, onLongClick = null,
+                    minHeight = CommandRowHeight)
             // Dim and not clickable; Enter does nothing until the list is there.
-            is CommandPanel.LoadingContacts -> Text(
-                "  loading contacts",
-                color = Term.InkDim,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
+            is CommandPanel.LoadingContacts -> Box(
+                Modifier.fillMaxWidth().heightIn(min = CommandRowHeight),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    "  loading contacts",
+                    color = Term.InkDim,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            }
         }
     }
 }

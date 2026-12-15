@@ -31,8 +31,13 @@ fun resolveHits(query: String, hits: List<Hit>): PromptAction {
     }
 }
 
-/** Whether the long-pressed [held] hit is still among [hits] (by key); a reload that drops it closes the hold panel. */
-fun heldStillThere(held: Hit, hits: List<Hit>): Boolean = hits.any { it.key == held.key }
+/**
+ * Whether the long-pressed [held] hit still exists (by key) among the owner's [targets] or the apps' [published]
+ * shortcuts: the whole lists, not the four shown rows, so a hit pushed down by new ones keeps the hold panel. A reload
+ * that drops it closes the panel.
+ */
+fun heldStillThere(held: Hit, targets: List<Target>, published: List<Published>): Boolean =
+    targets.any { it.id == held.key } || published.any { it.targetId == held.key }
 
 /**
  * The caller's [message] drawn over the command rows: only while the field holds exactly the text it held when the

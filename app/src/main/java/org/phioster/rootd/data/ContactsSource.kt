@@ -48,6 +48,7 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
 
     /** Counts [clear]s: a read that started before one never publishes its (now unpermitted) list after it. */
     private val generation = AtomicInteger(0)
+    private val publishLock = Any()
 
     /** Empty without READ_CONTACTS or before the first read; a stable instance between reads. */
     val contacts: StateFlow<List<Contact>> = state.asStateFlow()
@@ -82,8 +83,10 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
 
     /** The permission was taken back: nothing of the old list stays shown. */
     fun clear() {
-        generation.incrementAndGet()
-        state.value = emptyList()
+        synchronized(publishLock) {
+            generation.incrementAndGet()
+            state.value = emptyList()
+        }
         loadedAtMs.set(0L)
         readyState.value = false
     }
@@ -127,7 +130,8 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
             val list = contactsFrom(rows)
             Log.i(TAG, "contacts: ${list.size} from ${rows.size} rows")
             // Permission taken back meanwhile (clear()): the late answer is dropped, nothing of it is shown.
-            if (generation.get() == gen) state.value = list
+            // Check and publish under the same lock as clear(): never a list of an older generation after it.
+            synchronized(publishLock) { if (generation.get() == gen) state.value = list }
         } catch (t: Throwable) {
             Log.w(TAG, "contacts read failed: ${t.javaClass.name}")
         } finally {

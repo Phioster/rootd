@@ -67,7 +67,7 @@ führt den obersten aus. Braucht ein Befehl eine Angabe, schreibt Enter nur sein
 `:lock`, `:shot` und `:power` brauchen den Dienst „RootD lock“ (ist er aus, öffnen sie die Bedienungshilfen).
 
 **Berechtigungen:** zwei neue, beide erst beim ersten Gebrauch gefragt, nicht beim Start: *Kontakte lesen*
-beim ersten Tipp auf `allow contacts` hinter `:call name`; *Anrufen* beim ersten Anruf eines Kontakts über
+beim ersten Tipp (oder Enter) auf `allow contacts` hinter `:call name`; *Anrufen* beim ersten Anruf eines Kontakts über
 `:call` (abgelehnt: die Telefon-App öffnet sich mit der Nummer, man wählt selbst). Dazu ohne Frage
 *WLAN-Zustand lesen*, nur für die ehrliche Rückmeldung nach `:wifi restart`.
 
@@ -102,8 +102,10 @@ home app: app shortcuts are off`.
   die eigenen); sie werden einmal neu hinzugefügt.
 - Groß- und Kleinschreibung zählt beim Suchen nicht, Umlaute werden aber nicht gleichgesetzt (`a` findet
   kein `ä`).
-- Ein Kontakt, dessen Name nur aus Ziffern besteht, ist hinter `:call` nicht per Namen erreichbar (das Getippte
-  gilt als Nummer und öffnet die Wähltaste); in der normalen Suche ist er zu finden.
+- Ein Kontakt, dessen Name nur aus Zeichen einer Telefonnummer besteht (Ziffern, `*`, `#`, ein `+` am Anfang,
+  Leerzeichen `-` `/` `(` `)` `.`, mindestens eine Ziffer; etwa `110`, `(1)`, `1-2`), ist hinter `:call` nicht per
+  Namen erreichbar (das Getippte gilt als Nummer und öffnet nur die Wähltaste); in der normalen Suche ist er zu
+  finden, ein Tipp öffnet dort die Wähltaste mit seiner Nummer.
 
 ## Stand 0.4.1
 

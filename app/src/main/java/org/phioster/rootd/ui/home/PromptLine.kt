@@ -203,11 +203,11 @@ fun PromptLine(
     }
     // Only while the hold panel is open; otherwise Back is the home screen's as before.
     BackHandler(enabled = held != null) { closeHeld() }
-    // A reload (shortcuts, targets, apps) that drops the held hit closes the hold panel: nothing stands for a hit
+    // A reload (shortcuts, targets) that drops the held hit closes the hold panel: nothing stands for a hit
     // that is no longer found. The query cannot change while it is open (typing closes it), so only a reload does this.
-    LaunchedEffect(hits) {
+    LaunchedEffect(targets, published) {
         val h = held
-        if (h != null && !heldStillThere(h, hits)) closeHeld()
+        if (h != null && !heldStillThere(h, targets, published)) closeHeld()
     }
     // The caller's line over the command rows belongs to the text typed when it came (Task 9): once the owner types
     // on, a stale line is not drawn there any more; it still times out by itself.

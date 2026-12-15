@@ -664,14 +664,16 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Hält man einen Treffer lange (`[name] [tile]` offen), während die Liste der Verknüpfungen gerade neu geladen wird und dieser Treffer dabei wegfällt, schließt sich das Feld von selbst. Kaum gezielt herbeizuführen; nur melden, falls `[name] [tile]` einmal unter einem Treffer steht, den es nicht mehr gibt.
 
 **Nicht Start-App, Neustart, sicherer Start**
-- [ ] Den Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen. `settings → shortcuts`: oben `not the home app: app shortcuts are off` mit `[set as home]`. In der Zeile bleiben Apps, eigene Ziele, benannte Chats und Kontakte; die übrigen Chats verschwinden erst, wenn RootD die Liste neu liest (nach 10 Minuten oder wenn eine App ihre Verknüpfungen ändert, etwa nach einer neuen WhatsApp-Nachricht) – bis dahin können sie noch stehen.
+- [ ] Den Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen. `settings → shortcuts`: oben `not the home app: app shortcuts are off` mit `[set as home]`. In der Zeile bleiben Apps, eigene Ziele, benannte Chats und Kontakte; die übrigen Chats verschwinden erst, wenn RootD die Liste neu liest: beim nächsten Tipp in die Zeile (oder Öffnen von `settings → shortcuts`), falls inzwischen eine App eine Änderung gemeldet hat (etwa WhatsApp nach einer neuen Nachricht) oder das letzte Lesen über 10 Minuten her ist – bis dahin können sie noch stehen. Ein Tipp auf so einen Chat sagt dann rot `set rootd as home app first`.
 - [ ] Noch als Nicht-Start-App: die Kachel `mama` und der Treffer `mama` öffnen den Chat weiterhin (laut Android-Dokumentation; nur am Gerät prüfbar). Öffnet er nicht: rot `set rootd as home app first`. Befehle, Links, Dateien und Ordner gehen weiter.
-- [ ] `[set as home]` führt zur Auswahl der Start-App; RootD wählen, danach ist die Zeile weg und `ma` zeigt wieder die Chats.
+- [ ] `[set as home]` führt zur Auswahl der Start-App; RootD wählen, danach ist die Zeile weg, und nach dem nächsten Tipp in die Befehlszeile zeigt `ma` wieder die Chats (sofort, nicht erst nach 10 Minuten).
 - [ ] Das Handy neu starten und die Startseite öffnen: sie ist sofort da, nichts hängt; `ma` zeigt nach dem ersten Tipp in die Zeile wieder die Chats.
 - [ ] `:wifi restart` nach dem Neustart, ohne Termux zu öffnen: unten rot `open termux once`, das WLAN bleibt an. Mit laufendem Termux: `wifi restarting…`, dann `wifi back on`.
 - [ ] Ohne Termux:API (falls zum Probieren deinstalliert): `termux:api app missing`, das WLAN bleibt an.
 - [ ] `:yt katzen` mit deinstalliertem oder deaktiviertem Morphe: öffnet die Suche im Browser oder der YouTube-App; geht gar nichts, steht rot `nothing opens youtube` (nie gar nichts).
-- [ ] `:crash` (ganz ausgeschrieben) + Enter: die Tastatur geht zu, RootD stürzt ab, der Rückfall kommt wie in 0.4.1. `:cr` + Enter schreibt vorher nur `:crash` ins Feld (es stürzt nichts ab), ein Tipp auf die Zeile `:crash` ebenso; `:cr` + Enter und sofort noch einmal Enter: es stürzt nichts ab.
+- [ ] `:cr` + Enter schreibt nur `:crash` ins Feld (Cursor am Ende, Tastatur bleibt offen); es stürzt nichts ab. Ein Tipp auf die Zeile `:crash` ebenso.
+- [ ] `:cr` + Enter und sofort noch einmal Enter (schnell hintereinander): es stürzt nichts ab, im Feld steht `:crash`. Erst ein Enter nach einer kurzen Pause löst den Absturz-Test aus (das ist der nächste Punkt).
+- [ ] `:crash` (ganz ausgeschrieben) + Enter: die Tastatur geht zu, RootD stürzt ab, der Rückfall kommt wie in 0.4.1.
 - [ ] Nach `:crash` (sicherer Start): die Zeile findet Apps und `mama`, aber keine anderen Chats, bis `[load widgets]` getippt ist.
 - [ ] Noch im sicheren Start: in Chrome „Zum Startbildschirm hinzufügen“ mit einer neuen Seite → `added: <name>` wie sonst; die App, in der man ist, bleibt vorn.
 - [ ] `:crashloop` (ganz ausgeschrieben) + Enter: wie in 0.4.1 (am Ende über `[retry rootd]` zurück).

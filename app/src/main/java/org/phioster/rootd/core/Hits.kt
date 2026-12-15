@@ -208,6 +208,16 @@ fun shouldLoadShortcuts(loadedAtMs: Long, nowMs: Long, dirty: Boolean, loading: 
     return nowMs - loadedAtMs >= SHORTCUT_STALE_MS
 }
 
+/** How a read of the published shortcuts ended. */
+enum class ShortcutLoad { DONE, NO_HOST, FAILED }
+
+/**
+ * Whether the list is to be read again at the next trigger after a load that ended with [result]; [dirtyNow] is what
+ * the apps reported meanwhile. NO_HOST (RootD not the home app) always leaves it dirty: once RootD is home again, the
+ * next focus reads at once instead of waiting out the fresh stamp (also covers a host check that was false briefly).
+ */
+fun dirtyAfterLoad(result: ShortcutLoad, dirtyNow: Boolean): Boolean = result == ShortcutLoad.NO_HOST || dirtyNow
+
 enum class OpenResult { OK, GONE, APP_MISSING, NOT_HOME, NO_ACCESS, NO_APP, LOCKED, FAILED }
 
 fun openLine(result: OpenResult, name: String): String? = when (result) {
