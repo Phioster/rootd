@@ -26,8 +26,11 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
     val permissionGranted: Boolean
         get() = app.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    /** Never throws. Background runs return the outcome or timedOut=true after [timeoutMs]. */
-    suspend fun run(args: List<String>, timeoutMs: Long = 8_000): TermuxOutcome {
+    /**
+     * Never throws. Background runs return the outcome or timedOut=true after [timeoutMs]. [script] is the
+     * executable Termux runs (an absolute path); `rootd-claude` unless another is named.
+     */
+    suspend fun run(args: List<String>, timeoutMs: Long = 8_000, script: String = SCRIPT): TermuxOutcome {
         val answer = CompletableDeferred<TermuxOutcome>()
         val id = TermuxResults.table.add { answer.complete(it) }
         var pending: PendingIntent? = null
@@ -38,7 +41,7 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
                 PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_MUTABLE, // Termux fills in the result
             )
             TermuxResults.pending[id] = pending
-            val sent = startService(commandIntent(args, background = true).putExtra(EXTRA_PENDING_INTENT, pending))
+            val sent = startService(commandIntent(args, background = true, script = script).putExtra(EXTRA_PENDING_INTENT, pending))
             if (sent != null) return sent
             // A result that comes after this is dropped: the number is no longer in the table.
             return withTimeoutOrNull(timeoutMs) { answer.await() }
@@ -63,9 +66,9 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
         false
     }
 
-    private fun commandIntent(args: List<String>, background: Boolean) = Intent(ACTION_RUN_COMMAND)
+    private fun commandIntent(args: List<String>, background: Boolean, script: String = SCRIPT) = Intent(ACTION_RUN_COMMAND)
         .setComponent(ComponentName(TERMUX_PACKAGE, RUN_COMMAND_SERVICE))
-        .putExtra(EXTRA_COMMAND_PATH, SCRIPT)
+        .putExtra(EXTRA_COMMAND_PATH, script)
         .putExtra(EXTRA_ARGUMENTS, args.toTypedArray())
         .putExtra(EXTRA_WORKDIR, TERMUX_HOME)
         .putExtra(EXTRA_BACKGROUND, background)
@@ -96,6 +99,10 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
         const val TERMUX_PACKAGE = "com.termux"
         const val SCRIPT = "/data/data/com.termux/files/home/.local/bin/rootd-claude"
         const val TERMUX_HOME = "/data/data/com.termux/files/home"
+        /** The device-chores script (`:wifi restart`, plan 5); not installed before 0.5.0. */
+        const val SYS_SCRIPT = "/data/data/com.termux/files/home/.local/bin/rootd-sys"
+        /** Termux's `$PREFIX/bin`, for running one of its binaries directly (the spike's `termux-wifi-enable`). */
+        const val TERMUX_BIN = "/data/data/com.termux/files/usr/bin"
 
         /**
          * `err` of an outcome whose intent never reached Termux. Not -1: Termux reports success as -1

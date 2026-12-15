@@ -547,3 +547,15 @@ Vorher in Termux `bash ~/rootd/termux/install.sh` laufen lassen (neues Skript mi
 - [ ] Im Feld `filter` ein paar Buchstaben tippen: die Ordnerliste wird sofort kürzer; ein Tipp auf einen Ordner fügt ihn hinzu, die Liste klappt zu und das Feld ist wieder leer.
 - [ ] Akku zeigt ein kleines, blasses % (beim Laden `% +`); Speicher zeigt den freien Platz in GB (kleines, blasses `gb`), ungefähr wie „frei“ in den Android-Einstellungen unter Speicher. RAM zeigt weiter den freien Arbeitsspeicher, jetzt als Zahl mit kleinem `gb` (kein %: RAM hatte nie einen Prozentwert).
 - [ ] Meldungen, deren Überschrift mit ‚Anzeige:' beginnt, erscheinen nicht; mit `hide ads` aus erscheinen sie wieder (`settings → news`).
+
+## 0.5.0
+
+### Vorab-Test (:spike)
+
+Nur ein Test vor dem Bau: RootD nimmt dabei nichts an und speichert nichts. Nur `[wifi off + on]` schaltet etwas (WLAN kurz aus und wieder an). Den Bereich öffnet `:spike` in der Eingabezeile; Zurück oder Home schließt ihn. Jede Frage mit einem Wort beantworten.
+
+- [ ] (1) `[shortcuts]` tippen: steht dort `host yes`? Wie viele (`total`)? Wie viele Millisekunden (`ms`)? Stehen WhatsApp (`com.whatsapp`) und Spotify (`com.spotify.music`) in der Liste? Ein Foto der Ausgabe genügt (sie zeigt keine Namen, Nummern oder Kennungen, nur Zahlen und Formen wie `9999…`).
+- [ ] (2) In Chrome eine Seite öffnen, Menü → „Zum Startbildschirm hinzufügen“ → „Hinzufügen“: erscheint unten `spike: would add …` (etwa 1,5 Sekunden; ein Tipp oder Zurück schließt es sofort)? Bleibt Chrome dabei sichtbar? Kommt RootDs Startseite **nicht** nach vorn? Ist nach dem Home-Druck alles wie vorher (Widgets da, Seite 1)? Es wird keine Verknüpfung angelegt; das ist hier richtig so.
+- [ ] (3) `[folder]` tippen, einen Unterordner wählen und „Zugriff erlauben“, dann nacheinander `[view tree]`, `[view document]`, `[picker here]` (nach jedem mit Zurück zu RootD): welcher landet in genau diesem Ordner? Unter den Knöpfen steht jeweils `started` oder ein Fehlername.
+- [ ] (4) `[yt a]`, `[yt b]`, `[yt c]`, `[sp a]`, `[sp b]` nacheinander (nach jedem mit Zurück zu RootD): welcher öffnet die Suche nach „rootd test“ in Morphe bzw. in Spotify?
+- [ ] (5) `[wifi off + on]` tippen (Termux und Termux:API müssen installiert sein): geht das WLAN-Symbol aus und nach etwa 2 Sekunden wieder an? Nach etwa 5 bis 15 Sekunden stehen vier Zeilen da: `wifi before`, `off: …`, `on: …`, `wifi after`. Was steht in den Zeilen `off` und `on`? Falls das WLAN aus bleibt: von Hand wieder einschalten und das melden.

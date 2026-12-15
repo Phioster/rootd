@@ -57,21 +57,33 @@ private val PanelHeight = 48.dp
 internal val PromptPanelHeight = PanelHeight
 
 /** The only place that knows the `:commands`; add new ones here. Returns whether the command did something. */
-private fun commandTable(openSettings: () -> Unit, openClaude: () -> Unit, news: () -> Unit): Map<String, () -> Boolean> = mapOf(
+private fun commandTable(
+    openSettings: () -> Unit,
+    openClaude: () -> Unit,
+    news: () -> Unit,
+    openSpike: () -> Unit,
+): Map<String, () -> Boolean> = mapOf(
     "crash" to { triggerCrash(loop = false); true },
     "crashloop" to { triggerCrash(loop = true); true },
     "settings" to { openSettings(); true },
     "c" to { openClaude(); true },
     "claude" to { openClaude(); true },
     "news" to { news(); true },
+    "spike" to { openSpike(); true },
 )
 
 /**
  * Runs the `:command` [name]; false for unknown commands. [openSettings] shows the settings screen,
- * [openClaude] the claude panel, [news] the news page (or says that it is off).
+ * [openClaude] the claude panel, [news] the news page (or says that it is off), [openSpike] the 0.5.0 device
+ * spike's panel (Spike.kt).
  */
-fun runPromptCommand(name: String, openSettings: () -> Unit, openClaude: () -> Unit, news: () -> Unit): Boolean =
-    commandTable(openSettings, openClaude, news)[name]?.invoke() ?: false
+fun runPromptCommand(
+    name: String,
+    openSettings: () -> Unit,
+    openClaude: () -> Unit,
+    news: () -> Unit,
+    openSpike: () -> Unit = {},
+): Boolean = commandTable(openSettings, openClaude, news, openSpike)[name]?.invoke() ?: false
 
 /**
  * The prompt: one filled panel (`>` and the field), hits in a filled panel above it. [message], if set,

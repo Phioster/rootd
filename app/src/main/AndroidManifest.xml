@@ -10,6 +10,8 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Termux's RUN_COMMAND service runs rootd-claude (claude area). -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- Reads whether Wi-Fi is on (the 0.5.0 spike's `[wifi off + on]`); switching goes through Termux:API. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <queries>
         <!-- The wallpaper entry of the home menu starts Nothing's picker by its explicit component. -->
@@ -17,6 +19,10 @@
         <!-- The claude area: Termux runs the script; the Claude app is brought to the front. -->
         <package android:name="com.termux" />
         <package android:name="com.anthropic.claude" />
+        <!-- 0.5.0: Termux:API (Wi-Fi switch) and the two apps the search commands open directly. -->
+        <package android:name="com.termux.api" />
+        <package android:name="app.morphe.android.youtube" />
+        <package android:name="com.spotify.music" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
@@ -71,6 +77,22 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Add to home screen" from another app. Its own task (the system starts it with NEW_TASK): it must never
+             land in or clear MainActivity's home task. No filter for CONFIRM_PIN_APPWIDGET. -->
+        <activity
+            android:name=".PinActivity"
+            android:exported="true"
+            android:taskAffinity="org.phioster.rootd.pin"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.RootD.Pin">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

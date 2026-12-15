@@ -131,6 +131,8 @@ fun HomeScreen(
     newsStopTick: Int = 0,
     promptResetTick: Int = 0,
     pageResetTick: Int = 0,
+    spikeOpen: Boolean = false,
+    onSpikeOpenChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as RootdApp
@@ -270,7 +272,10 @@ fun HomeScreen(
     val setPickerOpen by rememberUpdatedState(onPickerOpenChange)
     val setEditOpen by rememberUpdatedState(onEditOpenChange)
     val setWidgetPickerOpen by rememberUpdatedState(onWidgetPickerOpenChange)
-    val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen || widgetPickerOpen || claudeOpen)
+    val setSpikeOpen by rememberUpdatedState(onSpikeOpenChange)
+    val overlayOpen by rememberUpdatedState(
+        drawerOpen || settingsOpen || pickerOpen || widgetPickerOpen || claudeOpen || spikeOpen,
+    )
     val latestDrawerOpen by rememberUpdatedState(drawerOpen)
     // For the double tap on free space (read inside the keyed tap detector, which outlives compositions).
     val latestMenuOpen by rememberUpdatedState(menuOpen)
@@ -298,12 +303,13 @@ fun HomeScreen(
         dockConfirm = null
         if (!latestDrawerOpen) motion.settle(false)
     }
-    val covered = drawerOpen || drawerShown || menuOpen || settingsOpen || pickerOpen || claudeOpen
+    val covered = drawerOpen || drawerShown || menuOpen || settingsOpen || pickerOpen || claudeOpen || spikeOpen
     LaunchedEffect(covered) { if (covered) { dockConfirm = null; setEditOpen(false) } }
     LaunchedEffect(newsControl.covers) { if (newsControl.covers) dockConfirm = null }
     // Every overlay keeps the news pull away (Review Focus 3), the home menu included.
     val newsBlocked by rememberUpdatedState(
-        drawerOpen || drawerShown || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || claudeOpen,
+        drawerOpen || drawerShown || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || claudeOpen ||
+            spikeOpen,
     )
     val latestEditOpen by rememberUpdatedState(editOpen)
 
@@ -660,7 +666,7 @@ fun HomeScreen(
                         hidden = settings.hidden,
                         // Inactive from the first pixel the drawer shows, so the keyboard goes with the swipe.
                         active = !drawerOpen && !drawerShown && !settingsOpen && !menuOpen && !pickerOpen &&
-                            !widgetPickerOpen && !claudeOpen,
+                            !widgetPickerOpen && !claudeOpen && !spikeOpen,
                         onAction = { action ->
                             when (action) {
                                 is PromptAction.Launch -> launchApp(action.app)
@@ -674,6 +680,7 @@ fun HomeScreen(
                                 openSettings = { setSettingsOpen(true) },
                                 openClaude = { setClaudeOpen(true) },
                                 news = openNews,
+                                openSpike = { setSpikeOpen(true) },
                             )
                         },
                         resetKey = promptResetTick,
@@ -795,5 +802,8 @@ fun HomeScreen(
                 onClose = { setSettingsOpen(false) },
             )
         }
+
+        // The 0.5.0 device spike (`:spike`, Spike.kt): over everything, composed only while open.
+        if (spikeOpen) SpikePanel(onClose = { setSpikeOpen(false) })
     }
 }
