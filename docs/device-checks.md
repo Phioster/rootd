@@ -452,3 +452,15 @@ Alles aus 0.3.0 geht noch
 - [ ] Nur wenn TalkBack ohnehin zur Hand ist (sonst überspringen): auf der offenen Nachrichtenseite liest TalkBack nichts von Seite 1 vor (keine Kacheln, keine Widgets).
 - [ ] Ein Widget, das selbst seitlich scrollt (falls vorhanden), auf Seite 1: es behält seine Geste.
 - [ ] Dock-Symbol lange drücken (`[from dock]`), dann nach rechts wischen: das Feld schließt sich, die Nachrichtenseite öffnet sich; nach dem Schließen ist das Dock wieder da.
+
+### Task 5
+- [ ] Nachrichtenseite öffnen: die oberste Meldung zeigt ihr eigenes Bild groß über die Breite (echte Farben); die übrigen Meldungen mit Bild zeigen ein quadratisches Bild rechts.
+- [ ] Beim Scrollen erscheinen die Bilder der neu sichtbaren Zeilen (kurz einblendend); Zeilen ohne Bild sind reine Textzeilen über die volle Breite, keine grauen Kästen bleiben stehen.
+- [ ] Thema `[polizei]`: eine Polizeimeldung ohne eigenes Bild zeigt rechts das Behördenlogo ganz sichtbar auf weißem Grund (ein breiter Streifen in der Mitte des Quadrats), nie groß oben.
+- [ ] Eine Quelle ohne Bilder (z. B. eine eigene Quelle) zeigt rechts ihr Feed-Logo oder das Seitensymbol, eingepasst auf weißem Grund – oder, wenn es keins gibt, eine Textzeile.
+- [ ] Eine Zeile springt beim Laden höchstens einmal (Platzhalter → Bild oder Platzhalter → Textzeile) und flackert beim Hoch- und Zurückscrollen nicht wieder um.
+- [ ] Schnell weit hinunter und wieder hinauf scrollen: die Liste bleibt flüssig, RootD stürzt nicht ab.
+- [ ] Flugmodus an, Nachrichtenseite öffnen: schon geladene Bilder erscheinen aus dem Speicher, die übrigen Zeilen werden zu Textzeilen; keine grauen Kästen bleiben.
+- [ ] Nach langem Scrollen über alle Themen: Einstellungen → Apps → RootD → Speicher → Cache bleibt unter etwa 30 MB.
+- [ ] Nach einer Stunde mit anderen Apps zurück zu RootD und die Nachrichtenseite öffnen: sie funktioniert, die Bilder laden wieder.
+- [ ] Nachrichtenseite offen lassen, eine andere App öffnen und einige Minuten warten (Datenverbrauch der App in den Einstellungen ansehen): im Hintergrund lädt RootD keine Bilder nach.

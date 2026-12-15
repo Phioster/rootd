@@ -27,6 +27,7 @@ import org.phioster.rootd.data.AppRepository
 import org.phioster.rootd.data.ClaudeRepository
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.LayoutStore
+import org.phioster.rootd.data.NewsImages
 import org.phioster.rootd.data.NewsRepository
 import org.phioster.rootd.data.SettingsStore
 import org.phioster.rootd.data.StatusSource
@@ -69,6 +70,19 @@ class RootdApp : Application() {
      */
     val newsRepository by lazy { NewsRepository(this, appScope) { settingsStore.settings.value } }
 
+    private val newsImagesLazy = lazy { NewsImages(this, appScope) }
+
+    /** The news page's pictures: created by the first picture a visible news row asks for, never before. */
+    val newsImages: NewsImages by newsImagesLazy
+
+    /** Whether [newsImages] exists; asking this never creates it. */
+    val newsImagesCreated: Boolean get() = newsImagesLazy.isInitialized()
+
+    /** A safe start happened in this process: the news page loads no pictures until RootD restarts. */
+    @Volatile
+    var picturesPaused = false
+        private set
+
     private val widgetReleaseStarted = AtomicBoolean(false)
     private val orphansReleased = AtomicBoolean(false)
     private val safeStartDecided = AtomicBoolean(false)
@@ -105,6 +119,13 @@ class RootdApp : Application() {
         registerActivityLifecycleCallbacks(ForegroundTracker())
     }
 
+    /** Low memory or RootD out of sight: the decoded news pictures go (never creates the loader). */
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW && newsImagesLazy.isInitialized()) runCatching { newsImages.trim() }
+    }
+
     /** At the first activity creation of this process: the healthy-run reset, a quick-crash window later. */
     private fun firstActivityCreated() {
         val at = SystemClock.elapsedRealtime()
@@ -134,6 +155,7 @@ class RootdApp : Application() {
      */
     fun decideSafeStart(paused: Boolean) {
         if (!safeStartDecided.compareAndSet(false, true) || !paused) return
+        picturesPaused = true
         pausedIds.value = widgetIds(layoutStore.layout.value)
         Log.w("RootdApp", "safe start after a crash: widgets paused ${pausedIds.value}")
     }

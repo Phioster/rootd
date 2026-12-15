@@ -36,7 +36,7 @@ private val RowPadding = 12.dp
  * One headline (spec 7.15, variant B): source and [age] on one dim line, the title in up to 3 lines, in a
  * [Term.Panel] panel without a border (mockup B). [kind] decides where a picture goes: [NewsRowKind.HERO] full width above the text,
  * [NewsRowKind.THUMB] square on the right (the age then follows the source), [NewsRowKind.TEXT] none (the age
- * on the right). [image] is the picture slot (item, hero); it is only called for the first two kinds.
+ * on the right). [image] fills the picture slot; it is only called for the first two kinds.
  */
 @Composable
 internal fun NewsRow(
@@ -44,7 +44,7 @@ internal fun NewsRow(
     age: String,
     kind: NewsRowKind,
     onOpen: () -> Unit,
-    image: @Composable (NewsItem, Boolean) -> Unit,
+    image: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -54,7 +54,7 @@ internal fun NewsRow(
             .clickable(onClick = onOpen),
     ) {
         if (kind == NewsRowKind.HERO) {
-            Box(Modifier.fillMaxWidth().height(NewsHeroHeight)) { image(item, true) }
+            Box(Modifier.fillMaxWidth().height(NewsHeroHeight)) { image() }
         }
         Row(Modifier.fillMaxWidth().padding(RowPadding), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -80,7 +80,7 @@ internal fun NewsRow(
             }
             if (kind == NewsRowKind.THUMB) {
                 Spacer(Modifier.width(RowPadding))
-                Box(Modifier.size(NewsThumbSize)) { image(item, false) }
+                Box(Modifier.size(NewsThumbSize)) { image() }
             }
         }
     }

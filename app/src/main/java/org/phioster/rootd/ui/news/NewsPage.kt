@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -39,7 +40,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -49,9 +56,11 @@ import org.phioster.rootd.core.NewsItem
 import org.phioster.rootd.core.NewsSource
 import org.phioster.rootd.core.newsAge
 import org.phioster.rootd.core.newsListModel
-import org.phioster.rootd.core.newsRowKind
+import org.phioster.rootd.core.NewsRowKind
+import org.phioster.rootd.core.pictureRowKind
 import org.phioster.rootd.core.newsSelectedTopic
 import org.phioster.rootd.core.newsTopics
+import org.phioster.rootd.RootdApp
 import org.phioster.rootd.data.NewsState
 import org.phioster.rootd.ui.theme.Term
 
@@ -62,8 +71,9 @@ private const val AGE_TICK_MS = 60_000L
 /**
  * The news page (spec 7.15, variant B): `> news` with the state on the right (a tap refreshes), the topic row
  * (wraps, never scrolls sideways), and the list, newest first, ending [bottomInset] above the page's bottom
- * (the prompt stays there). A pull down at the top of the list refreshes. [hasPicture] says which items get a
- * picture slot ([image]: item, hero); without it every row is a text row.
+ * (the prompt stays there). A pull down at the top of the list refreshes. Rows get their pictures through
+ * [NewsPictures]: only while RootD is in front and there was no safe start in this process, only for rows in
+ * view (and up to 3 below); leaving the page drops the decoded pictures.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,8 +86,6 @@ fun NewsPage(
     onRefresh: () -> Unit,
     bottomInset: Dp,
     modifier: Modifier = Modifier,
-    hasPicture: (NewsItem) -> Boolean = { false },
-    image: @Composable (NewsItem, Boolean) -> Unit = { _, _ -> },
 ) {
     // The ages and the 3-day cut follow the clock while the page is composed.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -97,6 +105,16 @@ fun NewsPage(
     val topics = remember(sources) { newsTopics(sources) }
     val selected = newsSelectedTopic(topic, sources)
     val listState = rememberLazyListState()
+    val app = LocalContext.current.applicationContext as RootdApp
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val allowed = rememberUpdatedState(lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !app.picturesPaused)
+    val pictures = remember(app, listState) { NewsPictures(app, listState, allowed) }
+    DisposableEffect(pictures) { onDispose { pictures.trim() } }
+    val sourceById = remember(sources) { sources.associateBy { it.id } }
+    val density = LocalDensity.current
+    val heroW = with(density) { (LocalConfiguration.current.screenWidthDp.dp - 32.dp).roundToPx() }.coerceAtLeast(1)
+    val heroH = with(density) { NewsHeroHeight.roundToPx() }
+    val thumbPx = with(density) { NewsThumbSize.roundToPx() }
     // With stable keys the list keeps its first visible row in place when rows come in above it, also at the very
     // top. So: a list at its very top before new rows stays at the top (the newest headline shows); a scrolled
     // one keeps its place; a new topic starts at its top. Checked after the composition, before the list measures
@@ -147,12 +165,33 @@ fun NewsPage(
                 }
             }
             itemsIndexed(model.items, key = { i, _ -> model.keys[i] }) { i, item ->
+                val key = model.keys[i]
+                val source = sourceById[item.sourceId]
+                val logo = state.logos[item.sourceId]
+                val slot = pictures.slot(key, item, source, logo, now)
+                val index by rememberUpdatedState(i)
+                val kind = pictureRowKind(i, slot?.kind)
+                if (slot != null && !slot.settled) {
+                    LaunchedEffect(key, item.image) {
+                        pictures.resolve(key, item, source, logo, { index }) { k ->
+                            if (pictureRowKind(index, k) == NewsRowKind.HERO) IntSize(heroW, heroH) else IntSize(thumbPx, thumbPx)
+                        }
+                    }
+                }
                 NewsRow(
                     item = item,
                     age = newsAge(item.publishedMs, now),
-                    kind = newsRowKind(i, hasPicture(item)),
+                    kind = kind,
                     onOpen = { onOpen(item) },
-                    image = image,
+                    image = {
+                        if (slot != null) {
+                            val hero = kind == NewsRowKind.HERO
+                            NewsPicture(
+                                pictures, key, item, slot, { index },
+                                if (hero) heroW else thumbPx, if (hero) heroH else thumbPx,
+                            )
+                        }
+                    },
                 )
             }
         }

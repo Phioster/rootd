@@ -21,3 +21,4 @@ core/News.kt
 core/NewsFetch.kt
 core/NewsSwipe.kt
 core/NewsList.kt
+core/NewsImageMath.kt
