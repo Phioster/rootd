@@ -56,7 +56,9 @@ import org.phioster.rootd.core.NewsItem
 import org.phioster.rootd.core.NewsSource
 import org.phioster.rootd.core.newsAge
 import org.phioster.rootd.core.newsListModel
+import org.phioster.rootd.core.HeldPicture
 import org.phioster.rootd.core.NewsRowKind
+import org.phioster.rootd.core.heldPicture
 import org.phioster.rootd.core.pictureRowKind
 import org.phioster.rootd.core.newsSelectedTopic
 import org.phioster.rootd.core.newsTopics
@@ -86,6 +88,7 @@ fun NewsPage(
     onRefresh: () -> Unit,
     bottomInset: Dp,
     modifier: Modifier = Modifier,
+    covered: Boolean = false,
 ) {
     // The ages and the 3-day cut follow the clock while the page is composed.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -108,8 +111,18 @@ fun NewsPage(
     val app = LocalContext.current.applicationContext as RootdApp
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val paused by app.picturesPaused.collectAsState()
-    val allowed = rememberUpdatedState(lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !paused)
+    val shown = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !covered
+    val allowed = rememberUpdatedState(shown && !paused)
     val pictures = remember(app, listState) { NewsPictures(app, listState, allowed) }
+    // Each time the page is shown again, rows that met an inconclusive failure last time are tried again.
+    LaunchedEffect(shown) { if (shown) pictures.newVisit() }
+    // After a safe start without paused widgets the pictures come back once the run passed the crash window.
+    LaunchedEffect(paused, shown) {
+        if (!paused || !shown) return@LaunchedEffect
+        val left = app.picturePauseRemainingMs() ?: return@LaunchedEffect
+        delay(left)
+        app.liftPicturePauseIfDue()
+    }
     DisposableEffect(pictures) { onDispose { pictures.trim() } }
     val sourceById = remember(sources) { sources.associateBy { it.id } }
     val density = LocalDensity.current
@@ -131,7 +144,10 @@ fun NewsPage(
         seen.firstKey = firstKey
     }
     val pullPx = with(LocalDensity.current) { PullDistance.toPx() }
-    val refresh by rememberUpdatedState(onRefresh)
+    val refresh by rememberUpdatedState {
+        pictures.refresh()
+        onRefresh()
+    }
     val pull = remember(pullPx) { PullToRefresh(pullPx) { refresh() } }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -179,11 +195,13 @@ fun NewsPage(
                 val slotSize = if (kind == NewsRowKind.HERO) heroSize else thumbSize
                 if (row != null) {
                     // The handed-on bitmap is held only while the row is composed.
-                    DisposableEffect(row) { onDispose { row.bitmap = null } }
-                    val needsWork = slot != null &&
-                        (!slot.settled || (row.bitmap == null && pictures.peek(slot.url, slotSize) == null))
+                    DisposableEffect(row) { onDispose { row.held = null } }
+                    val held = heldPicture(row.held?.hero, slotSize.hero)
+                    // A memory hit hands the bitmap on at once; a hero bitmap in a thumbnail is replaced (released).
+                    val needsWork = slot != null && (!slot.settled || held != HeldPicture.USE)
                     if (needsWork) {
-                        LaunchedEffect(row) {
+                        // Keyed on the slot size too: a row moved to the top loads its picture at the hero's size.
+                        LaunchedEffect(row, slotSize.hero) {
                             pictures.work(row, key, item, source, logo, { index }) { k ->
                                 if (pictureRowKind(index, k) == NewsRowKind.HERO) heroSize else thumbSize
                             }

@@ -101,12 +101,14 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
 
     /**
      * What one try gave: the picture; [Gone]: the address answered without a usable picture (404/410, not a
-     * picture, unusable for the kind); [Unavailable]: nothing is known (offline, timeout, other answers, memory).
+     * picture, unusable for the kind); [Unavailable]: nothing is known (offline, timeout, other answers, memory,
+     * the folder cleared meanwhile); [Disk]: our own file could not be written.
      */
     sealed interface Outcome {
         class Ok(val bitmap: ImageBitmap) : Outcome
         data object Gone : Outcome
         data object Unavailable : Outcome
+        data object Disk : Outcome
     }
 
     /** The decoded picture if it is in memory; no IO, safe to call while composing. */
@@ -120,6 +122,11 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
 
     fun settleRow(rowKey: String, image: String?, choice: PictureChoice) {
         synchronized(rows) { rows[rowKey + "\n" + image] = choice }
+    }
+
+    /** Pull to refresh: failed addresses are asked again (unusable pictures stay refused). */
+    fun clearFailures() {
+        misses.clearTransient()
     }
 
     /** Drops the decoded pictures (the files stay). */
@@ -153,8 +160,12 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         prepareOnce()
         val name = cacheFileName(url)
         val file = File(dir, name)
+        if (name in denied) {
+            file.delete()
+            return miss(url, kind, permanent = true, Outcome.Gone)
+        }
         if (file.isFile) {
-            when (val d = decode(file, kind, wantW, wantH, hero)) {
+            when (val d = decodeMarked(file, name, kind, wantW, wantH, hero)) {
                 is Decoded.Ok -> {
                     file.setLastModified(System.currentTimeMillis())
                     return keep(url, kind, key, d.bitmap)
@@ -170,7 +181,6 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
                 }
             }
         }
-        if (name in denied) return miss(url, kind, permanent = true, Outcome.Gone)
         val target = pictureRequestUrl(url) ?: return miss(url, kind, permanent = true, Outcome.Gone)
         // Asked only by a row in view: one scrolled past within this time asks nothing (the caller is cancelled).
         delay(REQUEST_DELAY_MS)
@@ -184,17 +194,12 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
                 Fetched.REFUSED -> return miss(url, kind, permanent = true, Outcome.Gone)
                 Fetched.FAILED -> return miss(url, kind, permanent = false, Outcome.Unavailable)
                 // Our disk, not the address: no miss.
-                Fetched.NOT_WRITTEN -> return Outcome.Unavailable
+                Fetched.NOT_WRITTEN -> return Outcome.Disk
             }
-            // The marker stands while a new download is decoded the first time; found later, the decode never
-            // returned (the process died in the decoder), and the picture goes on the deny list.
-            val marker = File(dir, markerName(name))
-            runCatching { marker.createNewFile() }
-            val d = try {
-                decode(tmp, kind, wantW, wantH, hero)
-            } finally {
-                marker.delete()
-            }
+            // The folder was cleared during the download: nothing is known about the picture.
+            if (!tmp.isFile) return Outcome.Unavailable
+            val d = decodeMarked(tmp, name, kind, wantW, wantH, hero)
+            if (d == Decoded.BadFile && !tmp.isFile) return Outcome.Unavailable
             return when (d) {
                 is Decoded.Ok -> {
                     try {
@@ -210,6 +215,21 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
             }
         } finally {
             tmp.delete()
+        }
+    }
+
+    /**
+     * [decode] with a marker file standing meanwhile (one per picture; one fetch per address runs at a time).
+     * Found at the next process's first use, the decode never returned (the process died in the decoder), and
+     * the picture goes on the deny list.
+     */
+    private suspend fun decodeMarked(file: File, name: String, kind: PictureKind, wantW: Int, wantH: Int, hero: Boolean): Decoded {
+        val marker = File(dir, markerName(name))
+        runCatching { marker.createNewFile() }
+        return try {
+            decode(file, kind, wantW, wantH, hero)
+        } finally {
+            marker.delete()
         }
     }
 

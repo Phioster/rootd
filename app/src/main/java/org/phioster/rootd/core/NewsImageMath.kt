@@ -19,7 +19,8 @@ const val PICTURE_RETRY_MS = 10 * 60_000L
 /** Rows below the last visible one whose pictures may load already. */
 const val PICTURE_AHEAD = 3
 private const val MAX_EDGE = 8_000
-private const val MAX_PIXELS = 40_000_000L
+// Progressive JPEG needs buffers for the whole picture whatever the sampling.
+private const val MAX_PIXELS = 24_000_000L
 // Interlaced PNG and similar need a full-size buffer whatever the sampling.
 private const val MAX_PIXELS_NOT_JPEG = 16_000_000L
 private const val MARKER_PREFIX = "decoding-"
@@ -50,7 +51,7 @@ fun sampleSize(srcW: Int, srcH: Int, wantW: Int, wantH: Int): Int {
     return s
 }
 
-/** An item's own picture: both edges at least 100 px, between 1:4 and 4:1, at most 40 MP. */
+/** An item's own picture: both edges at least 100 px, between 1:4 and 4:1, at most 24 MP. */
 fun isUsablePicture(w: Int, h: Int): Boolean {
     if (w < MIN_OWN_EDGE || h < MIN_OWN_EDGE) return false
     if (w.toLong() * h > MAX_PIXELS) return false
@@ -59,7 +60,7 @@ fun isUsablePicture(w: Int, h: Int): Boolean {
 
 /**
  * Whether decoded bounds are acceptable for a picture of [kind]: never absurd ones (an edge not positive or over
- * 8 000 px, more than 40 MP for a [jpeg], more than 16 MP for anything else); an own picture by
+ * 8 000 px, more than 24 MP for a [jpeg], more than 16 MP for anything else); an own picture by
  * [isUsablePicture]; the feed's logo with a shorter edge of at least 48 px; the source's default picture and the
  * site icon at any size.
  */
@@ -129,8 +130,9 @@ fun decodePlan(kind: PictureKind, srcW: Int, srcH: Int, jpeg: Boolean, slotW: In
     var sample = if (kind == PictureKind.OWN) {
         sampleSize(w, h, slotW, slotH)
     } else {
+        // By the edge that meets the slot's edge when fitted (the longer one relative to the slot).
         val fit = fitRect(srcW, srcH, slotW, slotH)
-        sampleSize(srcW, srcH, fit.w, fit.h)
+        if (srcW.toLong() * slotH >= srcH.toLong() * slotW) sampleSize(srcW, srcW, fit.w, fit.w) else sampleSize(srcH, srcH, fit.h, fit.h)
     }
     while (sample <= MAX_SAMPLE) {
         val outW = ceilDiv(w, sample)
@@ -262,6 +264,12 @@ class PictureMisses(private val maxEntries: Int = 2_000) {
         return at <= nowMs && nowMs - at < PICTURE_RETRY_MS
     }
 
+    /** Pull to refresh: the failures are asked again; unusable pictures stay blocked. */
+    @Synchronized
+    fun clearTransient() {
+        map.values.removeAll { it != PERMANENT }
+    }
+
     @Synchronized
     fun forget(url: String, kind: PictureKind) {
         map.remove(key(url, kind))
@@ -272,4 +280,41 @@ class PictureMisses(private val maxEntries: Int = 2_000) {
     private companion object {
         const val PERMANENT = Long.MIN_VALUE
     }
+}
+
+/** What a row's bitmap held from an earlier load means for the slot it is in now. */
+enum class HeldPicture { USE, DRAW_AND_RELOAD, RELOAD }
+
+/**
+ * A bitmap decoded for the hero ([heldHero] true) or a thumbnail, or none (null), in a hero or thumbnail slot:
+ * the same size is used; a hero bitmap in a thumbnail is drawn until the thumbnail's size is there; a thumbnail
+ * crop is never stretched over the hero.
+ */
+fun heldPicture(heldHero: Boolean?, slotHero: Boolean): HeldPicture = when {
+    heldHero == null -> HeldPicture.RELOAD
+    heldHero == slotHero -> HeldPicture.USE
+    heldHero -> HeldPicture.DRAW_AND_RELOAD
+    else -> HeldPicture.RELOAD
+}
+
+/**
+ * One try of a row's chain: a picture, a definite no ([GONE]), nothing known ([UNAVAILABLE]: offline, timeout,
+ * memory), or our own disk failed ([DISK]).
+ */
+enum class PictureTry { OK, GONE, UNAVAILABLE, DISK }
+
+/** A chain stops at a picture, and at a disk failure (the next candidates would fail the same way). */
+fun chainStops(t: PictureTry): Boolean = t == PictureTry.OK || t == PictureTry.DISK
+
+/** A row's result is kept for the process only when every try was definite; else only for this visit. */
+fun keepForProcess(tries: List<PictureTry>): Boolean = tries.none { it == PictureTry.UNAVAILABLE || it == PictureTry.DISK }
+
+/**
+ * After a safe start, how long the news pictures stay paused when no widget is paused: until the run has passed
+ * the crash guard's [QUICK_CRASH_WINDOW_MS] since [firstActivityAtMs] (0 = now). Null: not by itself (widgets
+ * are paused, `[load widgets]` lifts it; or no activity yet).
+ */
+fun picturePauseLeftMs(firstActivityAtMs: Long?, nowMs: Long, widgetsPaused: Boolean): Long? {
+    if (widgetsPaused || firstActivityAtMs == null) return null
+    return (QUICK_CRASH_WINDOW_MS - (nowMs - firstActivityAtMs)).coerceIn(0L, QUICK_CRASH_WINDOW_MS)
 }

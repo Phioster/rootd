@@ -38,6 +38,7 @@ import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
 import org.phioster.rootd.core.healthyRunDue
+import org.phioster.rootd.core.picturePauseLeftMs
 import org.phioster.rootd.core.pruneWidgets
 import org.phioster.rootd.core.rankApps
 import org.phioster.rootd.core.uninstalledWidgetIds
@@ -82,7 +83,8 @@ class RootdApp : Application() {
 
     /**
      * A safe start happened in this process: the news page shows text rows only, until `[load widgets]`
-     * ([loadWidgets]: the owner trusts RootD again) or a restart.
+     * ([loadWidgets]: the owner trusts RootD again), or, with no widget paused, until the run passed the crash
+     * window ([liftPicturePauseIfDue]), or a restart.
      */
     val picturesPaused: StateFlow<Boolean> = picturesPausedFlow.asStateFlow()
 
@@ -129,6 +131,19 @@ class RootdApp : Application() {
         if (level >= TRIM_MEMORY_RUNNING_LOW && newsImagesLazy.isInitialized()) runCatching { newsImages.trim() }
     }
 
+    /**
+     * After a safe start with no widget paused (so no `[load widgets]` to tap): how long until the news pictures
+     * may come back, 0 when now; null when only `[load widgets]` lifts the pause.
+     */
+    fun picturePauseRemainingMs(): Long? = picturePauseLeftMs(
+        firstActivityAt.get().takeIf { it != NO_ACTIVITY }, SystemClock.elapsedRealtime(), pausedIds.value.isNotEmpty(),
+    )
+
+    /** Lifts the picture pause once [picturePauseRemainingMs] says so (the news page asks while it is shown). */
+    fun liftPicturePauseIfDue() {
+        if (picturePauseRemainingMs() == 0L) picturesPausedFlow.value = false
+    }
+
     /** At the first activity creation of this process: the healthy-run reset, a quick-crash window later. */
     private fun firstActivityCreated() {
         val at = SystemClock.elapsedRealtime()
@@ -163,7 +178,7 @@ class RootdApp : Application() {
         Log.w("RootdApp", "safe start after a crash: widgets paused ${pausedIds.value}")
     }
 
-    /** `[load widgets]`: the paused widgets get their views now, and the news page its pictures, for the rest of this process. */
+    /** `[load widgets]`: the paused widgets get their views now, and the news page its pictures, for this process. */
     fun loadWidgets() {
         pausedIds.value = emptySet()
         picturesPausedFlow.value = false

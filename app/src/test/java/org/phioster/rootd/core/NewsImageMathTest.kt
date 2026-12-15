@@ -51,8 +51,8 @@ class NewsImageMathTest {
         assertFalse(isUsablePicture(20_000, 20_000))
         assertFalse(isUsablePicture(0, 0))
         assertFalse(isUsablePicture(-100, -100))
-        assertTrue(isUsablePicture(8000, 5000))
-        assertFalse(isUsablePicture(8000, 5001))
+        assertTrue(isUsablePicture(8000, 3000))
+        assertFalse(isUsablePicture(8000, 3001))
     }
 
     @Test fun boundsRulesPerKind() {

@@ -95,7 +95,7 @@ class NewsImageFixRound1Test {
     @Test fun nonJpegSourcesAreCappedAt16Megapixels() {
         assertTrue(pictureBoundsOk(PictureKind.OWN, 4000, 4000, jpeg = false))
         assertFalse(pictureBoundsOk(PictureKind.OWN, 4001, 4000, jpeg = false))
-        assertTrue(pictureBoundsOk(PictureKind.OWN, 8000, 5000, jpeg = true))
+        assertTrue(pictureBoundsOk(PictureKind.OWN, 6000, 4000, jpeg = true))
         assertFalse(pictureBoundsOk(PictureKind.SITE_ICON, 8000, 2001, jpeg = false))
         assertNull(decodePlan(PictureKind.OWN, 6000, 4000, jpeg = false, slotW = 240, slotH = 240, crop = true))
     }

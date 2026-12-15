@@ -173,6 +173,7 @@ fun NewsLayer(
         onRefresh = { repo.refresh() },
         bottomInset = bottomInset,
         modifier = Modifier.graphicsLayer { translationX = -(1f - news.motion.shown) * size.width },
+        covered = covered,
     )
 }
 

@@ -465,6 +465,10 @@ Alles aus 0.3.0 geht noch
 - [ ] Nach einer Stunde mit anderen Apps zurück zu RootD und die Nachrichtenseite öffnen: sie funktioniert, die Bilder laden wieder.
 - [ ] Nachrichtenseite offen lassen, eine andere App öffnen und einige Minuten warten (Datenverbrauch der App in den Einstellungen ansehen): im Hintergrund lädt RootD keine Bilder nach.
 - [ ] Sicherer Start (nach einem Absturz, Kacheln zeigen `widget paused`): die Nachrichtenseite zeigt nur Textzeilen, keine leeren Bildkästen. Nach `[load widgets]` erscheinen die Bilder wieder.
+- [ ] Sicherer Start ohne Widgets auf den Seiten: die Nachrichtenseite zeigt zuerst nur Textzeilen; etwa 10 Sekunden nach dem Start (Seite offen) kommen die Bilder von selbst.
+- [ ] Mit Flugmodus die Nachrichtenseite öffnen (Zeilen werden Textzeilen), Flugmodus aus, Seite schließen und wieder öffnen (oder herunterziehen): die eigenen Bilder der Meldungen laden jetzt.
+- [ ] Ein Thema antippen, dessen neueste Meldung unter `[all]` schon als kleines Bild zu sehen war: oben erscheint das große Bild scharf, kein gestreckter Ausschnitt.
+- [ ] Einstellungen über der offenen Nachrichtenseite öffnen: währenddessen laden keine Bilder (danach geht es weiter).
 - [ ] Einstellungen → Apps → RootD → Speicher → Cache leeren, zurück zur Nachrichtenseite (ohne RootD neu zu starten): die Bilder laden wieder.
 
 ### Task 6
