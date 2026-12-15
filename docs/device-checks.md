@@ -211,12 +211,12 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 Nur mit einer Sitzung testen, die beendet werden darf (z. B. vorher über die Liste eine gespeicherte Sitzung im Hintergrund starten).
 
 - [ ] Langer Druck auf eine im Hintergrund laufende Zeile (`running` oder `waiting`): in der Zeile stehen `[terminal]` `[stop]` `[pin]`, in dieser Reihenfolge, alles ohne seitliches Wischen sichtbar.
-- [ ] `[stop]` antippen (keine Rückfrage): die Knöpfe gehen weg, die Zeile zeigt `stopping`, die Liste bleibt offen. Ein Tipp auf die Zeile währenddessen tut nichts. Nach ein paar Sekunden zeigt die Zeile statt `stopping` die Zeitangabe (z. B. `now`), die Kachel zählt eine Sitzung weniger (`N run`), in `claude agents` fehlt sie; in der Befehlszeile erscheint dabei nichts.
+- [ ] `[stop]` antippen (keine Rückfrage): die Knöpfe gehen weg, die Zeile zeigt `stopping`, die Liste bleibt offen. Ein Tipp auf die Zeile währenddessen tut nichts. Nach ein paar Sekunden zeigt die Zeile statt `stopping` die Zeitangabe (z. B. `now`; eine angeheftete Zeile zeigt `pinned`), die Kachel zählt eine Sitzung weniger (`N run`), in `claude agents` fehlt sie; in der Befehlszeile erscheint dabei nichts.
 - [ ] Danach Tipp auf dieselbe Zeile: die Claude-App kommt nach vorne und setzt dasselbe Gespräch fort (der bisherige Verlauf ist da, keine neue leere Sitzung).
 - [ ] Gleich nach dem ersten `[stop]` (Liste noch offen) eine zweite Hintergrund-Sitzung beenden: geht genauso, ohne die Liste neu zu öffnen.
 - [ ] Eine Sitzung, die in einem Termux-Fenster läuft (`[terminal]` oder Termux-Widget): langer Druck zeigt nur `[terminal]` `[pin]`, kein `[stop]`.
 - [ ] Eine Zeile, die gerade `starting` zeigt (Tipp, sofort Home, Liste öffnen): langer Druck zeigt kein `[stop]`.
-- [ ] Ein angeheftetes Projekt, in dessen Ordner mehrere Sitzungen laufen (z. B. Sanctumd): langer Druck zeigt kein `[stop]`.
+- [ ] Ein angeheftetes Projekt, in dessen Ordner mehrere Sitzungen gleichzeitig laufen: langer Druck zeigt kein `[stop]`. Achtung: Läuft dort genau eine Hintergrund-Sitzung, zeigt die Projektzeile `[stop]` und beendet diese eine echte Sitzung. Zum Ausprobieren nur eine Wegwerf-Sitzung nehmen.
 
 **Anheften**
 
