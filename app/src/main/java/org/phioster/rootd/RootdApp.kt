@@ -39,6 +39,7 @@ import org.phioster.rootd.core.PictureVisits
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
 import org.phioster.rootd.core.healthyRunDue
+import org.phioster.rootd.core.newsPausedAt
 import org.phioster.rootd.core.picturePauseLeftMs
 import org.phioster.rootd.core.pruneWidgets
 import org.phioster.rootd.core.rankApps
@@ -86,9 +87,10 @@ class RootdApp : Application() {
     private val picturesPausedFlow = MutableStateFlow(false)
 
     /**
-     * A safe start happened in this process: the news page shows text rows only, until `[load widgets]`
-     * ([loadWidgets]: the owner trusts RootD again), or, with no widget paused, until the run passed the crash
-     * window ([liftPicturePauseIfDue]), or a restart.
+     * A safe start happened in this process: the news pause, for the pictures (text rows only) and the feeds (a
+     * page show refreshes nothing, [newsPausedNow]), until `[load widgets]` ([loadWidgets]: the owner trusts
+     * RootD again), or, with no widget paused, until the run passed the crash window ([liftPicturePauseIfDue]),
+     * or a restart.
      */
     val picturesPaused: StateFlow<Boolean> = picturesPausedFlow.asStateFlow()
 
@@ -149,6 +151,13 @@ class RootdApp : Application() {
     /** Lifts the picture pause once [picturePauseRemainingMs] says so (the news page asks while it is shown). */
     fun liftPicturePauseIfDue() {
         if (picturePauseRemainingMs() == 0L) picturesPausedFlow.value = false
+    }
+
+    /** At a news page show: the pause lifted first if it is due, then whether it still holds ([newsPausedAt]). */
+    fun newsPausedNow(): Boolean {
+        val paused = newsPausedAt(picturesPausedFlow.value) { picturePauseRemainingMs() }
+        if (!paused) picturesPausedFlow.value = false
+        return paused
     }
 
     /** At the first activity creation of this process: the healthy-run reset, a quick-crash window later. */

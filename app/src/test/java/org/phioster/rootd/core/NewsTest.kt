@@ -438,10 +438,10 @@ class NewsTest {
         assertNull(back.logos.getValue("a").feedLogo)
     }
 
-    @Test fun atMostNineHundredThirtyItemsAreRead() {
+    @Test fun atMostEighteenHundredThirtyItemsAreRead() {
         val a = src("a")
-        val many = (1..1000).map { item(a, "t$it", at = now - it) }
-        assertEquals(21 * 30 + 300, decodeNewsCache(encodeNewsCache(NewsCache(now, now, many, emptyMap()))).items.size)
+        val many = (1..2000).map { item(a, "t$it", at = now - it) }
+        assertEquals((21 + 40) * 30, decodeNewsCache(encodeNewsCache(NewsCache(now, now, many, emptyMap()))).items.size)
     }
 
     // --- logo fallback order ---

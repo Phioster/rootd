@@ -362,9 +362,13 @@ class RowResult(val choice: PictureChoice, val final: Boolean)
  * A row that showed [prev] (a picture, or text) and whose chain ran again over [candidates]: it takes the chain's
  * [end] when that is a picture and [prev]'s own candidate did not end with nothing known (so: a better one
  * loaded, or the shown one is definitely gone), or when the end is final, or when it is text and the shown
- * picture is definitely gone. Else it stays exactly as it is, not final: nothing visible happens.
+ * picture is definitely gone. Else it stays exactly as it is, not final: nothing visible happens. When [prev]'s
+ * picture could not be shown in this visit ([prevShown] false: not in memory or on disk, and the try said
+ * nothing), the row takes the chain's end (a picture there is, else text) for this visit: never an empty box;
+ * not final while that picture's candidate ended with nothing known, so the next visit tries again.
  */
-fun retriedRow(prev: PictureChoice, candidates: List<Pair<String, PictureKind>>, end: ChainEnd): RowResult {
+fun retriedRow(prev: PictureChoice, candidates: List<Pair<String, PictureKind>>, end: ChainEnd, prevShown: Boolean = true): RowResult {
+    if (!prevShown) return RowResult(PictureChoice(end.url, end.kind), end.keep)
     val prevEnd = end.ends.getOrNull(candidates.indexOfFirst { it.first == prev.url && it.second == prev.kind })
     val stays = prevEnd == CandidateEnd.INCONCLUSIVE || (end.url == null && !end.keep && prevEnd != CandidateEnd.DEFINITE)
     return if (stays) RowResult(prev, false) else RowResult(PictureChoice(end.url, end.kind), end.keep)
@@ -456,7 +460,9 @@ class PictureVisits(
     /**
      * The row's work, each time it is composed and at each visit; returns what it shows from now on. The picture
      * it shows is [fetch]ed first (from memory or disk at once). The chain runs for a row never seen, for one
-     * that is not final once per visit, and when the shown picture is definitely gone now.
+     * that is not final once per visit, when the shown picture is definitely gone now, and when it cannot be
+     * shown in this visit (gone from memory and disk, the try inconclusive: [retriedRow] with `prevShown` false).
+     * The visit is read once, at the start: a visit that starts while the chain runs still runs the row again.
      */
     suspend fun load(
         rowKey: String,
@@ -464,13 +470,16 @@ class PictureVisits(
         candidates: List<Pair<String, PictureKind>>,
         fetch: suspend (String, PictureKind) -> PictureTry,
     ): PictureChoice {
+        val visit = visitNow()
         val last = last(rowKey, image)
-        var run = last == null || (!last.final && last.visit != visitNow())
+        var run = last == null || (!last.final && last.visit != visit)
         val prev = last?.choice
-        if (prev?.url != null && prev.kind != null && fetch(prev.url, prev.kind) == PictureTry.GONE) run = true
+        val prevTry = if (prev?.url != null && prev.kind != null) fetch(prev.url, prev.kind) else null
+        val prevShown = prevTry != PictureTry.UNAVAILABLE && prevTry != PictureTry.DISK
+        if (prevTry == PictureTry.GONE || !prevShown) run = true
         if (prev != null && !run) return prev
         val end = runPictureChain(candidates, ::miss, fetch)
-        val result = if (prev == null) RowResult(PictureChoice(end.url, end.kind), end.keep) else retriedRow(prev, candidates, end)
+        val result = if (prev == null) RowResult(PictureChoice(end.url, end.kind), end.keep) else retriedRow(prev, candidates, end, prevShown)
         synchronized(this) { rows[rowKey + "\n" + image] = Last(result.choice, result.final, visit) }
         return result.choice
     }
@@ -515,3 +524,15 @@ fun picturePauseLeftMs(firstActivityAtMs: Long?, nowMs: Long, widgetsPaused: Boo
     return (QUICK_CRASH_WINDOW_MS - (nowMs - firstActivityAtMs)).coerceIn(0L, QUICK_CRASH_WINDOW_MS)
 }
 
+
+/**
+ * Whether the news page is paused (no feed refresh by a page show, no pictures) when it is shown: [flag] is the
+ * process's pause after a safe start; it ends once [leftMs] ([picturePauseLeftMs]) says 0. Asked at each page
+ * show, so a pause lifted meanwhile counts at once.
+ */
+fun newsPausedAt(flag: Boolean, leftMs: () -> Long?): Boolean = flag && leftMs() != 0L
+
+private val PICTURE_FORMATS = setOf("image/jpeg", "image/png", "image/webp", "image/gif", "image/heif", "image/avif")
+
+/** The formats a picture is decoded from (the bounds' MIME type); anything else is refused for good. */
+fun pictureFormatAllowed(mime: String?): Boolean = mime != null && mime.lowercase() in PICTURE_FORMATS

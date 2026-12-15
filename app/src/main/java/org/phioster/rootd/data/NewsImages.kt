@@ -53,6 +53,7 @@ import org.phioster.rootd.core.addDenied
 import org.phioster.rootd.core.blockedTry
 import org.phioster.rootd.core.cacheFileName
 import org.phioster.rootd.core.decodePlan
+import org.phioster.rootd.core.pictureFormatAllowed
 import org.phioster.rootd.core.evictOrder
 import org.phioster.rootd.core.isCacheEntryName
 import org.phioster.rootd.core.markerHash
@@ -249,7 +250,7 @@ class NewsImages(context: Context, private val scope: CoroutineScope, private va
         class Ok(val bitmap: ImageBitmap) : Decoded
         /** The bounds are fine as a picture but not for this kind, or too large to plan. */
         data object KindRefused : Decoded
-        /** Not a picture the platform can read. */
+        /** Not a picture the platform can read, or not in a format of [pictureFormatAllowed]. */
         data object BadFile : Decoded
         /** Out of memory or another failure that says nothing about the file. */
         data object Failed : Decoded
@@ -268,6 +269,8 @@ class NewsImages(context: Context, private val scope: CoroutineScope, private va
                 val w = bounds.outWidth
                 val h = bounds.outHeight
                 if (w <= 0 || h <= 0) return@withPermit Decoded.BadFile
+                // Only the formats a feed's picture comes in; anything else the platform reads is refused for good.
+                if (!pictureFormatAllowed(bounds.outMimeType)) return@withPermit Decoded.BadFile
                 val jpeg = bounds.outMimeType == "image/jpeg"
                 // JPEG has no alpha; for other formats the bounds pass does not say, so they keep it.
                 val config = if (jpeg && !hero) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888

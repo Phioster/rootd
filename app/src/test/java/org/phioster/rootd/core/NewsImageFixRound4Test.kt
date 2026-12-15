@@ -161,11 +161,11 @@ class NewsImageFixRound4Test {
         assertEquals(0, again.changes(0))
         // the own picture was asked once per visit, top first
         assertEquals(listOf(ownUrl, ownUrl), p.asked)
-        // even with the logo's file gone meanwhile: the row keeps its form, nothing else is shown instead
+        // with the logo's file gone meanwhile it cannot be shown: a text row for this visit, never an empty box
         p.cached.clear()
         val third = Page(p, listOf(withOwn)).visit()
-        assertEquals(feedLogo, third.row(0))
-        assertEquals(0, third.changes(0))
+        assertEquals(text, third.row(0))
+        assertEquals(1, third.changes(0))
     }
 
     @Test fun noRetryWhileThePageSimplyStaysOpen() {
@@ -293,15 +293,15 @@ class NewsImageFixRound4Test {
         p.script = mapOf(ownUrl to PictureTry.GONE, logoUrl to PictureTry.OK)
         page.work(0)
         assertEquals(feedLogo, page.row(0))
-        // evicted and offline says nothing: the row stays as it is
+        // evicted and offline says nothing: what there is instead for this visit (here text), never an empty box
         val q = Process()
         q.online()
         val other = Page(q, listOf(withOwn)).visit()
         q.cached.clear()
         q.script = emptyMap()
         other.work(0)
-        assertEquals(own, other.row(0))
-        assertEquals(listOf(ownUrl, ownUrl), q.asked)
+        assertEquals(text, other.row(0))
+        assertEquals(listOf(ownUrl, ownUrl, logoUrl, iconUrl), q.asked)
     }
 
     @Test fun theRowMemoIsBounded() {

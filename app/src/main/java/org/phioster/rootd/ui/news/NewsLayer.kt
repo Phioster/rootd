@@ -17,10 +17,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -50,6 +52,10 @@ private const val OPEN_GUARD_MS = 600L
 @Stable
 class NewsControl internal constructor(val motion: NewsMotion) {
     var widthPx by mutableFloatStateOf(0f)
+    /** The home screen's bottom column height in px (plain: nothing reads it as state but [bottomColumnPx]). */
+    private var bottomPx = 0f
+    /** Counts the bottom column's height changes while the layer is [composed]; none while it is not. */
+    private val bottomChanges = mutableIntStateOf(0)
     val composed: Boolean by derivedStateOf { motion.shown > 0f }
     val covers: Boolean by derivedStateOf { motion.shown > 0.5f }
     val fullyOpen: Boolean by derivedStateOf { motion.shown >= 1f }
@@ -60,6 +66,22 @@ class NewsControl internal constructor(val motion: NewsMotion) {
         internal set
     internal var open = false
     internal var setOpen: (Boolean) -> Unit = {}
+
+    /**
+     * The bottom column was measured ([px] high). Called from its layout: only while the layer is [composed]
+     * does any state change, so with news closed nothing recomposes for it.
+     */
+    fun bottomColumnMeasured(px: Float) {
+        bottomPx = px
+        // Called from inside a layout pass: no read here may tie the column's measuring to the motion or to this count.
+        Snapshot.withoutReadObservation { if (composed) bottomChanges.intValue++ }
+    }
+
+    /** The bottom column's last height; read inside the layer only, which then follows its changes. */
+    fun bottomColumnPx(): Float {
+        bottomChanges.intValue
+        return bottomPx
+    }
 
     /** A pull the home drag detector gave to the layer ([org.phioster.rootd.core.homeDragOwner]) starts. */
     fun dragStart() {
@@ -149,10 +171,9 @@ fun NewsLayer(
     open: Boolean,
     settings: RootdSettings,
     onTopic: (String) -> Unit,
-    safeStart: Boolean,
     resumed: Boolean,
     covered: Boolean,
-    bottomInset: Dp,
+    bottomInset: () -> Dp,
     onArticleOpened: () -> Unit,
     say: (String) -> Unit,
 ) {
@@ -162,7 +183,8 @@ fun NewsLayer(
     val repo = app.newsRepository
     val state by repo.state.collectAsState()
     val visible = open && news.fullyOpen && resumed && !covered
-    LaunchedEffect(visible) { if (visible) repo.pageShown(safeStart) }
+    // The news pause as it is at this show (a safe start's pause may have been lifted since).
+    LaunchedEffect(visible) { if (visible) repo.pageShown(app.newsPausedNow()) }
     val lastOpen = remember { LastOpen() }
     NewsPage(
         state = state,
@@ -177,7 +199,7 @@ fun NewsLayer(
             }
         },
         onRefresh = { repo.refresh() },
-        bottomInset = bottomInset,
+        bottomInset = bottomInset(),
         modifier = Modifier.graphicsLayer { translationX = -(1f - news.motion.shown) * size.width },
         covered = covered,
     )

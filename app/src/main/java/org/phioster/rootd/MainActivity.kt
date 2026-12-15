@@ -132,7 +132,6 @@ class MainActivity : ComponentActivity() {
                     onNewsOpenChange = { newsOpen = it },
                     onArticleOpened = { articleLeave.opened() },
                     newsStopTick = newsStopTick,
-                    safeStart = safeStart,
                     promptResetTick = promptResetTick,
                     pageResetTick = pageResetTick,
                 )

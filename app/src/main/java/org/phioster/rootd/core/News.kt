@@ -119,7 +119,6 @@ const val NEWS_CACHE_MAX_BYTES = 2_000_000
 private const val FUTURE_SLACK_MS = 10 * 60_000L
 private const val SAME_TITLE_WINDOW_MS = 48 * 3_600_000L
 private const val SAME_TITLE_MIN_LENGTH = 20
-private const val MAX_CACHED_ITEMS = 21 * NEWS_PER_SOURCE + 300
 private const val MAX_SEEN = 2000
 private const val MAX_URL = NEWS_MAX_STORED_TEXT
 private const val MAX_TITLE = 300
@@ -458,6 +457,8 @@ fun encodeNewsCache(c: NewsCache): String = JSONObject().apply {
 }.toString()
 
 private val EMPTY_CACHE = NewsCache(0, 0, emptyList(), emptyMap())
+/** As many items as every source can bring: the defaults and [MAX_CUSTOM_FEEDS] custom feeds, [NEWS_PER_SOURCE] each. */
+private val MAX_CACHED_ITEMS = (DEFAULT_NEWS_SOURCES.size + MAX_CUSTOM_FEEDS) * NEWS_PER_SOURCE
 private const val MAX_ENTRIES = 200
 
 private fun JSONObject.long(name: String): Long? = (opt(name) as? Number)?.toLong()

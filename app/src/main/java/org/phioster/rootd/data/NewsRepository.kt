@@ -144,13 +144,14 @@ class NewsRepository(
     }
 
     /**
-     * The page became visible: a refresh when the last attempt is 15 minutes old; on a safe start only the cache.
+     * The page became visible: a refresh when the last attempt is 15 minutes old; while the news is [paused] (after
+     * a safe start, `RootdApp.newsPausedNow` read at this show) only the cache.
      * A page show that is not due takes no gate, so a pull at that moment still runs. Once the cache is read the
      * decision is made at once (no `loading` for a page show that finds nothing due); before, it waits for the read.
      */
-    fun pageShown(safeStart: Boolean) {
+    fun pageShown(paused: Boolean) {
         state
-        if (safeStart) return
+        if (paused) return
         if (loadDone.isCompleted) {
             // The refresh checks again under the lock; this read only decides whether to ask.
             if (shouldRefreshNews(cache.attemptMs, System.currentTimeMillis())) launchRefresh(force = false)

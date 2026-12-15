@@ -404,7 +404,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 **Seite öffnen und schließen**
 
 - [ ] Auf Seite 1 nach rechts ziehen und loslassen: die Nachrichtenseite öffnet sich und bleibt offen.
-- [ ] Nachrichtenseite schließen, sofort lange auf eine freie Stelle von Seite 1 drücken: das Menü öffnet sich.
+- [ ] Nachrichtenseite schließen; sobald Seite 1 wieder steht, lange auf eine freie Stelle drücken: das Menü öffnet sich.
 - [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als der Hälfte (oder schnell wischen): die Seite geht ganz auf. Weniger als die Hälfte und langsam: sie geht wieder zu.
 - [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg, nicht plötzlich.
 - [ ] Auf der offenen Nachrichtenseite nach links wischen, auch mitten auf der Liste: sie schließt sich mit dem Finger, Seite 1 kommt zurück.
@@ -423,7 +423,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Die Seite schließen und innerhalb von 15 Minuten wieder öffnen: der Kopf zeigt dieselbe Uhrzeit, und es wird nicht neu geladen; es blitzt auch kein `loading…` auf. Nach mehr als 15 Minuten öffnen: kurz `loading…`, dann eine neue Uhrzeit.
 - [ ] Am Anfang der Liste deutlich nach unten ziehen: die Liste geht ein Stück mit, der Kopf zeigt `loading…`, dann eine neue Uhrzeit. Es erscheint kein Kreis-Symbol, und einmal Ziehen löst nur ein Laden aus.
 - [ ] Nach dem Herunterziehen steht die neueste Meldung oben, wenn die Liste vorher ganz oben war. Ist die Liste weiter unten und wird über den Kopf neu geladen, bleibt sie an ihrer Stelle.
-- [ ] Auf der Nachrichtenseite einen Artikel antippen. Aus dem Browser heraus in den Systemeinstellungen bei RootD den Datenverbrauch ansehen und die Zahl merken, dann einige Minuten im Browser lesen und noch einmal nachsehen: die Zahl ist gleich geblieben (während der Browser vorne ist, lädt RootD weder Meldungen noch Bilder).
+- [ ] Auf der Nachrichtenseite einen Artikel antippen und im Browser vorher eine halbe Minute warten. Dann aus dem Browser heraus in den Systemeinstellungen bei RootD den Datenverbrauch ansehen und die Zahl merken, dann einige Minuten im Browser lesen und noch einmal nachsehen: die Zahl ist gleich geblieben (während der Browser vorne ist, lädt RootD weder Meldungen noch Bilder).
 
 **Themen**
 
@@ -454,6 +454,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Eine Quelle ohne Bilder (zum Beispiel eine eigene Quelle) zeigt rechts ihr Logo oder das Symbol ihrer Webseite, eingepasst auf weißem Grund. Gibt es keins, ist die Zeile eine Textzeile.
 - [ ] Eine Zeile springt beim Laden höchstens einmal (vom Platzhalter zum Bild oder vom Platzhalter zur Textzeile) und flackert beim Hoch- und Zurückscrollen nicht wieder um.
 - [ ] Schnell weit hinunter und wieder hinauf scrollen: die Liste bleibt flüssig, RootD stürzt nicht ab.
+- [ ] Die Nachrichtenseite mit Bildern ansehen, schließen. In den Systemeinstellungen bei RootD den Cache leeren, Flugmodus an, die Seite wieder öffnen: wo ein Bild war, steht das Logo der Quelle oder eine Textzeile, kein leerer grauer Kasten. Flugmodus aus, die Seite schließen und wieder öffnen: die eigenen Bilder sind wieder da, jede Zeile ändert dabei höchstens einmal ihre Form.
 - [ ] Ein Thema antippen, dessen neueste Meldung unter `[all]` schon als kleines Bild zu sehen war: oben erscheint das große Bild scharf, kein gestreckter Ausschnitt.
 - [ ] Die Einstellungen über der offenen Nachrichtenseite öffnen: währenddessen laden keine Bilder; danach geht es weiter.
 - [ ] Nach langem Scrollen über alle Themen in den Systemeinstellungen nachsehen (Apps, RootD, Speicher): der Cache bleibt unter etwa 30 MB.
@@ -518,5 +519,6 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Sicherer Start: RootD läuft schon länger als 10 Sekunden. `:crash` eingeben, dann Home (RootD startet frisch). Möglichst schnell (spätestens 10 Sekunden nach dem Erscheinen des Startbildschirms) noch einmal `:crash` eingeben, 20 Sekunden warten, Home: RootD startet mit `widgets paused after a crash`. Jetzt die Nachrichtenseite öffnen: die Zeile `widgets paused after a crash` bleibt sichtbar, die Seite zeigt den gespeicherten Stand und lädt nichts von selbst (der Kopf zeigt keine neue Uhrzeit). Herunterziehen lädt.
 - [ ] Im sicheren Start zeigt die Nachrichtenseite zuerst nur Textzeilen, keine leeren Bildkästen. Nach `[load widgets]` erscheinen die Bilder. Liegen keine Widgets auf den Seiten, kommen die Bilder etwa 10 Sekunden nach dem Start (Seite offen) von selbst.
 - [ ] Im sicheren Start mit pausierten Widgets diese Widgets entfernen (die Zeile `[load widgets]` verschwindet), die Nachrichtenseite offen lassen: nach wenigen Sekunden kommen die Bilder.
+- [ ] Sicherer Start wie oben, dann `[load widgets]` tippen (oder ohne Widgets auf den Seiten 10 Sekunden warten). Die Nachrichtenseite schließen und nach mehr als 15 Minuten wieder öffnen: kurz `loading…`, dann eine neue Uhrzeit im Kopf, ohne Herunterziehen; die Bilder laden.
 
 Nebenbei beobachten (lässt sich nicht gezielt herbeiführen): Antwortet eine einzelne Quelle einmal nicht, bleiben ihre alten Meldungen stehen, die anderen Quellen werden trotzdem neu geladen, und es erscheint keine Fehlermeldung. Eine eigene Quelle mit einer toten Adresse lässt sich dafür nicht anlegen, weil `[+ feed]` die Adresse beim Hinzufügen prüft und `not reachable` meldet.

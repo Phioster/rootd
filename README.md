@@ -46,8 +46,10 @@ Listenanfang nach unten zieht oder den Kopf antippt, und wenn in den Einstellung
 wieder eingeschaltet wird. Im Hintergrund lädt nichts, es gibt keine Benachrichtigungen. Der letzte Stand
 (Meldungen, nicht die Bilder) liegt in `files/news.json` und erscheint sofort; ohne Netz bleibt er stehen.
 Fällt eine Quelle aus, behält sie ihre alten Meldungen, die anderen werden trotzdem neu geladen. Bilder
-werden erst geladen, wenn ihre Zeile ins Bild kommt. Nach einem Absturz-Neustart lädt die Seite nichts von
-selbst, nur auf Herunterziehen.
+werden erst geladen, wenn ihre Zeile ins Bild kommt. Nach einem Absturz-Neustart lädt die Seite weder Meldungen
+von selbst (nur auf Herunterziehen) noch Bilder, bis `[load widgets]` getippt ist oder, ohne pausierte
+Widgets, die ersten 10 Sekunden nach dem Start vorbei sind; danach lädt sie wieder wie gewohnt, wenn sie sichtbar
+wird.
 
 **Grenzen:** Meldungen älter als 3 Tage werden nicht gezeigt, je Quelle höchstens 30. Ein Feed darf höchstens
 2 MB groß sein (der Rest wird abgeschnitten), ein Bild höchstens 4 MB. Höchstens 4 Feeds werden gleichzeitig

@@ -27,11 +27,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +47,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
@@ -126,7 +123,6 @@ fun HomeScreen(
     onNewsOpenChange: (Boolean) -> Unit = {},
     onArticleOpened: () -> Unit = {},
     newsStopTick: Int = 0,
-    safeStart: Boolean = false,
     promptResetTick: Int = 0,
     pageResetTick: Int = 0,
 ) {
@@ -216,8 +212,6 @@ fun HomeScreen(
     }
     // Distance from the window's bottom to the top of the dock (or the prompt): the panel's anchor.
     var claudeBottom by remember { mutableStateOf(0.dp) }
-    // The bottom column's content height (paused line, card, dock, prompt), for the news list's end.
-    var bottomColumnPx by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val claudeTap: (ClaudeEntry, ClaudeTap) -> Unit = { entry, tap ->
         val claude = app.claudeRepository
@@ -558,8 +552,9 @@ fun HomeScreen(
             // Over the pages, under the bottom column (the prompt stays usable on it), under every overlay.
             NewsLayer(
                 newsControl, newsOpen, settings, onTopic = { t -> store.update { it.copy(newsTopic = t) } },
-                safeStart = safeStart, resumed = resumed, covered = settingsOpen || claudeOpen,
-                bottomInset = with(density) { bottomColumnPx.toDp() } + 16.dp + 8.dp,
+                resumed = resumed, covered = settingsOpen || claudeOpen,
+                // Read inside the layer only: the home screen itself never follows the bottom column's height.
+                bottomInset = { with(density) { newsControl.bottomColumnPx().toDp() } + 16.dp + 8.dp },
                 // A stop right after an opened article keeps the page (MainActivity): the browser's Back returns.
                 onArticleOpened = onArticleOpened,
                 say = { say(it) },
@@ -571,8 +566,8 @@ fun HomeScreen(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .then(if (claudeOpen) Modifier else Modifier.imePadding())
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                    // Its content's height (no keyboard): where the news list ends.
-                    .onSizeChanged { bottomColumnPx = it.height.toFloat() },
+                    // Its content's height (no keyboard): where the news list ends; state only while news shows.
+                    .onSizeChanged { newsControl.bottomColumnMeasured(it.height.toFloat()) },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (anyPaused) WidgetsPausedLine(onLoad = { app.loadWidgets() })
