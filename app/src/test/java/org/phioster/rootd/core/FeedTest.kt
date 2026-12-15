@@ -140,7 +140,7 @@ class FeedTest {
     @Test fun nonHttpImagesDropped() {
         assertNull(rssItem("<description>&lt;img src=\"data:image/png;base64,AAAA\"&gt;</description>").image)
         assertNull(rssItem("<media:content url=\"javascript:alert(1)\" medium=\"image\"/>").image)
-        assertNull(rssItem("<description>&lt;img src=\"/img/a.jpg\"&gt;</description>", link = "ftp://s/1").image)
+        assertEquals(emptyList<FeedItem>(), parseFeed("<rss><channel><item><title>T</title><link>ftp://s/1</link><description>&lt;img src=\"/img/a.jpg\"&gt;</description></item></channel></rss>"))
         assertEquals("https://s/ok.jpg", rssItem("<media:content url=\"ftp://s/x.jpg\" medium=\"image\"/>" +
             "<description>&lt;img src=\"https://s/ok.jpg\"&gt;</description>").image)
     }
@@ -155,7 +155,7 @@ class FeedTest {
     @Test fun titleEscapedTagStaysText() = assertEquals("<script> x", titleOf("&amp;lt;script&amp;gt; x"))
     @Test fun titleWhitespaceFolded() = assertEquals("a b c d", titleOf("  a\n\n b\t\tc\u0007\u0000d  "))
     @Test fun titleCut() = assertEquals(300, titleOf("a".repeat(5000)).length)
-    @Test fun titleRtlRemoved() = assertEquals("abcdefghi", titleOf("a‪b‫c‬d‭e‮f⁦g⁧h⁨⁩i"))
+    @Test fun titleRtlRemoved() = assertEquals("abcdefghi", titleOf("a\u202Ab\u202Bc\u202Cd\u202De\u202Ef\u2066g\u2067h\u2068\u2069i"))
 
     @Test fun htmlToTextDirect() {
         assertEquals("x < y", htmlToText("x &lt; y"))
@@ -292,7 +292,7 @@ class FeedTest {
     @Test fun looksLikeFeedGood() {
         assertTrue(looksLikeFeed(atomLikeHeise))
         assertTrue(looksLikeFeed(rssLikeTagesschau))
-        assertTrue(looksLikeFeed("﻿<?xml version=\"1.0\"?><!-- x --><rdf:RDF><channel/><item><title>a</title></item></rdf:RDF>"))
+        assertTrue(looksLikeFeed("\uFEFF<?xml version=\"1.0\"?><!-- x --><rdf:RDF><channel/><item><title>a</title></item></rdf:RDF>"))
         assertFalse(looksLikeFeed("<rss><channel><title>empty</title></channel></rss>"))
         assertFalse(looksLikeFeed("<html><body><item>x</item></body></html>"))
     }

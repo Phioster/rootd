@@ -15,3 +15,5 @@ core/ClaudeList.kt
 core/ClaudeGate.kt
 core/ClaudePanelLogic.kt
 core/Feed.kt
+core/FeedText.kt
+core/FeedDate.kt
