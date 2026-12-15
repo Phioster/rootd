@@ -399,104 +399,114 @@ Raster füllt die Höhe:
 
 ## 0.4.0
 
-### Task 3
+Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffnen und schließen, Kopf und Laden, Themen, Liste und Artikel, Bilder, die Einstellungen, dann alles, was aus 0.3.0 gleich bleiben muss, zum Schluss die Sonderfälle (ohne Netz, nach einem Absturz). RootD ist dafür Standard-Start-App, das Netz ist an, wo nichts anderes steht.
 
-- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Mit Netz in der Befehlszeile `:news` eingeben: nach höchstens etwa 25 s steht dort kurz `news: N items` mit einer Zahl über 0 (bei allen 21 Quellen eher mehrere Hundert).
-- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Gleich danach noch einmal `:news`: wieder `news: N items`, die Zahl ist ungefähr gleich (die meisten Feeds antworten jetzt nur „nicht geändert“; ob es schneller geht, hängt vom Netz ab).
-- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Flugmodus an, `:news`: nach kurzer Zeit wieder `news: N items` mit ungefähr derselben Zahl wie vorher (aus dem gespeicherten Stand); RootD läuft normal weiter, kein Fehlerdialog.
-- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Flugmodus an lassen, RootD per „Beenden erzwingen“ beenden, Home, `:news`: wieder ungefähr dieselbe Zahl (der Stand kommt aus `news.json`). Danach Flugmodus aus.
-- Die 15-Minuten-Regel (Seite zeigen lädt nur, wenn der letzte Versuch 15 Minuten alt ist), die Anzeige `offline` und das Wiedereinschalten einer Quelle lassen sich erst prüfen, wenn es die Seite und die Einstellungen gibt; das prüfen die Punkte der späteren Tasks.
+**Seite öffnen und schließen**
 
-### Task 4
+- [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als der Hälfte (oder schnell wischen): die Seite geht ganz auf. Weniger als die Hälfte und langsam: sie geht wieder zu.
+- [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg, nicht plötzlich.
+- [ ] Auf der offenen Nachrichtenseite nach links wischen, auch mitten auf der Liste: sie schließt sich mit dem Finger, Seite 1 kommt zurück.
+- [ ] Zurück auf der Nachrichtenseite führt auf Seite 1. Home auf der Nachrichtenseite führt auf Seite 1, die Befehlszeile ist leer.
+- [ ] `:news` auf Seite 1 und auf Seite 2 öffnet die Nachrichtenseite. Zurück landet danach auf Seite 1, auch wenn vorher Seite 2 offen war.
+- [ ] Auf der Nachrichtenseite sind kein Dock und keine Karte „als Startbildschirm“ zu sehen; die Befehlszeile steht an ihrem Platz. Die Liste endet über der Befehlszeile, die letzte Meldung ist ganz lesbar.
+- [ ] Die Befehlszeile auf der Nachrichtenseite antippen: die Tastatur geht auf, die Zeile steht über der Tastatur, die App-Suche findet Apps und startet sie. `:settings` öffnet die Einstellungen, Zurück führt wieder auf die Nachrichtenseite. Die Tastatur geht nie von selbst auf.
+- [ ] `:c` auf der Nachrichtenseite: der Claude-Bereich erscheint über der Seite, direkt über der Befehlszeile. Zurück schließt ihn, die Nachrichtenseite ist noch da.
+- [ ] Auf der Nachrichtenseite nach oben oder unten wischen: nur die Liste scrollt, es kommen weder der Drawer noch die Benachrichtigungen. Ein langer Druck auf eine leere Stelle öffnet kein Homemenü.
+- [ ] Auf der Nachrichtenseite eine App über die Befehlszeile starten, dann Home: Seite 1 erscheint, nicht die Nachrichtenseite. Ebenso nach Bildschirm aus und wieder an.
+- [ ] Auf der Nachrichtenseite eine App über die Befehlszeile starten und in dieser App mit Zurück wieder zu RootD gehen: Seite 1 steht sofort da; man sieht die Nachrichtenseite nicht erst hinausgleiten.
 
-Hinweis: `:news` zeigt keine Zahl mehr (Task 3), sondern öffnet die Seite; die Fälle von Task 3 (offline, gespeicherter Stand, Absturz-Neustart) prüft diese Liste auf der Seite selbst.
+**Kopf und Laden**
 
-Seite öffnen und schließen
-- [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als der Hälfte (oder schnell wischen): die Seite geht ganz auf; weniger als die Hälfte langsam: sie geht zurück.
-- [ ] Auf der Nachrichtenseite nach links wischen (auch mitten auf der Liste): sie schließt sich mit dem Finger, Seite 1 kommt zurück.
-- [ ] Zurück auf der Nachrichtenseite: Seite 1. Home auf der Nachrichtenseite: Seite 1, Befehlszeile leer.
-- [ ] `:news` auf Seite 1 und auf Seite 2: die Nachrichtenseite öffnet sich; Zurück landet danach auf Seite 1 (auch wenn vorher Seite 2 offen war).
-- [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg (nicht plötzlich).
-- [ ] Auf der Nachrichtenseite: kein Dock, keine Karte „als Startbildschirm“; die Befehlszeile steht an ihrem Platz. Die Liste endet über der Befehlszeile, die letzte Meldung ist ganz lesbar.
-- [ ] Befehlszeile auf der Nachrichtenseite antippen: die Tastatur geht auf, die Zeile steht über der Tastatur, App-Suche findet Apps und startet sie; `:settings` öffnet die Einstellungen, Zurück führt wieder auf die Nachrichtenseite. Die Tastatur geht nie von selbst auf.
-- [ ] `:c` auf der Nachrichtenseite: der Claude-Bereich erscheint über der Seite, direkt über der Befehlszeile; Zurück schließt ihn, die Nachrichtenseite ist noch da.
-- [ ] Auf der Nachrichtenseite nach oben oder unten wischen: nur die Liste scrollt; kein Drawer, keine Benachrichtigungsleiste. Langer Druck auf eine leere Stelle: kein Homemenü.
-- [ ] Nach einem Absturz-Neustart (`widgets paused after a crash` sichtbar): die Zeile bleibt auch auf der Nachrichtenseite sichtbar; die Seite zeigt nur den gespeicherten Stand und lädt nichts von selbst (Kopf zeigt keine neue Uhrzeit), Herunterziehen lädt.
+- [ ] Der Kopf zeigt `> news`, rechts `updated HH:MM` mit der Uhrzeit des letzten Stands. Ein Tipp darauf zeigt `loading…`, danach eine neue Uhrzeit.
+- [ ] Die Seite schließen und innerhalb von 15 Minuten wieder öffnen: der Kopf zeigt dieselbe Uhrzeit, und es wird nicht neu geladen; es blitzt auch kein `loading…` auf. Nach mehr als 15 Minuten öffnen: kurz `loading…`, dann eine neue Uhrzeit.
+- [ ] Am Anfang der Liste deutlich nach unten ziehen: die Liste geht ein Stück mit, der Kopf zeigt `loading…`, dann eine neue Uhrzeit. Es erscheint kein Kreis-Symbol, und einmal Ziehen löst nur ein Laden aus.
+- [ ] Nach dem Herunterziehen steht die neueste Meldung oben, wenn die Liste vorher ganz oben war. Ist die Liste weiter unten und wird über den Kopf neu geladen, bleibt sie an ihrer Stelle.
+- [ ] Die Nachrichtenseite offen lassen, eine andere App öffnen und einige Minuten warten, dann in den Systemeinstellungen den Datenverbrauch von RootD ansehen: im Hintergrund lädt RootD weder Meldungen noch Bilder nach.
 
-Liste
-- [ ] Seite schließen und innerhalb von 15 Minuten wieder öffnen: der Kopf zeigt dieselbe Uhrzeit, es wird nicht neu geladen. Nach mehr als 15 Minuten öffnen: kurz `loading…`, dann eine neue Uhrzeit.
-- [ ] Kopf: `> news`, rechts `updated HH:MM` mit der Uhrzeit des letzten Stands; Tipp darauf: `loading…`, danach neue Uhrzeit.
-- [ ] Themenzeile `[all] [lokal] [polizei] …`: bricht in eine zweite Zeile um, scrollt nicht seitlich. Tipp auf `[tech]`: nur Tech-Meldungen, `[tech]` ist umrandet hervorgehoben. RootD neu starten („Beenden erzwingen“, Home), Seite öffnen: `[tech]` ist noch gewählt.
-- [ ] Meldungen: Quelle links und Alter rechts in einer gedimmten Zeile, Schlagzeile höchstens 3 Zeilen, 8 dp Abstand, gleiche Seitenränder wie die Statuskacheln. Noch keine Bilder (kommen in Task 5).
-- [ ] 20-mal mit schrägem Daumen scrollen, langsam und schnell: die Liste folgt jedes Mal.
-- [ ] Nach dem Herunterziehen steht die neueste Meldung oben (die Liste war vorher ganz oben). Weiter unten gescrollt und über den Kopf neu laden: die Liste bleibt an ihrer Stelle.
-- [ ] Liste etwas gescrollt, dann ein anderes Thema antippen: das Thema wechselt beim ersten Tipp, die Liste beginnt oben.
-- [ ] Am Listenanfang deutlich nach unten ziehen: die Liste geht ein Stück mit, der Kopf zeigt `loading…`, dann eine neue Uhrzeit. Kein Kreis-Symbol. Einmal ziehen löst nur ein Laden aus.
-- [ ] Tipp auf eine Meldung: der Browser öffnet den Artikel. Zurück im Browser: wieder die Nachrichtenseite, dieselbe Stelle in der Liste. Ein schneller Doppeltipp öffnet den Artikel nur einmal.
-- [ ] Auf der Nachrichtenseite eine App über die Befehlszeile starten, dann Home: Seite 1, nicht die Nachrichtenseite. Ebenso Bildschirm aus und wieder an: Seite 1.
-- [ ] Ohne Browser (nur wenn leicht möglich, sonst überspringen): Tipp auf eine Meldung zeigt in der Befehlszeile kurz `no browser`.
-- [ ] Flugmodus an, Seite öffnen: der gespeicherte Stand bleibt stehen; nach dem Herunterziehen zeigt der Kopf `offline HH:MM`. Danach Flugmodus aus.
-- [ ] Erster Start ohne gespeicherten Stand und ohne Netz (nur wenn per `adb` `news.json` gelöscht werden kann, sonst überspringen): Kopf `offline`, darunter `nothing loaded yet` und `pull to retry`; mit Netz Herunterziehen lädt die Liste.
+**Themen**
 
-Alles aus 0.3.0 geht noch
-- [ ] Seitenwechsel: auf Seite 1 nach links wischen → Seite 2; auf Seite 2 nach rechts → Seite 1 (nicht die Nachrichtenseite); erst ein weiterer Wisch nach rechts auf Seite 1 öffnet sie.
-- [ ] Auf Seite 2 (und 3) nach rechts wischen, wenn man gerade erst von Seite 1 dorthin gewischt hat: die Seite folgt dem Finger wie gewohnt, nichts von der Nachrichtenseite erscheint.
-- [ ] Hochwischen auf Seite 1 und 2 öffnet den Drawer wie bisher; Herunterwischen die Benachrichtigungen.
-- [ ] Langer Druck auf eine freie Stelle öffnet das Homemenü; bei offenem Homemenü nach rechts wischen: keine Nachrichtenseite.
-- [ ] Bearbeiten-Modus auf Seite 1 (langer Druck auf ein Element): nach rechts wischen öffnet nicht die Nachrichtenseite; ein Element an den rechten Rand ziehen wechselt die Seite wie bisher, an den linken Rand von Seite 2 zurück auf Seite 1.
-- [ ] Claude-Kachel antippen (Bereich offen), dann nach rechts wischen: keine Nachrichtenseite. Drawer halb hochziehen und seitlich bewegen: keine Nachrichtenseite.
-- [ ] Bearbeiten-Modus auf Seite 1: ein Element an den LINKEN Rand ziehen: keine Nachrichtenseite, nichts passiert außer dem Ziehen.
-- [ ] Auf Seite 1 in einem Zug nach rechts und gleich wieder nach links wischen: Seite 1 bleibt stehen (die Nachrichtenseite geht kurz auf und wieder zu). Gewollter Unterschied zu 0.3.0: dieser Zug führt nicht mehr auf Seite 2.
-- [ ] Befehlszeile antippen (Tastatur offen), dann auf Seite 1 nach rechts wischen: die Nachrichtenseite öffnet sich, die Befehlszeile bleibt über der Tastatur bedienbar.
-- [ ] Eine Statuskachel (Wetter, Claude) reagiert auf Seite 1 weiter auf einen Tipp.
-- [ ] Nur wenn TalkBack ohnehin zur Hand ist (sonst überspringen): auf der offenen Nachrichtenseite liest TalkBack nichts von Seite 1 vor (keine Kacheln, keine Widgets).
-- [ ] Ein Widget, das selbst seitlich scrollt (falls vorhanden), auf Seite 1: es behält seine Geste.
-- [ ] Dock-Symbol lange drücken (`[from dock]`), dann nach rechts wischen: das Feld schließt sich, die Nachrichtenseite öffnet sich; nach dem Schließen ist das Dock wieder da.
+- [ ] Die Themenzeile `[all] [lokal] [polizei] …` bricht in eine zweite Zeile um und scrollt nicht seitlich.
+- [ ] Ein Tipp auf `[tech]` zeigt nur Tech-Meldungen, `[tech]` ist umrandet hervorgehoben. Ist die Liste vorher etwas gescrollt, wechselt das Thema trotzdem beim ersten Tipp, und die Liste beginnt oben.
+- [ ] RootD neu starten (in den Systemeinstellungen „Beenden erzwingen“, dann Home) und die Seite öffnen: `[tech]` ist noch gewählt.
 
-### Task 5
-- [ ] Nachrichtenseite öffnen: die oberste Meldung zeigt, wenn sie ein eigenes Bild hat, dieses groß über die Breite (echte Farben); die übrigen Meldungen mit Bild zeigen ein quadratisches Bild rechts.
-- [ ] Beim Scrollen erscheinen die Bilder der neu sichtbaren Zeilen (kurz einblendend); Zeilen ohne Bild sind reine Textzeilen über die volle Breite, keine grauen Kästen bleiben stehen.
-- [ ] Thema `[polizei]`: eine Polizeimeldung ohne eigenes Bild zeigt rechts das Behördenlogo ganz sichtbar auf weißem Grund (ein breiter Streifen in der Mitte des Quadrats), nie groß oben.
-- [ ] Eine Quelle ohne Bilder (z. B. eine eigene Quelle) zeigt rechts ihr Feed-Logo oder das Seitensymbol, eingepasst auf weißem Grund – oder, wenn es keins gibt, eine Textzeile.
-- [ ] Eine Zeile springt beim Laden höchstens einmal (Platzhalter → Bild oder Platzhalter → Textzeile) und flackert beim Hoch- und Zurückscrollen nicht wieder um.
+**Liste und Artikel**
+
+- [ ] Jede Meldung zeigt in einer gedimmten Zeile links die Quelle und rechts das Alter, darunter die Schlagzeile mit höchstens 3 Zeilen. Zwischen den Meldungen sind 8 dp Abstand, die Seitenränder sind dieselben wie bei den Statuskacheln.
+- [ ] 20-mal mit schrägem Daumen scrollen, langsam und schnell, auch schräg nach rechts oben oder rechts unten: die Liste folgt jedes Mal.
+- [ ] Ein Tipp auf eine Meldung öffnet den Artikel im Browser. Zurück im Browser führt wieder auf die Nachrichtenseite an dieselbe Stelle der Liste. Ein schneller Doppeltipp öffnet den Artikel nur einmal.
+- [ ] Unter `[lokal]` nach einer Meldung suchen, die Ruhr Nachrichten und Hellweger Anzeiger beide bringen (oft dieselbe Schlagzeile): sie steht nur einmal in der Liste.
+- [ ] Viele Artikel von Ruhr Nachrichten und Hellweger Anzeiger liegen hinter einer Bezahlschranke. Ein Tipp darauf öffnet trotzdem die Seite im Browser; was der Browser dann zeigt (Anmeldung oder Abo-Hinweis), kommt von der Zeitung und ist kein Fehler von RootD.
+
+**Bilder**
+
+- [ ] Die oberste Meldung zeigt, wenn sie ein eigenes Bild hat, dieses groß über die Breite und in echten Farben. Die übrigen Meldungen mit Bild zeigen rechts ein quadratisches Bild.
+- [ ] Beim Scrollen erscheinen die Bilder der neu sichtbaren Zeilen und blenden kurz ein. Zeilen ohne Bild sind reine Textzeilen über die volle Breite; es bleiben keine grauen Kästen stehen.
+- [ ] Unter `[polizei]` zeigt eine Polizeimeldung ohne eigenes Bild rechts das Behördenlogo ganz sichtbar auf weißem Grund (ein breiter Streifen in der Mitte des Quadrats), nie groß oben.
+- [ ] Eine Quelle ohne Bilder (zum Beispiel eine eigene Quelle) zeigt rechts ihr Logo oder das Symbol ihrer Webseite, eingepasst auf weißem Grund. Gibt es keins, ist die Zeile eine Textzeile.
+- [ ] Eine Zeile springt beim Laden höchstens einmal (vom Platzhalter zum Bild oder vom Platzhalter zur Textzeile) und flackert beim Hoch- und Zurückscrollen nicht wieder um.
 - [ ] Schnell weit hinunter und wieder hinauf scrollen: die Liste bleibt flüssig, RootD stürzt nicht ab.
-- [ ] Flugmodus an, Nachrichtenseite öffnen: schon geladene Bilder erscheinen aus dem Speicher, die übrigen Zeilen werden zu Textzeilen; keine grauen Kästen bleiben.
-- [ ] Nach langem Scrollen über alle Themen: Einstellungen → Apps → RootD → Speicher → Cache bleibt unter etwa 30 MB.
-- [ ] Nach einer Stunde mit anderen Apps zurück zu RootD und die Nachrichtenseite öffnen: sie funktioniert, die Bilder laden wieder.
-- [ ] Nachrichtenseite offen lassen, eine andere App öffnen und einige Minuten warten (Datenverbrauch der App in den Einstellungen ansehen): im Hintergrund lädt RootD keine Bilder nach.
-- [ ] Sicherer Start (nach einem Absturz, Kacheln zeigen `widget paused`): die Nachrichtenseite zeigt nur Textzeilen, keine leeren Bildkästen. Nach `[load widgets]` erscheinen die Bilder wieder.
-- [ ] Sicherer Start ohne Widgets auf den Seiten: die Nachrichtenseite zeigt zuerst nur Textzeilen; etwa 10 Sekunden nach dem Start (Seite offen) kommen die Bilder von selbst.
-- [ ] Mit Flugmodus die Nachrichtenseite öffnen (Zeilen werden Textzeilen), Flugmodus aus, Seite schließen und wieder öffnen (oder herunterziehen): die eigenen Bilder der Meldungen laden jetzt.
 - [ ] Ein Thema antippen, dessen neueste Meldung unter `[all]` schon als kleines Bild zu sehen war: oben erscheint das große Bild scharf, kein gestreckter Ausschnitt.
-- [ ] Einstellungen über der offenen Nachrichtenseite öffnen: währenddessen laden keine Bilder (danach geht es weiter).
-- [ ] Einstellungen → Apps → RootD → Speicher → Cache leeren, zurück zur Nachrichtenseite (ohne RootD neu zu starten): die Bilder laden wieder.
+- [ ] Die Einstellungen über der offenen Nachrichtenseite öffnen: währenddessen laden keine Bilder; danach geht es weiter.
+- [ ] Nach langem Scrollen über alle Themen in den Systemeinstellungen nachsehen (Apps, RootD, Speicher): der Cache bleibt unter etwa 30 MB.
+- [ ] In den Systemeinstellungen bei RootD den Cache leeren und ohne Neustart zur Nachrichtenseite zurückkehren: die Bilder laden wieder.
+- [ ] Nach einer Stunde mit anderen Apps zu RootD zurückkehren und die Nachrichtenseite öffnen: sie funktioniert, die Bilder laden wieder.
 
-### Task 6
+**Einstellungen, Bereich `news`**
 
-Bereich `news` in den Einstellungen
-- [ ] `:settings`: der Bereich `news` steht zwischen `claude` und `system`, zugeklappt rechts `21 sources`. Das Öffnen der Einstellungen und des Bereichs lädt nichts (Kopf der Nachrichtenseite zeigt danach dieselbe Uhrzeit wie vorher).
-- [ ] Bereich `news` öffnen: Schalter `NEWS PAGE`, darunter die Quellen unter gedimmten Themenzeilen in der Reihenfolge `lokal`, `polizei`, `welt`, `tech`, `android`, `ai`, `hardware`, `games`; jede Zeile mit Name, darunter gedimmt der Host (z. B. `tagesschau.de`), rechts `[on]`. Nichts scrollt seitlich, die Liste scrollt mit den Einstellungen (kein zweiter Scrollbereich).
-- [ ] Eine Quelle (z. B. `golem`) irgendwo auf der Zeile antippen: sofort `[off]`, die Liste springt nicht und klappt nicht zu; ein zweiter Tipp: wieder `[on]`. Unter der Liste erscheint `[reset sources]`, sobald eine Quelle aus ist.
-- [ ] Eine Quelle ausschalten, Einstellungen schließen, Nachrichtenseite öffnen: ihre Meldungen sind sofort weg (ohne Herunterziehen). Wieder einschalten: ihre Meldungen kommen ohne Herunterziehen zurück (kurz `loading…`).
-- [ ] Alle Quellen eines Themas (z. B. `polizei`) ausschalten: die Themenzeile bleibt in den Einstellungen stehen, auf der Nachrichtenseite verschwindet der Knopf `[polizei]`.
+- [ ] `:settings`: der Bereich `news` steht zwischen `claude` und `system`, zugeklappt steht rechts `21 sources`. Das Öffnen der Einstellungen und des Bereichs lädt nichts; der Kopf der Nachrichtenseite zeigt danach dieselbe Uhrzeit wie vorher.
+- [ ] Den Bereich `news` öffnen: oben der Schalter `NEWS PAGE`, darunter die Quellen unter gedimmten Themenzeilen in der Reihenfolge `lokal`, `polizei`, `welt`, `tech`, `android`, `ai`, `hardware`, `games`. Jede Zeile zeigt den Namen, darunter gedimmt die Adresse der Seite (zum Beispiel `tagesschau.de`) und rechts `[on]`. Nichts scrollt seitlich, die Liste scrollt mit den Einstellungen (kein zweiter Scrollbereich).
+- [ ] Eine Quelle (zum Beispiel `golem`) irgendwo auf ihrer Zeile antippen: sofort `[off]`, die Liste springt nicht und klappt nicht zu. Ein zweiter Tipp: wieder `[on]`. Unter der Liste erscheint `[reset sources]`, sobald eine Quelle aus ist.
+- [ ] Eine Quelle ausschalten, die Einstellungen schließen und die Nachrichtenseite öffnen: ihre Meldungen sind sofort weg, ohne Herunterziehen. Wieder einschalten: ihre Meldungen kommen ohne Herunterziehen zurück (kurz `loading…`).
+- [ ] Alle Quellen eines Themas (zum Beispiel `polizei`) ausschalten: in den Einstellungen bleibt die Themenzeile stehen, auf der Nachrichtenseite verschwindet der Knopf `[polizei]`.
+- [ ] Alle Quellen ausschalten: die Nachrichtenseite zeigt `no sources enabled` und darunter `settings > news`. Danach mit `[reset sources]` (siehe unten) alles wieder einschalten.
 
-`[+ feed]`
-- [ ] `[+ feed]` antippen: an seiner Stelle erscheinen `name`, die Themen-Knöpfe, `topic`, `address`, `[add]` `[cancel]`; die Tastatur geht NICHT von selbst auf, das Formular rollt ins Bild.
-- [ ] In ein Feld tippen: die Tastatur geht auf, das Feld steht über der Tastatur (auch `address`, das unterste); die Liste rollt einmal, wenn die Tastatur steht, und ruckelt nicht während sie aufgeht. „Weiter“ auf der Tastatur springt name → topic → address.
-- [ ] Themen-Knopf `[tech]` antippen: das Feld `topic` enthält `tech`, der Knopf ist gefüllt. Freier Text (z. B. `kamen`) geht auch.
-- [ ] Zurück bei offenem Formular: nur das Formular schließt sich (Einstellungen bleiben offen); nochmal Zurück schließt die Einstellungen. `[cancel]` schließt das Formular ebenso.
-- [ ] Ein Feld leer lassen, `[add]`: Zeile `name, topic and address needed`, der Text bleibt stehen.
-- [ ] Name `tagesschau 2`, Thema `welt`, Adresse `https://www.tagesschau.de/index~rss2.xml`, `[add]`: Zeile `already in the list` (ohne Laden).
-- [ ] Adresse `ftp://example.org/feed`: Zeile `address must start with https://`.
-- [ ] Thema `all` (mit gültigem Namen und Adresse): Zeile `topic all is taken`, kein `checking…`.
-- [ ] Eine echte Feed-Adresse eintragen, `[add]` und sofort `[cancel]`: das Formular ist zu, die Quelle taucht auch nach einigen Sekunden nicht in der Liste auf.
-- [ ] Adresse einer normalen Webseite (z. B. `https://www.kamen.de`): kurz `checking…` (Felder gesperrt, ein zweiter Tipp auf `[add]` tut nichts), dann `not a feed`; das Formular bleibt mit seinem Text offen.
+**Eigene Quelle mit `[+ feed]`**
+
+- [ ] `[+ feed]` antippen: an seiner Stelle erscheinen `name`, die Themen-Knöpfe, `topic`, `address` sowie `[add]` und `[cancel]`. Die Tastatur geht nicht von selbst auf, das Formular rollt ins Bild.
+- [ ] In ein Feld tippen: die Tastatur geht auf, das Feld steht über der Tastatur, auch das unterste (`address`). Die Liste rollt einmal, wenn die Tastatur steht, und ruckelt nicht, während sie aufgeht. „Weiter“ auf der Tastatur springt von `name` zu `topic` zu `address`.
+- [ ] Den Themen-Knopf `[tech]` antippen: im Feld `topic` steht `tech`, der Knopf ist gefüllt. Freier Text (zum Beispiel `kamen`) geht auch.
+- [ ] Zurück bei offenem Formular schließt nur das Formular, die Einstellungen bleiben offen; noch einmal Zurück schließt die Einstellungen. `[cancel]` schließt das Formular ebenso.
+- [ ] Ein Feld leer lassen und `[add]` tippen: es erscheint `name, topic and address needed`, der eingegebene Text bleibt stehen.
+- [ ] Name `tagesschau 2`, Thema `welt`, Adresse `https://www.tagesschau.de/index~rss2.xml`, dann `[add]`: es erscheint `already in the list`, ohne dass etwas geladen wird.
+- [ ] Adresse `ftp://example.org/feed`: es erscheint `address must start with https://`.
+- [ ] Thema `all` (mit gültigem Namen und gültiger Adresse): es erscheint `topic all is taken`, kein `checking…`.
+- [ ] Adresse einer normalen Webseite (zum Beispiel `https://www.kamen.de`): kurz `checking…`, die Felder sind gesperrt und ein zweiter Tipp auf `[add]` tut nichts; dann `not a feed`. Das Formular bleibt mit seinem Text offen.
 - [ ] Adresse `https://gibt-es-nicht.example.invalid/feed`: `checking…`, dann `not reachable`.
-- [ ] Name `heise security`, Thema `tech`, Adresse `www.heise.de/security/rss/news-atom.xml` (ohne `https://`), `[add]`: `checking…`, dann schließt sich das Formular von selbst; die Quelle steht unter `tech` am Ende, Host `heise.de`, `[on]`, mit `[remove]`. Die Nachrichtenseite zeigt ihre Meldungen ohne Herunterziehen (unter `[tech]` und `[all]`).
-- [ ] Eigene Quelle mit neuem Thema (z. B. `kamen`) hinzufügen: in den Einstellungen eine eigene Themenzeile `kamen` am Ende; auf der Nachrichtenseite ein Knopf `[kamen]` am Ende der Themenzeile.
-- [ ] `[remove]` an der eigenen Quelle: sofort weg (keine Rückfrage), ihre Meldungen verschwinden von der Seite.
+- [ ] Die Nachrichtenseite herunterziehen und sofort `:settings` öffnen und mit `[+ feed]` eine echte Feed-Adresse prüfen lassen (zum Beispiel die aus dem nächsten Punkt): `checking…` dauert nicht länger als sonst, auch während die Seite lädt.
+- [ ] Name `heise security`, Thema `tech`, Adresse `www.heise.de/security/rss/news-atom.xml` (ohne `https://`), dann `[add]`: `checking…`, dann schließt sich das Formular von selbst. Die Quelle steht unter `tech` am Ende, mit `heise.de`, `[on]` und `[remove]`. Die Nachrichtenseite zeigt ihre Meldungen ohne Herunterziehen, unter `[tech]` und unter `[all]`.
+- [ ] Eine echte Feed-Adresse eintragen, `[add]` und sofort `[cancel]` tippen: das Formular ist zu, und die Quelle taucht auch nach einigen Sekunden nicht in der Liste auf.
+- [ ] Eine eigene Quelle mit neuem Thema (zum Beispiel `kamen`) hinzufügen: in den Einstellungen steht eine eigene Themenzeile `kamen` am Ende, auf der Nachrichtenseite ein Knopf `[kamen]` am Ende der Themenzeile.
+- [ ] `[remove]` an einer eigenen Quelle: sie ist sofort weg (keine Rückfrage), ihre Meldungen verschwinden von der Seite.
 
-`[reset sources]` und Schalter
-- [ ] Eine eigene Quelle anlegen und eine Startquelle ausschalten. `[reset sources]` einmal antippen: der Knopf heißt `[tap again to reset]` (rot), nach 3 s wieder `[reset sources]`, nichts passiert. Einmal antippen und dann irgendwo anders in den Einstellungen tippen (z. B. auf eine Quelle oder ins Leere): sofort wieder `[reset sources]`. Zweimal kurz hintereinander: alle 21 Startquellen an, die eigene Quelle weg, der Knopf verschwindet.
-- [ ] Schalter `NEWS PAGE` aus: Zusammenfassung des Bereichs (zugeklappt) `off`. Einstellungen schließen, auf Seite 1 nach rechts wischen: nichts passiert. `:news` sagt `news page is off`.
-- [ ] Nachrichtenseite öffnen, gleich herunterziehen (`loading…`), sofort `:settings` und `NEWS PAGE` aus: die Seite ist zu, kein `loading…` bleibt hängen. Wieder an: die Seite lässt sich öffnen, der gespeicherte Stand ist noch da.
+**`[reset sources]` und der Schalter `NEWS PAGE`**
+
+- [ ] Eine eigene Quelle anlegen und eine Startquelle ausschalten. `[reset sources]` einmal antippen: der Knopf heißt jetzt `[tap again to reset]` (rot) und nach 3 Sekunden wieder `[reset sources]`; es passiert nichts. Einmal antippen und dann irgendwo anders in den Einstellungen tippen: sofort wieder `[reset sources]`. Zweimal kurz hintereinander: alle 21 Startquellen sind an, die eigene Quelle ist weg, der Knopf verschwindet.
+- [ ] Den Schalter `NEWS PAGE` ausschalten: der zugeklappte Bereich zeigt `off`. Die Einstellungen schließen und auf Seite 1 nach rechts wischen: es passiert nichts. `:news` meldet `news page is off`.
+- [ ] Die Nachrichtenseite öffnen, gleich herunterziehen (`loading…`), sofort `:settings` öffnen und `NEWS PAGE` ausschalten: die Seite ist zu, kein `loading…` bleibt hängen. Wieder einschalten: die Seite lässt sich öffnen, der gespeicherte Stand ist noch da.
+
+**Was aus 0.3.0 gleich bleiben muss**
+
+- [ ] Seitenwechsel: auf Seite 1 nach links wischen führt auf Seite 2; auf Seite 2 nach rechts führt auf Seite 1 (nicht auf die Nachrichtenseite). Erst ein weiterer Wisch nach rechts auf Seite 1 öffnet sie.
+- [ ] Auf Seite 2 (und 3) nach rechts wischen, gleich nachdem man von Seite 1 dorthin gewischt hat: die Seite folgt dem Finger wie gewohnt, nichts von der Nachrichtenseite erscheint.
+- [ ] Hochwischen auf Seite 1 und 2 öffnet den Drawer wie bisher, Herunterwischen die Benachrichtigungen.
+- [ ] Ein langer Druck auf eine freie Stelle öffnet das Homemenü. Bei offenem Homemenü nach rechts wischen: keine Nachrichtenseite.
+- [ ] Bearbeiten-Modus auf Seite 1 (langer Druck auf ein Element): nach rechts wischen öffnet nicht die Nachrichtenseite. Ein Element an den rechten Rand ziehen wechselt die Seite wie bisher, an den linken Rand von Seite 2 zurück auf Seite 1.
+- [ ] Bearbeiten-Modus auf Seite 1: ein Element an den linken Rand ziehen: keine Nachrichtenseite, außer dem Ziehen passiert nichts.
+- [ ] Die Claude-Kachel antippen (der Bereich ist offen), dann nach rechts wischen: keine Nachrichtenseite. Den Drawer halb hochziehen und seitlich bewegen: keine Nachrichtenseite.
+- [ ] Auf Seite 1 in einem Zug nach rechts und gleich wieder nach links wischen: Seite 1 bleibt stehen (die Nachrichtenseite geht kurz auf und wieder zu). Das ist ein gewollter Unterschied zu 0.3.0: dieser Zug führt nicht mehr auf Seite 2.
+- [ ] Die Befehlszeile antippen (die Tastatur ist offen), dann auf Seite 1 nach rechts wischen: die Nachrichtenseite öffnet sich, die Befehlszeile bleibt über der Tastatur bedienbar.
+- [ ] Ein Dock-Symbol lange drücken (`[from dock]`), dann nach rechts wischen: das Feld schließt sich, die Nachrichtenseite öffnet sich. Nach dem Schließen ist das Dock wieder da.
+- [ ] Eine Statuskachel (Wetter, Claude) reagiert auf Seite 1 weiter auf einen Tipp.
+- [ ] Ein Widget, das selbst seitlich scrollt, behält auf Seite 1 seine Geste (nur prüfen, wenn so ein Widget vorhanden ist).
+- [ ] Nur wenn TalkBack ohnehin benutzt wird: auf der offenen Nachrichtenseite liest TalkBack nichts von Seite 1 vor (keine Kacheln, keine Widgets).
+
+**Sonderfälle**
+
+- [ ] Flugmodus an und die Nachrichtenseite öffnen: der gespeicherte Stand bleibt stehen. Nach dem Herunterziehen zeigt der Kopf `offline HH:MM` mit der Uhrzeit des Stands; es erscheint kein Fehlerdialog. Schon geladene Bilder kommen aus dem Speicher, die übrigen Zeilen werden zu Textzeilen, es bleiben keine grauen Kästen.
+- [ ] Flugmodus an lassen, RootD per „Beenden erzwingen“ beenden, Home drücken und die Nachrichtenseite öffnen: wieder derselbe gespeicherte Stand, der Kopf zeigt `offline` mit der Uhrzeit des Stands.
+- [ ] Noch im Flugmodus die Seite mehrmals schließen und öffnen: geladen wird höchstens alle 15 Minuten einmal (der Kopf zeigt nicht jedes Mal `loading…`).
+- [ ] Flugmodus aus, Seite schließen und wieder öffnen (oder herunterziehen): die Meldungen und die eigenen Bilder der Meldungen laden jetzt.
+- [ ] Sicherer Start: RootD läuft schon länger als 10 Sekunden. `:crash` eingeben, dann Home (RootD startet frisch). Möglichst schnell (spätestens 10 Sekunden nach dem Erscheinen des Startbildschirms) noch einmal `:crash` eingeben, 20 Sekunden warten, Home: RootD startet mit `widgets paused after a crash`. Jetzt die Nachrichtenseite öffnen: die Zeile `widgets paused after a crash` bleibt sichtbar, die Seite zeigt den gespeicherten Stand und lädt nichts von selbst (der Kopf zeigt keine neue Uhrzeit). Herunterziehen lädt.
+- [ ] Im sicheren Start zeigt die Nachrichtenseite zuerst nur Textzeilen, keine leeren Bildkästen. Nach `[load widgets]` erscheinen die Bilder. Liegen keine Widgets auf den Seiten, kommen die Bilder etwa 10 Sekunden nach dem Start (Seite offen) von selbst.
+
+Nebenbei beobachten (lässt sich nicht gezielt herbeiführen): Antwortet eine einzelne Quelle einmal nicht, bleiben ihre alten Meldungen stehen, die anderen Quellen werden trotzdem neu geladen, und es erscheint keine Fehlermeldung. Eine eigene Quelle mit einer toten Adresse lässt sich dafür nicht anlegen, weil `[+ feed]` die Adresse beim Hinzufügen prüft und `not reachable` meldet.

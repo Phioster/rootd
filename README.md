@@ -6,6 +6,79 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
+## Stand 0.4.0
+
+0.4.0 bringt eine Nachrichtenseite links von Seite 1: die neuesten Schlagzeilen aus frei abrufbaren Feeds
+(RSS und Atom), mit Bildern. Sie ersetzt den Google-Feed, den Google für andere Launcher nicht freigibt. Die
+offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.4.0`.
+
+- Öffnen: auf Seite 1 nach rechts wischen oder `:news` in der Befehlszeile. Schließen: nach links wischen,
+  Zurück oder Home; beides führt auf Seite 1. Wer aus der Seite heraus eine andere App öffnet, kommt danach auf
+  Seite 1 zurück; nur nach einem geöffneten Artikel führt Zurück im Browser wieder auf die Nachrichtenseite
+- Auf der Seite ist das Dock ausgeblendet, die Befehlszeile bleibt. Die Seite gehört nicht zum Raster: keine
+  Widgets, kein Bearbeiten-Modus
+- Kopf `> news`, rechts `updated HH:MM` (beim Laden `loading…`, ohne Netz `offline` mit der Uhrzeit des
+  gespeicherten Stands); ein Tipp darauf lädt neu
+- Darunter die Themen: `[all]` und je ein Knopf pro Thema mit mindestens einer eingeschalteten Quelle; die
+  Knöpfe brechen in eine zweite Zeile um. Das gewählte Thema bleibt gemerkt
+- Die Liste: neueste zuerst, über alle Quellen des Themas gemischt; je Meldung Quelle, Alter und Schlagzeile.
+  Die oberste Meldung zeigt ihr Bild groß, die übrigen ein kleines quadratisches Bild rechts; eine Meldung ohne
+  Bild ist eine Textzeile. Hat eine Meldung kein eigenes Bild, kommt an seine Stelle, wenn vorhanden, das Logo
+  der Quelle (bei den beiden Polizei-Quellen das Behördenlogo) auf weißem Grund
+- Ein Tipp auf eine Meldung öffnet den Artikel im Standard-Browser. Dieselbe Meldung aus zwei Quellen (gleicher
+  Link oder gleiche Schlagzeile, etwa Ruhr Nachrichten und Hellweger Anzeiger) steht nur einmal da. Viele
+  Artikel von Ruhr Nachrichten und Hellweger Anzeiger liegen hinter einer Bezahlschranke
+
+**Quellen nach Thema** (alle einzeln abschaltbar):
+
+- `lokal`: Kamenweb; Ruhr Nachrichten Kamen, Unna und Dortmund; Hellweger Anzeiger Kamen und Unna
+- `polizei`: Polizei Kreis Unna, Polizei Dortmund (Presseportal)
+- `welt`: tagesschau, Spiegel
+- `tech`: heise, golem, t3n, Ars Technica
+- `android`: Android Authority, 9to5Google, Caschys Blog
+- `ai`: The Decoder, The Verge
+- `hardware`: Hackaday
+- `games`: GameStar
+
+**Was geladen wird und wann:** RootD lädt die Feeds selbst, ohne Termux und ohne fremden Dienst dazwischen.
+Geladen wird nur, wenn die Seite sichtbar wird und der letzte Versuch älter als 15 Minuten ist, wenn man am
+Listenanfang nach unten zieht oder den Kopf antippt, und wenn in den Einstellungen eine Quelle dazukommt oder
+wieder eingeschaltet wird. Im Hintergrund lädt nichts, es gibt keine Benachrichtigungen. Der letzte Stand
+(Meldungen, nicht die Bilder) liegt in `files/news.json` und erscheint sofort; ohne Netz bleibt er stehen.
+Fällt eine Quelle aus, behält sie ihre alten Meldungen, die anderen werden trotzdem neu geladen. Bilder
+werden erst geladen, wenn ihre Zeile ins Bild kommt. Nach einem Absturz-Neustart lädt die Seite nichts von
+selbst, nur auf Herunterziehen.
+
+**Grenzen:** Meldungen älter als 3 Tage werden nicht gezeigt, je Quelle höchstens 30. Ein Feed darf höchstens
+2 MB groß sein (der Rest wird abgeschnitten), ein Bild höchstens 4 MB. Höchstens 4 Feeds werden gleichzeitig
+geladen, jeder Abruf darf 10 Sekunden dauern, ein ganzes Neuladen 25 Sekunden. Die Bilder liegen in einem
+Speicher auf dem Gerät, der nie größer als 30 MB wird (die ältesten fliegen zuerst raus). Zählpixel und
+winzige Bilder (unter 100 Pixel Kantenlänge) gelten als „kein Bild“.
+
+**Datenschutz:** RootD fragt nur bei diesen Adressen an:
+
+- der Feed-Adresse jeder eingeschalteten Quelle
+- den Bildadressen, die in diesen Feeds stehen, und den Logos der Quellen: dem Logo, das der Feed selbst
+  angibt, den beiden Behördenlogos (`cache.pressmailing.net`) und einmal je Quelle
+  `https://<Host des Feeds>/apple-touch-icon.png` (ein Fehlschlag wird 7 Tage gemerkt)
+
+Alles nur über `https`: eine Adresse mit `http://` wird als `https://` abgerufen, unverschlüsselter Verkehr
+bleibt gesperrt. Bilder werden nicht von IP-Adressen geladen, und eine Weiterleitung beim Bild wird nur zu
+einer `https`-Adresse mit richtigem Hostnamen gefolgt. Bei Feeds folgt RootD Weiterleitungen nur innerhalb von
+`https`; auf welchen Host sie führen, prüft es dort nicht. Von RootD selbst geht nur die Kennung
+`User-Agent: RootD (feed reader)` mit, bei einem Feed außerdem die Versionsangabe, die derselbe Server beim
+letzten Mal geliefert hat (damit er „nicht geändert“ antworten kann); dazu nur, was jede Anfrage technisch
+braucht. Keine Cookies, keine Herkunftsseite, keine Gerätekennung.
+
+**Eigene Quelle hinzufügen:** `:settings`, Bereich `news`, `[+ feed]`. Name, Thema (einer der Knöpfe oder ein
+eigenes Wort; `all` geht nicht) und die Adresse des Feeds eintragen, `[add]`. RootD ruft die Adresse einmal ab:
+ist es ein lesbarer Feed, steht die Quelle sofort in der Liste und ihre Meldungen erscheinen auf der Seite;
+sonst kommt `not a feed` oder `not reachable`, und das Formular bleibt offen. Eigene Quellen haben `[remove]`;
+`[reset sources]` (zweimal tippen) stellt die Startliste wieder her und entfernt alle eigenen Quellen.
+
+**Abschalten:** `:settings`, Bereich `news`, Schalter `NEWS PAGE` aus. Dann gibt es die Seite nicht, der Wisch
+nach rechts auf Seite 1 tut nichts, und RootD lädt keine Feeds und keine Bilder.
+
 ## Stand 0.3.0
 
 0.3.0 bringt den Claude-Bereich: eine Statuskachel `claude` und eine Liste der Claude-Code-Sitzungen, die über
@@ -94,13 +167,12 @@ Aus 0.1.1 bleibt:
 
 ## Was folgt
 
-- Gerätetest von 0.3.0 (`docs/device-checks.md`), danach Korrekturen
+- Gerätetest von 0.4.0 (`docs/device-checks.md`, Abschnitt `0.4.0`), danach Korrekturen und erst dann das
+  Release
 - Ein Google-Feed (Discover) links vom Startbildschirm kommt nicht: Google gibt ihn nur für ausgewählte
-  Launcher frei. Eine eigene Nachrichtenseite an dieser Stelle ist bisher nur eine Idee, nicht geplant.
-- 0.4.0 (in Arbeit): eine eigene Nachrichtenseite aus RSS-/Atom-Feeds links von Seite 1. Feeds werden nur über
-  `https` geladen: eine Feed-Adresse mit `http://` wird als `https://` abgerufen, unverschlüsselter Verkehr bleibt
-  gesperrt (keine Ausnahme im Manifest). Weiterleitungen werden nur innerhalb von `https` gefolgt; auf welchen
-  Host sie führen, prüft RootD nicht. Der gespeicherte Stand liegt in `files/news.json`.
+  Launcher frei. An seiner Stelle steht seit 0.4.0 die eigene Nachrichtenseite.
+- Für die Nachrichtenseite nicht in dieser Version: Suche nach Stichworten, Gelesen-Markierung,
+  Benachrichtigungen, ein eigener Artikel-Leser, Laden im Hintergrund
 
 ## Bauen
 
