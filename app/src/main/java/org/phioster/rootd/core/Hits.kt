@@ -63,6 +63,8 @@ data class ContactRow(val contactId: Long, val name: String?, val number: String
 data class PhoneNumber(val number: String, val type: String)
 data class Contact(val name: String, val numbers: List<PhoneNumber>) {
     internal val nameLc: String by lazy(LazyThreadSafetyMode.PUBLICATION) { name.lowercase(Locale.ROOT) }
+    /** The name as `:call` matches and compares it ([callNameKey]). */
+    internal val callKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) { callNameKey(name) }
 }
 
 private fun numberType(t: Int) = when (t) { 2 -> "mobile"; 1 -> "home"; 3 -> "work"; else -> "other" }
@@ -177,14 +179,17 @@ fun promptHits(
     return out.take(max)
 }
 
-/** `:call <name>`: contacts by prefix or word start, one hit per number, best number first, dialled directly. */
+/**
+ * `:call <name>`: contacts by prefix or word start, one hit per number, best number first, dialled directly. Both
+ * sides are compared in [callNameKey] form (the same one Enter uses), so a written-out name finds its own row first.
+ */
 fun callHits(arg: String, contacts: List<Contact>, max: Int = 4): List<CallHit> {
-    val q = low(arg.trim())
+    val q = callNameKey(arg)
     if (q.isEmpty() || max <= 0) return emptyList()
     val found = ArrayList<Cand>()
     for (ct in contacts) {
-        val tier = matchTier(ct.nameLc, q)?.takeIf { it <= 1 } ?: continue
-        found.add(Cand(tier, 0, ct.nameLc, ct.name, CallHit(ct, ct.numbers.firstOrNull() ?: continue, direct = true)))
+        val tier = matchTier(ct.callKey, q)?.takeIf { it <= 1 } ?: continue
+        found.add(Cand(tier, 0, ct.callKey, ct.name, CallHit(ct, ct.numbers.firstOrNull() ?: continue, direct = true)))
     }
     found.sortWith(candOrder)
     val out = ArrayList<CallHit>()

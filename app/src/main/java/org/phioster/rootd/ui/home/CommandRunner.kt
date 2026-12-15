@@ -150,32 +150,42 @@ internal class CommandRunner(
             say("wifi restart is running", false)
             return
         }
-        say("wifi restarting…", true)
-        app.appScope.launch {
-            try {
-                val bridge = app.termuxBridge
-                val installed = withContext(Dispatchers.IO) { bridge.installed }
-                val permission = withContext(Dispatchers.IO) { bridge.permissionGranted }
-                val api = withContext(Dispatchers.IO) { packageInstalled(TERMUX_API_PACKAGE) }
-                var outcome: TermuxOutcome? = null
-                var wifiOn: Boolean? = null
-                if (installed && permission && api) {
-                    outcome = withContext(Dispatchers.IO) {
-                        bridge.run(listOf("wifi-restart"), WIFI_BRIDGE_TIMEOUT_MS, TermuxBridge.SYS_SCRIPT)
-                    }
-                    // Android has the last word: the script's answer only says a command was sent.
-                    wifiOn = wifiOnAfterRestart()
+        // From here on the guard is released on every path: by the coroutine's finally once it runs, or below when
+        // the line or the launch itself failed.
+        var handedOver = false
+        try {
+            say("wifi restarting…", true)
+            app.appScope.launch { wifiRestartRun() }
+            handedOver = true
+        } finally {
+            if (!handedOver) wifiRestartRunning.set(false)
+        }
+    }
+
+    private suspend fun wifiRestartRun() {
+        try {
+            val bridge = app.termuxBridge
+            val installed = withContext(Dispatchers.IO) { bridge.installed }
+            val permission = withContext(Dispatchers.IO) { bridge.permissionGranted }
+            val api = withContext(Dispatchers.IO) { packageInstalled(TERMUX_API_PACKAGE) }
+            var outcome: TermuxOutcome? = null
+            var wifiOn: Boolean? = null
+            if (installed && permission && api) {
+                outcome = withContext(Dispatchers.IO) {
+                    bridge.run(listOf("wifi-restart"), WIFI_BRIDGE_TIMEOUT_MS, TermuxBridge.SYS_SCRIPT)
                 }
-                val line = wifiRestartLine(installed, permission, api, outcome, wifiOn)
-                say(line, line in WIFI_OK_LINES)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                Log.w(TAG, "wifi restart failed: ${t.javaClass.name}")
-                say("wifi restart failed", false)
-            } finally {
-                wifiRestartRunning.set(false)
+                // Android has the last word: the script's answer only says a command was sent.
+                wifiOn = wifiOnAfterRestart()
             }
+            val line = wifiRestartLine(installed, permission, api, outcome, wifiOn)
+            say(line, line in WIFI_OK_LINES)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(TAG, "wifi restart failed: ${t.javaClass.name}")
+            say("wifi restart failed", false)
+        } finally {
+            wifiRestartRunning.set(false)
         }
     }
 

@@ -330,7 +330,10 @@ fun PromptLine(
         } else if (shownCommands != null) {
             CommandRows(
                 panel = shownCommands,
-                usageLine = usageLine,
+                // A line said while the field keeps its text (a `usage:` line, or one from the caller such as
+                // `contacts denied: …`): the empty field that normally shows [message] is not empty here.
+                line = usageLine ?: message?.takeIf { query.isNotEmpty() },
+                lineIsError = usageLine != null || messageIsError,
                 morpheInstalled = morpheInstalled,
                 fill = fill,
                 onCommand = { perform(it) },
@@ -410,12 +413,13 @@ fun PromptLine(
 /**
  * The command mode's rows (spec 7.17): the commands with their hint, at most [COMMAND_ROWS_SHOWN] visible and the
  * rest scrolled to vertically; behind `:call <name>` the matching contacts (their number's type on the right) or the
- * one row `allow contacts`. No row has a long press. [usageLine], if set, stands over the rows in the warning colour.
+ * one row `allow contacts`. No row has a long press. [line], if set, stands over the rows (red with [lineIsError]).
  */
 @Composable
 private fun CommandRows(
     panel: CommandPanel,
-    usageLine: String?,
+    line: String?,
+    lineIsError: Boolean,
     morpheInstalled: Boolean,
     fill: androidx.compose.ui.graphics.Color,
     onCommand: (PromptCommand) -> Unit,
@@ -433,12 +437,12 @@ private fun CommandRows(
         CommandPanel.AllowContacts, is CommandPanel.LoadingContacts -> false
         CommandPanel.Spike -> true
     }
-    if (empty && usageLine == null) return
+    if (empty && line == null) return
     Column(Modifier.fillMaxWidth().background(fill, RectangleShape).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        if (usageLine != null) {
+        if (line != null) {
             Text(
-                usageLine,
-                color = Term.Danger,
+                line,
+                color = if (lineIsError) Term.Danger else Term.Ink,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

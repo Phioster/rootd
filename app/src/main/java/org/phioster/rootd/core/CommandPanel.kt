@@ -34,7 +34,17 @@ sealed interface PromptCommand {
 fun commandPanel(query: String, contacts: List<Contact>, contactsGranted: Boolean, contactsReady: Boolean = true): CommandPanel? {
     if (query.trim() == ":spike") return CommandPanel.Spike
     val input = commandInput(query) ?: return null
-    if (input.resolved?.id == CommandId.CALL && input.arg.isNotBlank() && dialable(input.arg) == null) {
+    if (input.resolved?.id == CommandId.CALL && input.arg.isNotBlank()) {
+        if (dialable(input.arg) != null) {
+            // A number is dialled as typed, unless it is a contact's full name (`0800 123`): then that contact's row,
+            // and Enter calls its stored number.
+            val key = callNameKey(input.arg)
+            return if (contactsGranted && contactsReady && contacts.any { it.callKey == key }) {
+                CommandPanel.Calls(input, callHits(input.arg, contacts))
+            } else {
+                CommandPanel.Commands(input)
+            }
+        }
         return when {
             !contactsGranted -> CommandPanel.AllowContacts
             !contactsReady -> CommandPanel.LoadingContacts(input)
@@ -44,8 +54,15 @@ fun commandPanel(query: String, contacts: List<Contact>, contactsGranted: Boolea
     return CommandPanel.Commands(input)
 }
 
-/** A name as Enter compares it: cleaned like a typed argument, lowercase. */
-private fun nameKey(s: String): String = cleanCommandText(s, 100).lowercase(java.util.Locale.ROOT)
+/**
+ * The one form in which `:call` compares a contact's name with what is typed: cleaned exactly as a typed argument
+ * ([cleanCommandText]: whitespace folded, invisible format, private-use and unassigned characters dropped), lowercase.
+ * [callHits] matches on it, and Enter compares with it, so the text a Fill writes (the name cleaned the same way)
+ * always finds and calls the row it came from.
+ */
+fun callNameKey(s: String): String = cleanCommandText(s, MAX_CALL_NAME).lowercase(java.util.Locale.ROOT)
+
+private const val MAX_CALL_NAME = 100
 
 /**
  * Enter. Behind `:call <name>` (owner's decision 2026-12-15: dialled only when written out): the top contact row is
@@ -59,8 +76,8 @@ fun commandSubmit(panel: CommandPanel): PromptCommand = when (panel) {
         val top = panel.hits.firstOrNull()
         when {
             top == null -> PromptCommand.Step(commandEnter(panel.input))
-            nameKey(panel.input.arg) == nameKey(top.contact.name) -> PromptCommand.Call(top)
-            else -> PromptCommand.Step(CommandStep.Fill(":call " + cleanCommandText(top.contact.name, 100)))
+            callNameKey(panel.input.arg) == top.contact.callKey -> PromptCommand.Call(top)
+            else -> PromptCommand.Step(CommandStep.Fill(":call " + cleanCommandText(top.contact.name, MAX_CALL_NAME)))
         }
     }
     CommandPanel.AllowContacts -> PromptCommand.AskContacts

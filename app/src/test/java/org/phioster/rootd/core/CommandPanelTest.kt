@@ -195,4 +195,70 @@ class CommandPanelTest {
         assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.WIFI_RESTART, "")), submit(":wifi restart"))
         assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.WIFI_RESTART, "")), submit(":WIFI  RESTART"))
     }
+
+    // ---- fix round 2: hostile contact names are callable by Enter after the fill ----
+
+    private val hostileNames = listOf(
+        "Anna 👩‍💻",                                   // ZWJ emoji
+        "Fam 👨‍👩‍👧",                   // ZWJ family
+        "Mi‌na",                                                            // ZWNJ
+        "Kim 🇩🇪",                                          // flag sequence
+        "Bo 👍🏽",                                           // skin tone
+        "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Fan", // emoji tag sequence
+        "Pia x",                                                           // private use
+        "José Nfd",                                                        // combining mark (NFD)
+        "  Lea   Marie  ",                                                       // spaces
+        "Z" + "y".repeat(59),                                                    // 60 code points
+        "ÖMER Gross", "Ömer gross",                                              // case
+        "Strauß",
+        "Dr: Who",
+        "0800 123",                                                              // only number characters
+    )
+
+    private fun hostileContacts(): List<Contact> =
+        contactsFrom(hostileNames.mapIndexed { i, n -> ContactRow(i.toLong(), n, "0170 ${1000 + i}", 2, false) })
+
+    @Test fun everyTopRowIsCalledByTheEnterAfterItsFill() {
+        val list = hostileContacts()
+        assertEquals(hostileNames.size, list.size)
+        var filled = 0
+        for (c in list) {
+            val cps = c.name.codePoints().toArray()
+            for (k in 1..cps.size) {
+                val q = ":call " + String(cps, 0, k)
+                val p = commandPanel(q, list, contactsGranted = true) as? CommandPanel.Calls ?: continue
+                val top = p.hits.firstOrNull() ?: continue
+                when (val first = commandSubmit(p)) {
+                    is PromptCommand.Call -> assertEquals(q, top, first.hit)
+                    is PromptCommand.Step -> {
+                        val fill = first.step as? CommandStep.Fill ?: throw AssertionError("$q -> $first")
+                        val again = commandSubmit(commandPanel(fill.text, list, contactsGranted = true)!!)
+                        assertEquals("$q -> ${fill.text}", PromptCommand.Call(top), again)
+                        filled++
+                    }
+                    else -> throw AssertionError("$q -> $first")
+                }
+            }
+        }
+        assertTrue(filled > 50)
+    }
+
+    @Test fun zwjNameFillsAndCalls() {
+        val list = hostileContacts()
+        val anna = list.first { it.name.startsWith("Anna") }
+        val fill = (commandSubmit(commandPanel(":call an", list, true)!!) as PromptCommand.Step).step as CommandStep.Fill
+        assertEquals(PromptCommand.Call(CallHit(anna, anna.numbers[0], direct = true)), commandSubmit(commandPanel(fill.text, list, true)!!))
+    }
+
+    @Test fun aWrittenOutNumberNameCallsTheStoredNumberNotTheTypedText() {
+        val list = hostileContacts()
+        val c = list.first { it.name == "0800 123" }
+        assertEquals(PromptCommand.Call(CallHit(c, c.numbers[0], direct = true)), submit(":call 0800 123", list = list))
+        // A number that is no contact's full name dials the typed number.
+        assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.CALL, "0800 1234")), submit(":call 0800 1234", list = list))
+        assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.CALL, "0800")), submit(":call 0800", list = list))
+        // Without the permission, or before the read, a number is a number.
+        assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.CALL, "0800 123")), submit(":call 0800 123", granted = false, list = list))
+        assertTrue(commandPanel(":call 0800 123", list, contactsGranted = true, contactsReady = false) is CommandPanel.Commands)
+    }
 }

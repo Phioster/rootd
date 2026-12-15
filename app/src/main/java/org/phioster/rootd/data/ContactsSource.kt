@@ -11,10 +11,12 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.phioster.rootd.core.Contact
 import org.phioster.rootd.core.ContactRow
 import org.phioster.rootd.core.MAX_CONTACT_ROWS
@@ -23,14 +25,20 @@ import org.phioster.rootd.core.shouldLoadShortcuts
 
 /**
  * The address book's phone numbers for `:call` and the prompt's `call` hits (spec 7.17). Memory only: nothing is
- * written anywhere and nothing about a contact is logged (counts only). Loads nothing by itself: only the owner's
- * prompt focus (once granted, never during the safe-start pause, at most every 10 minutes) and a fresh grant. One
- * read at a time, on [Dispatchers.IO], at most [MAX_CONTACT_ROWS] rows; any failure keeps the old list.
+ * written anywhere and nothing about a contact is logged (counts only). Loads nothing by itself, only on the
+ * owner's action: the prompt's focus (once granted, never during the safe-start pause, at most every 10 minutes), a
+ * fresh grant, and typing `:call <name>` before any read was done ([callUsed]; that one also during the safe-start
+ * pause, because it is his own request for the contacts). One read at a time, on [Dispatchers.IO], at most
+ * [MAX_CONTACT_ROWS] rows, bounded to [READ_TIMEOUT_MS]: past that the read counts as done for this attempt (the old
+ * list, empty the first time; `loading contacts` goes away) and the next focus may try again once the stuck provider
+ * call has returned (its late answer is still taken). Any failure keeps the old list.
  */
 class ContactsSource(context: Context, private val scope: CoroutineScope, private val paused: () -> Boolean) {
     private val app = context.applicationContext
     private val state = MutableStateFlow<List<Contact>>(emptyList())
     private val loading = AtomicBoolean(false)
+    /** The provider call itself: true from its start until it returns, also past the bound (no second one meanwhile). */
+    private val inFlight = AtomicBoolean(false)
     private val readyState = MutableStateFlow(false)
 
     /** When the last read ended (elapsedRealtime), also a failed one; 0 before the first. */
@@ -72,23 +80,42 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
     }
 
     private fun load() {
-        if (!loading.compareAndSet(false, true)) return
+        if (inFlight.get() || !loading.compareAndSet(false, true)) return
         readyState.value = false
-        scope.launch(Dispatchers.IO) {
+        inFlight.set(true)
+        scope.launch {
+            var timedOut = false
             try {
-                val rows = read()
-                val list = contactsFrom(rows)
-                Log.i(TAG, "contacts: ${list.size} from ${rows.size} rows")
-                state.value = list
+                // Not a child: a hanging provider cannot hold this past the bound; its late answer is still published.
+                val query = scope.async(Dispatchers.IO) { readAndPublish() }
+                if (withTimeoutOrNull(READ_TIMEOUT_MS) { query.await() } == null) {
+                    timedOut = true
+                    Log.w(TAG, "contacts read timed out")
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 Log.w(TAG, "contacts read failed: ${t.javaClass.name}")
             } finally {
-                loadedAtMs.set(SystemClock.elapsedRealtime())
+                // Timed out: done for this attempt, but the next focus may try again.
+                loadedAtMs.set(if (timedOut) 0L else SystemClock.elapsedRealtime())
                 loading.set(false)
                 readyState.value = true
             }
+        }
+    }
+
+    /** On IO; never throws. */
+    private fun readAndPublish() {
+        try {
+            val rows = read()
+            val list = contactsFrom(rows)
+            Log.i(TAG, "contacts: ${list.size} from ${rows.size} rows")
+            state.value = list
+        } catch (t: Throwable) {
+            Log.w(TAG, "contacts read failed: ${t.javaClass.name}")
+        } finally {
+            inFlight.set(false)
         }
     }
 
@@ -118,5 +145,6 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
 
     private companion object {
         const val TAG = "ContactsSource"
+        const val READ_TIMEOUT_MS = 5_000L
     }
 }
