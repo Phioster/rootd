@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,8 +72,8 @@ private const val PAUSE_RECHECK_MS = 2_000L
 
 /**
  * The news page (spec 7.15, variant B): `> news` with the state on the right (a tap refreshes), the topic row
- * (wraps, never scrolls sideways), and the list, newest first, ending [bottomInset] above the page's bottom
- * (the prompt stays there). A pull down at the top of the list refreshes. Rows get their pictures through
+ * (wraps, never scrolls sideways), and the list, newest first, whose bounds end [bottomInset] above the page's
+ * bottom (the prompt stays there, nothing is drawn behind it). A pull down at the top of the list refreshes. Rows get their pictures through
  * [NewsPictures]: only while RootD is in front and there was no safe start in this process, only for rows in
  * view (and up to 3 below); leaving the page drops the decoded pictures.
  */
@@ -168,12 +170,17 @@ fun NewsPage(
         Spacer(Modifier.height(8.dp))
         LazyColumn(
             state = listState,
+            // The list's own bounds end above the bottom column (and above the keyboard, as the column does), so
+            // no row is ever drawn behind the prompt; clipped there, also while a pull moves the content down.
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .imePadding()
+                .padding(bottom = bottomInset)
+                .clipToBounds()
                 .nestedScroll(pull)
                 .graphicsLayer { translationY = pull.pull / 2f },
-            contentPadding = PaddingValues(bottom = bottomInset),
+            contentPadding = PaddingValues(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val empty = model.empty
@@ -233,7 +240,7 @@ private fun TopicChip(topic: String, selected: Boolean, onClick: () -> Unit) {
         Box(
             Modifier
                 .then(if (selected) Modifier.border(1.dp, Term.Ink, RectangleShape) else Modifier)
-                .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
+                .background(Term.Panel, RectangleShape)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
             Text(

@@ -411,7 +411,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Auf der offenen Nachrichtenseite nach links wischen, auch mitten auf der Liste: sie schließt sich mit dem Finger, Seite 1 kommt zurück.
 - [ ] Zurück auf der Nachrichtenseite führt auf Seite 1. Home auf der Nachrichtenseite führt auf Seite 1, die Befehlszeile ist leer.
 - [ ] `:news` auf Seite 1 und auf Seite 2 öffnet die Nachrichtenseite. Zurück landet danach auf Seite 1, auch wenn vorher Seite 2 offen war.
-- [ ] Auf der Nachrichtenseite sind kein Dock und keine Karte „als Startbildschirm“ zu sehen; die Befehlszeile steht an ihrem Platz. Die Liste endet über der Befehlszeile, die letzte Meldung ist ganz lesbar.
+- [ ] Auf der Nachrichtenseite sind kein Dock und keine Karte „als Startbildschirm“ zu sehen; die Befehlszeile steht an ihrem Platz. Die Liste endet über der Befehlszeile, keine Meldung liegt dahinter; die letzte Meldung lässt sich ganz über die Befehlszeile scrollen, auch bei offener Tastatur. Meldungen und Themen-Knöpfe sind undurchsichtig, auch wenn die Kacheln durchscheinen.
 - [ ] Die Befehlszeile auf der Nachrichtenseite antippen: die Tastatur geht auf, die Zeile steht über der Tastatur, die App-Suche findet Apps und startet sie. `:settings` öffnet die Einstellungen, Zurück führt wieder auf die Nachrichtenseite. Die Tastatur geht nie von selbst auf.
 - [ ] `:c` auf der Nachrichtenseite: der Claude-Bereich erscheint über der Seite, direkt über der Befehlszeile. Zurück schließt ihn, die Nachrichtenseite ist noch da.
 - [ ] Auf der Nachrichtenseite nach oben oder unten wischen: nur die Liste scrollt, es kommen weder der Drawer noch die Benachrichtigungen. Ein langer Druck auf eine leere Stelle öffnet kein Homemenü.

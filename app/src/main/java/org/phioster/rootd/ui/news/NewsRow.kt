@@ -49,7 +49,8 @@ internal fun NewsRow(
     Column(
         modifier
             .fillMaxWidth()
-            .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
+            // Opaque, whatever the tiles' opacity setting: the page is read, not looked through.
+            .background(Term.Panel, RectangleShape)
             .newsTap(onOpen),
     ) {
         if (kind == NewsRowKind.HERO) {
