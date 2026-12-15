@@ -135,9 +135,12 @@ class RootdApp : Application() {
      * After a safe start with no widget paused (so no `[load widgets]` to tap): how long until the news pictures
      * may come back, 0 when now; null when only `[load widgets]` lifts the pause.
      */
-    fun picturePauseRemainingMs(): Long? = picturePauseLeftMs(
-        firstActivityAt.get().takeIf { it != NO_ACTIVITY }, SystemClock.elapsedRealtime(), pausedIds.value.isNotEmpty(),
-    )
+    fun picturePauseRemainingMs(): Long? {
+        // As the home screen decides whether `[load widgets]` shows: a paused widget still in the layout.
+        val paused = pausedIds.value
+        val widgetsPaused = paused.isNotEmpty() && widgetIds(layoutStore.layout.value).any { it in paused }
+        return picturePauseLeftMs(firstActivityAt.get().takeIf { it != NO_ACTIVITY }, SystemClock.elapsedRealtime(), widgetsPaused)
+    }
 
     /** Lifts the picture pause once [picturePauseRemainingMs] says so (the news page asks while it is shown). */
     fun liftPicturePauseIfDue() {

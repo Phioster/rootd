@@ -230,59 +230,135 @@ fun pictureRowKind(index: Int, kind: PictureKind?): NewsRowKind = when {
 }
 
 /**
- * The next picture to try for [item]: its own, else what [fallbackFor] gives for its [source] (null when the
- * source is unknown), skipping every address [blocked] says failed or was unusable in this process. Null: a
- * text row.
+ * Every picture [item] could show, best first: its own, then what [fallbackFor] gives for its [source] (none when
+ * the source is unknown): the source's default picture, the feed's logo, the site icon.
  */
-fun nextPicture(
-    item: NewsItem,
-    source: NewsSource?,
-    logo: SourceLogo?,
-    nowMs: Long,
-    blocked: (String, PictureKind) -> Boolean,
-): Pair<String, PictureKind>? {
-    item.image?.let { if (!blocked(it, PictureKind.OWN)) return it to PictureKind.OWN }
-    if (source == null) return null
+fun pictureCandidates(item: NewsItem, source: NewsSource?, logo: SourceLogo?, nowMs: Long): List<Pair<String, PictureKind>> {
+    val out = ArrayList<Pair<String, PictureKind>>()
+    item.image?.let { out += it to PictureKind.OWN }
+    if (source == null) return out
     val rejected = HashSet<String>()
-    repeat(4) {
-        val url = fallbackFor(source, logo, nowMs, rejected) ?: return null
+    repeat(3) {
+        val url = fallbackFor(source, logo, nowMs, rejected) ?: return out
         val kind = when (url) {
             safeNewsUrl(source.fallbackImage) -> PictureKind.SOURCE_DEFAULT
             safeNewsUrl(logo?.feedLogo) -> PictureKind.FEED_LOGO
             else -> PictureKind.SITE_ICON
         }
-        if (!blocked(url, kind)) return url to kind
+        out += url to kind
         rejected += url
     }
-    return null
+    return out
+}
+
+/** What a remembered miss says about an address and kind right now. */
+enum class MissState { NONE, DEFINITE, INCONCLUSIVE }
+
+/** How one candidate of a row ended: its picture shows, a definite no, or nothing known. */
+enum class CandidateEnd { PICTURE, DEFINITE, INCONCLUSIVE }
+
+/**
+ * The one rule for keeping a row's result for the process: every candidate before the picture shown (for a text
+ * row, every candidate) ended definitely (gone, refused for its kind, denied, a bad address). One that was tried
+ * and gave nothing known, hit a disk failure, or was skipped for a recent such failure makes the result count for
+ * this visit of the page only. No candidate at all: a text row for good.
+ */
+fun keepRowForProcess(ends: List<CandidateEnd>): Boolean = ends.none { it == CandidateEnd.INCONCLUSIVE }
+
+/** The placeholder a row starts with: [pick] (null: a text row), and the candidates skipped for an inconclusive miss. */
+class FirstPicture(val pick: Pair<String, PictureKind>?, val inconclusive: List<Pair<String, PictureKind>>, val keep: Boolean)
+
+/** The first candidate [miss] does not block; a text row ([FirstPicture.pick] null) is kept only by [keepRowForProcess]. */
+fun firstPicture(candidates: List<Pair<String, PictureKind>>, miss: (String, PictureKind) -> MissState): FirstPicture {
+    val ends = ArrayList<CandidateEnd>()
+    val inconclusive = ArrayList<Pair<String, PictureKind>>()
+    for (c in candidates) when (miss(c.first, c.second)) {
+        MissState.NONE -> return FirstPicture(c, inconclusive, keepRowForProcess(ends))
+        MissState.DEFINITE -> ends += CandidateEnd.DEFINITE
+        MissState.INCONCLUSIVE -> {
+            ends += CandidateEnd.INCONCLUSIVE
+            inconclusive += c
+        }
+    }
+    return FirstPicture(null, inconclusive, keepRowForProcess(ends))
+}
+
+/**
+ * How a row's chain ended: the picture shown ([url] null: a text row), whether that is kept for the process
+ * ([keepRowForProcess]), and the candidates that ended inconclusively (their misses are dropped when the row is
+ * tried again on the next visit).
+ */
+class ChainEnd(val url: String?, val kind: PictureKind?, val keep: Boolean, val inconclusive: List<Pair<String, PictureKind>>)
+
+/**
+ * A row's chain: each candidate in order, skipped when [miss] blocks it, else [fetch]ed (the caller waits there
+ * until the row may load); it stops at the first picture, and at a disk failure (the next candidates would fail
+ * the same way).
+ */
+suspend fun runPictureChain(
+    candidates: List<Pair<String, PictureKind>>,
+    miss: (String, PictureKind) -> MissState,
+    fetch: suspend (String, PictureKind) -> PictureTry,
+): ChainEnd {
+    val ends = ArrayList<CandidateEnd>()
+    val inconclusive = ArrayList<Pair<String, PictureKind>>()
+    for (c in candidates) {
+        val (url, kind) = c
+        val end = when (miss(url, kind)) {
+            MissState.DEFINITE -> CandidateEnd.DEFINITE
+            MissState.INCONCLUSIVE -> CandidateEnd.INCONCLUSIVE
+            MissState.NONE -> when (fetch(url, kind)) {
+                PictureTry.OK -> return ChainEnd(url, kind, keepRowForProcess(ends), inconclusive)
+                PictureTry.GONE -> CandidateEnd.DEFINITE
+                PictureTry.UNAVAILABLE -> CandidateEnd.INCONCLUSIVE
+                PictureTry.DISK -> {
+                    inconclusive += c
+                    return ChainEnd(null, null, false, inconclusive)
+                }
+            }
+        }
+        ends += end
+        if (end == CandidateEnd.INCONCLUSIVE) inconclusive += c
+    }
+    return ChainEnd(null, null, keepRowForProcess(ends), inconclusive)
 }
 
 /**
  * The addresses that gave no picture in this process, per address and kind (a picture too small to be an own
  * picture may still be a site icon): a failure blocks for [PICTURE_RETRY_MS] (or until the clock goes back), an
- * unusable picture for good. At most [maxEntries], the least recently used dropped. Safe from any thread.
+ * unusable picture for good. A miss is [definite] (404/410, not a picture, unusable) or inconclusive (offline, a
+ * timeout, memory; the default for one that is not [permanent]). At most [maxEntries], the least recently used
+ * dropped. Safe from any thread.
  */
 class PictureMisses(private val maxEntries: Int = 2_000) {
-    private val map = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean = size > maxEntries
+    private class Miss(val atMs: Long, val permanent: Boolean, val definite: Boolean)
+
+    private val map = object : LinkedHashMap<String, Miss>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Miss>?): Boolean = size > maxEntries
     }
 
     @Synchronized
-    fun record(url: String, kind: PictureKind, nowMs: Long, permanent: Boolean) {
-        map[key(url, kind)] = if (permanent) PERMANENT else nowMs
+    fun record(url: String, kind: PictureKind, nowMs: Long, permanent: Boolean, definite: Boolean = permanent) {
+        map[key(url, kind)] = Miss(nowMs, permanent, definite || permanent)
     }
 
     @Synchronized
-    fun blocks(url: String, kind: PictureKind, nowMs: Long): Boolean {
-        val at = map[key(url, kind)] ?: return false
-        if (at == PERMANENT) return true
-        return at <= nowMs && nowMs - at < PICTURE_RETRY_MS
+    fun state(url: String, kind: PictureKind, nowMs: Long): MissState {
+        val m = map[key(url, kind)] ?: return MissState.NONE
+        val active = m.permanent || (m.atMs <= nowMs && nowMs - m.atMs < PICTURE_RETRY_MS)
+        return when {
+            !active -> MissState.NONE
+            m.definite -> MissState.DEFINITE
+            else -> MissState.INCONCLUSIVE
+        }
     }
 
-    /** Pull to refresh: the failures are asked again; unusable pictures stay blocked. */
+    fun blocks(url: String, kind: PictureKind, nowMs: Long): Boolean = state(url, kind, nowMs) != MissState.NONE
+
+    /** Pull to refresh: the inconclusive failures are asked again; definite ones stay. */
     @Synchronized
     fun clearTransient() {
-        map.values.removeAll { it != PERMANENT }
+        map.values.removeAll { !it.definite }
     }
 
     @Synchronized
@@ -292,9 +368,6 @@ class PictureMisses(private val maxEntries: Int = 2_000) {
 
     private fun key(url: String, kind: PictureKind) = kind.name + " " + url
 
-    private companion object {
-        const val PERMANENT = Long.MIN_VALUE
-    }
 }
 
 /** What a row's bitmap held from an earlier load means for the slot it is in now. */
@@ -317,12 +390,6 @@ fun heldPicture(heldHero: Boolean?, slotHero: Boolean): HeldPicture = when {
  * memory), or our own disk failed ([DISK]).
  */
 enum class PictureTry { OK, GONE, UNAVAILABLE, DISK }
-
-/** A chain stops at a picture, and at a disk failure (the next candidates would fail the same way). */
-fun chainStops(t: PictureTry): Boolean = t == PictureTry.OK || t == PictureTry.DISK
-
-/** A row's result is kept for the process only when every try was definite; else only for this visit. */
-fun keepForProcess(tries: List<PictureTry>): Boolean = tries.none { it == PictureTry.UNAVAILABLE || it == PictureTry.DISK }
 
 /**
  * After a safe start, how long the news pictures stay paused when no widget is paused: until the run has passed

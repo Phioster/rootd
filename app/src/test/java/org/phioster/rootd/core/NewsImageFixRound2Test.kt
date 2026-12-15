@@ -55,23 +55,6 @@ class NewsImageFixRound2Test {
 
     // --- N2 and item 4: what a chain's tries mean
 
-    @Test fun aChainEndsOnAPictureOrOnTheDisk() {
-        assertTrue(chainStops(PictureTry.OK))
-        assertTrue(chainStops(PictureTry.DISK))
-        assertFalse(chainStops(PictureTry.GONE))
-        assertFalse(chainStops(PictureTry.UNAVAILABLE))
-    }
-
-    @Test fun onlyDefiniteResultsAreKeptForTheProcess() {
-        assertTrue(keepForProcess(listOf(PictureTry.OK)))
-        assertTrue(keepForProcess(listOf(PictureTry.GONE, PictureTry.GONE, PictureTry.OK)))
-        assertTrue(keepForProcess(listOf(PictureTry.GONE)))
-        assertTrue(keepForProcess(emptyList()))
-        assertFalse(keepForProcess(listOf(PictureTry.UNAVAILABLE, PictureTry.OK)))
-        assertFalse(keepForProcess(listOf(PictureTry.GONE, PictureTry.UNAVAILABLE)))
-        assertFalse(keepForProcess(listOf(PictureTry.DISK)))
-    }
-
     @Test fun clearingTransientMissesKeepsTheUnusableOnes() {
         val m = PictureMisses(maxEntries = 10)
         m.record("a", PictureKind.OWN, now, permanent = false)

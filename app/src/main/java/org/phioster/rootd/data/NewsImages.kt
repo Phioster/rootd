@@ -45,6 +45,7 @@ import org.phioster.rootd.core.PICTURE_DISK_MAX_FILES
 import org.phioster.rootd.core.PICTURE_MAX_BYTES
 import org.phioster.rootd.core.PICTURE_MAX_DECODED_BYTES
 import org.phioster.rootd.core.PICTURE_MEMORY_CAP_BYTES
+import org.phioster.rootd.core.MissState
 import org.phioster.rootd.core.PictureChoice
 import org.phioster.rootd.core.PictureKind
 import org.phioster.rootd.core.PictureMisses
@@ -121,6 +122,14 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
 
     /** True while [url] as [kind] is remembered as failed (10 minutes) or unusable (this process). */
     fun blocked(url: String, kind: PictureKind): Boolean = misses.blocks(url, kind, System.currentTimeMillis())
+
+    /** Whether [url] as [kind] is blocked now, and whether definitely (see [PictureMisses]). */
+    fun missState(url: String, kind: PictureKind): MissState = misses.state(url, kind, System.currentTimeMillis())
+
+    /** A row tried again on a new visit asks its inconclusive candidates again. */
+    fun forgetMiss(url: String, kind: PictureKind) {
+        misses.forget(url, kind)
+    }
 
     /** What row [rowKey] with its own picture [image] ended with in this process, or null. */
     fun settledRow(rowKey: String, image: String?): PictureChoice? = synchronized(rows) { rows[rowKey + "\n" + image] }
@@ -201,6 +210,8 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
                 Fetched.FAILED -> return miss(url, kind, permanent = false, Outcome.Unavailable)
                 // Our disk, not the address: no miss.
                 Fetched.NOT_WRITTEN -> return Outcome.Disk
+                // The file could not even be opened: nothing is known (this visit only), no miss.
+                Fetched.NOT_OPENED -> return Outcome.Unavailable
             }
             // The folder was cleared during the download: nothing is known about the picture.
             if (!tmp.isFile) return Outcome.Unavailable
@@ -239,8 +250,9 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** A [Outcome.Gone] miss is definite (also a 404 that blocks 10 minutes), any other inconclusive. */
     private fun miss(url: String, kind: PictureKind, permanent: Boolean, out: Outcome): Outcome {
-        misses.record(url, kind, System.currentTimeMillis(), permanent)
+        misses.record(url, kind, System.currentTimeMillis(), permanent, definite = out == Outcome.Gone)
         return out
     }
 
@@ -321,7 +333,7 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private enum class Fetched { SAVED, NOT_FOUND, REFUSED, FAILED, NOT_WRITTEN }
+    private enum class Fetched { SAVED, NOT_FOUND, REFUSED, FAILED, NOT_OPENED, NOT_WRITTEN }
 
     /** At most [MAX_REDIRECTS] redirects, each checked by [pictureRedirectUrl] before anything connects to it. */
     private fun followSafeRedirects(chain: Interceptor.Chain): Response {
@@ -371,10 +383,16 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         if (body.contentLength() > PICTURE_MAX_BYTES) return Fetched.REFUSED
         val type = body.contentType()
         if (type != null && (type.type == "text" || "svg" in type.subtype)) return Fetched.REFUSED
+        // The folder may have been cleared between `mkdirs` and here: made again once.
         val out = try {
             FileOutputStream(to)
         } catch (e: IOException) {
-            return Fetched.NOT_WRITTEN
+            try {
+                to.parentFile?.mkdirs()
+                FileOutputStream(to)
+            } catch (e2: IOException) {
+                return Fetched.NOT_OPENED
+            }
         }
         return out.use { copy(body.byteStream(), it) }
     }

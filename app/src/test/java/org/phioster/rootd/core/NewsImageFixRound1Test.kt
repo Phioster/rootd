@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NewsImageFixRound1Test {
+    /** The first picture as the old `nextPicture` gave it: a blocked address counts as a definite miss. */
+    private fun nextPicture(
+        item: NewsItem,
+        source: NewsSource?,
+        logo: SourceLogo?,
+        nowMs: Long,
+        blocked: (String, PictureKind) -> Boolean,
+    ): Pair<String, PictureKind>? =
+        firstPicture(pictureCandidates(item, source, logo, nowMs)) { u, k -> if (blocked(u, k)) MissState.DEFINITE else MissState.NONE }.pick
+
     private val now = 100L * 24 * 3_600_000L
     private val police = NewsSource("p", "P", "polizei", "https://p.example/rss", fallbackImage = "https://img.example/logo")
     private fun item(source: NewsSource, image: String?) =

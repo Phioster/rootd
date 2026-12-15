@@ -26,22 +26,22 @@ import org.phioster.rootd.core.NewsItem
 import org.phioster.rootd.core.NewsSource
 import org.phioster.rootd.core.HeldPicture
 import org.phioster.rootd.core.PictureChoice
+import org.phioster.rootd.core.ChainEnd
+import org.phioster.rootd.core.MissState
 import org.phioster.rootd.core.PictureTry
-import org.phioster.rootd.core.chainStops
+import org.phioster.rootd.core.firstPicture
 import org.phioster.rootd.core.heldPicture
-import org.phioster.rootd.core.keepForProcess
+import org.phioster.rootd.core.pictureCandidates
+import org.phioster.rootd.core.runPictureChain
 import org.phioster.rootd.core.PictureKind
 import org.phioster.rootd.core.SourceLogo
 import org.phioster.rootd.core.cropRect
 import org.phioster.rootd.core.fitRect
-import org.phioster.rootd.core.nextPicture
 import org.phioster.rootd.core.picturesMayLoad
 import org.phioster.rootd.data.NewsImages
 import org.phioster.rootd.ui.theme.Term
 
 private const val FADE_MS = 150
-/** Tries per row: the own picture and the three fallbacks, one spare. */
-private const val MAX_TRIES = 5
 
 /** A row's picture: its address and kind; [settled] once the whole chain was tried, else the first candidate. */
 internal data class PictureSlot(val url: String, val kind: PictureKind, val settled: Boolean)
@@ -55,15 +55,16 @@ internal class HeldBitmap(val bitmap: ImageBitmap, val hero: Boolean)
 /**
  * One row's picture, kept per row key: [first] is the candidate the row shows as its placeholder until the whole
  * chain is [settled] (so the row changes its form at most once); [held] is what the chain or a reload handed on,
- * held only while the row is composed. [forVisitOnly]: the chain met a failure that says nothing (offline, a
- * timeout), so the result counts for this visit of the page only. Each row has its own state: one settled
- * picture recomposes one row.
+ * held only while the row is composed. [forVisitOnly]: a candidate ended with nothing known (offline, a timeout,
+ * skipped for such a recent failure), so the result counts for this visit of the page only ([keepRowForProcess]);
+ * [inconclusive] are those candidates. Each row has its own state: one settled picture recomposes one row.
  */
 @Stable
 internal class RowPicture(val image: String?, private val first: Pair<String, PictureKind>?, settled: PictureChoice?) {
     var settled by mutableStateOf(settled)
     var held by mutableStateOf<HeldBitmap?>(null)
     var forVisitOnly = false
+    var inconclusive: List<Pair<String, PictureKind>> = emptyList()
 
     /** What the row shows: its settled picture, else its first candidate; null: a text row. */
     val slot: PictureSlot?
@@ -75,11 +76,12 @@ internal class RowPicture(val image: String?, private val first: Pair<String, Pi
 }
 
 /**
- * The pictures of the composed news page. A row's chain (own picture, then [nextPicture]'s fallbacks) is tried
+ * The pictures of the composed news page. A row's chain ([pictureCandidates], run by [runPictureChain]) is tried
  * off-screen; every try waits for [allowed] (page in front, no safe start) and for the row to be in view
  * or at most 3 rows below the last visible one ([picturesMayLoad]); only rows the list has composed try at all,
- * and a row that leaves the list is cancelled. What a row ended with is kept for the process by the loader, so a row settled as text stays
- * text. The loader is created by the first load, never by composing.
+ * and a row that leaves the list is cancelled. What a row ended with on definite answers only is kept for the
+ * process by the loader, so such a row settled as text stays text; any other result is tried again on the next
+ * visit. The loader is created by the first load, never by composing.
  */
 @Stable
 internal class NewsPictures(
@@ -101,8 +103,15 @@ internal class NewsPictures(
         rows[key]?.takeIf { it.image == item.image }?.let { return it }
         val images = loader
         val settled = images?.settledRow(key, item.image)
-        val first = if (settled != null) null else nextPicture(item, source, logo, nowMs) { u, k -> images?.blocked(u, k) == true }
-        return RowPicture(item.image, first, settled).also { rows[key] = it }
+        if (settled != null) return RowPicture(item.image, null, settled).also { rows[key] = it }
+        val first = firstPicture(pictureCandidates(item, source, logo, nowMs)) { u, k -> images?.missState(u, k) ?: MissState.NONE }
+        val row = RowPicture(item.image, first.pick, null)
+        // A text row because every candidate is blocked: for this visit only, unless all of them definitely.
+        if (first.pick == null) {
+            row.forVisitOnly = !first.keep
+            row.inconclusive = first.inconclusive
+        }
+        return row.also { rows[key] = it }
     }
 
     /**
@@ -110,7 +119,13 @@ internal class NewsPictures(
      * Rows settled on definite results stay as they are.
      */
     fun newVisit() {
-        if (rows.values.removeAll { it.forVisitOnly }) visit++
+        val again = rows.values.filter { it.forVisitOnly }
+        if (again.isEmpty()) return
+        // Their inconclusive misses go, so "tried again" really asks again; definite misses stay.
+        val images = loader
+        for (r in again) for ((u, k) in r.inconclusive) images?.forgetMiss(u, k)
+        rows.values.removeAll { it.forVisitOnly }
+        visit++
     }
 
     /** Pull to refresh: failed addresses are asked again, and so are the rows they made. */
@@ -135,7 +150,6 @@ internal class NewsPictures(
         index: () -> Int,
         size: (PictureKind) -> SlotSize,
     ) {
-        val tries = ArrayList<PictureTry>()
         val s = row.settled
         if (s?.url != null && s.kind != null) {
             awaitTurn(index)
@@ -145,24 +159,19 @@ internal class NewsPictures(
                 row.held = HeldBitmap(out.bitmap, want.hero)
                 return
             }
-            // Failing now: the row keeps its form while the rest of the chain is tried.
-            tries += tryOf(out)
-            if (chainStops(tries.last())) return settle(row, key, null, null, null, tries)
+            // Failing now: the row keeps its form while its chain is tried again.
         }
-        repeat(MAX_TRIES) {
+        val images = app.newsImages
+        var got: HeldBitmap? = null
+        val end = runPictureChain(pictureCandidates(item, source, logo, System.currentTimeMillis()), images::missState) { url, kind ->
             awaitTurn(index)
-            val images = app.newsImages
-            val (url, kind) = nextPicture(item, source, logo, System.currentTimeMillis()) { u, k -> images.blocked(u, k) }
-                ?: return settle(row, key, null, null, null, tries)
             val want = size(kind)
             val out = images.fetch(url, kind, want.w, want.h, want.hero)
             if (source != null && (kind == PictureKind.FEED_LOGO || kind == PictureKind.SITE_ICON)) report(source, url, out)
-            tries += tryOf(out)
-            if (out is NewsImages.Outcome.Ok) return settle(row, key, url, kind, HeldBitmap(out.bitmap, want.hero), tries)
-            // Our disk failed: the next candidates would too; text for this visit.
-            if (chainStops(tries.last())) return settle(row, key, null, null, null, tries)
+            if (out is NewsImages.Outcome.Ok) got = HeldBitmap(out.bitmap, want.hero)
+            tryOf(out)
         }
-        settle(row, key, null, null, null, tries)
+        settle(row, key, end, if (end.url != null) got else null)
     }
 
     private fun tryOf(out: NewsImages.Outcome): PictureTry = when (out) {
@@ -173,12 +182,13 @@ internal class NewsPictures(
     }
 
     /** The row takes its final form; the loader keeps it for the process only on definite results. */
-    private fun settle(row: RowPicture, key: String, url: String?, kind: PictureKind?, held: HeldBitmap?, tries: List<PictureTry>) {
-        val choice = PictureChoice(url, kind)
+    private fun settle(row: RowPicture, key: String, end: ChainEnd, held: HeldBitmap?) {
+        val choice = PictureChoice(end.url, end.kind)
         row.held = held
         row.settled = choice
-        row.forVisitOnly = !keepForProcess(tries)
-        if (!row.forVisitOnly) loader?.settleRow(key, row.image, choice)
+        row.forVisitOnly = !end.keep
+        row.inconclusive = end.inconclusive
+        if (end.keep) loader?.settleRow(key, row.image, choice)
     }
 
     /** The page was left: the decoded pictures go (the loader is not created for it). */
@@ -214,7 +224,13 @@ internal fun NewsPicture(pictures: NewsPictures, row: RowPicture, slot: PictureS
     val peeked = remember(slot.url, slotSize.w, slotSize.h) { pictures.peek(slot.url, slotSize) }
     // Never a thumbnail's crop stretched over the hero; a hero bitmap may stand in a thumbnail until its own size.
     val held = row.held
-    val bitmap = held?.takeIf { heldPicture(it.hero, slotSize.hero) != HeldPicture.RELOAD }?.bitmap ?: peeked
+    val bitmap = when {
+        held == null -> peeked
+        heldPicture(held.hero, slotSize.hero) == HeldPicture.USE -> held.bitmap
+        // A hero bitmap in a thumbnail: the thumbnail-size one from memory first (no one-off zoom).
+        heldPicture(held.hero, slotSize.hero) == HeldPicture.DRAW_AND_RELOAD -> peeked ?: held.bitmap
+        else -> peeked
+    }
     // Shown at once when it was there at the first composition (scrolled back), else faded in.
     val alpha = remember(row) { Animatable(if (bitmap != null) 1f else 0f) }
     LaunchedEffect(bitmap != null) { if (bitmap != null) alpha.animateTo(1f, tween(FADE_MS)) }

@@ -69,6 +69,7 @@ import org.phioster.rootd.ui.theme.Term
 /** A downward pull at the top of the list past this refreshes, once per gesture. */
 private val PullDistance = 72.dp
 private const val AGE_TICK_MS = 60_000L
+private const val PAUSE_RECHECK_MS = 2_000L
 
 /**
  * The news page (spec 7.15, variant B): `> news` with the state on the right (a tap refreshes), the topic row
@@ -117,10 +118,14 @@ fun NewsPage(
     // Each time the page is shown again, rows that met an inconclusive failure last time are tried again.
     LaunchedEffect(shown) { if (shown) pictures.newVisit() }
     // After a safe start without paused widgets the pictures come back once the run passed the crash window.
+    // Checked again every few seconds while shown: the owner may remove the last paused widget meanwhile.
     LaunchedEffect(paused, shown) {
         if (!paused || !shown) return@LaunchedEffect
-        val left = app.picturePauseRemainingMs() ?: return@LaunchedEffect
-        delay(left)
+        while (true) {
+            val left = app.picturePauseRemainingMs()
+            if (left == 0L) break
+            delay(left ?: PAUSE_RECHECK_MS)
+        }
         app.liftPicturePauseIfDue()
     }
     DisposableEffect(pictures) { onDispose { pictures.trim() } }
