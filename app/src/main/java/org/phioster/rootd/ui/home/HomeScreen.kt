@@ -671,6 +671,7 @@ fun HomeScreen(
                             when (action) {
                                 is PromptAction.Launch -> launchApp(action.app)
                                 is PromptAction.WebSearch -> webSearch(context, action.query)
+                                is PromptAction.Open -> Unit // Task 7 gives Open its real handling
                                 PromptAction.None -> Unit
                             }
                         },
