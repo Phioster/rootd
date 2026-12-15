@@ -489,7 +489,13 @@ onAskContacts: () -> Unit = {}, onDirectCall: (CallHit) -> Unit = {}
 
 ## Spike results
 
-(The controller fills this in from the owner's answers to Task 1 before Task 5 starts: G1 host / count / ms; G2 pin window; G3 folder form; G4 `YT_FORMS`, `SP_FORMS`; G5 Wi-Fi.)
+Owner's device test of build 21010e1 on 2026-12-15 (panel photo and one-word answers):
+
+- **G1 shortcuts: as planned.** `host yes`, `total 190 in 9 ms` (manifest 54 / dynamic 121 / pinned 0 / cached 33). WhatsApp 19 (ids are phone-number shaped, `…@a.aa` / `…@aaa`), Spotify present (ids letter-shaped), also Messages 16, Discord 15, Gmail 8, GitHub 7. Categories seen: `android.shortcut.conversation` 20; WhatsApp's own `com.whatsapp.sharing.category.SHARE_TARGET_DEFAULT` 17; Discord `DIRECT_SHARE_TARGET` 15; `android.shortcut.media` 1. Consequence for the right-hand word: most WhatsApp chats do NOT carry `android.shortcut.conversation`, so the chat-app list (package based) decides `chat`, not the category alone.
+- **G2 pin window: as designed** (owner: worked) → `PinActivity` stays the translucent own-task window.
+- **G3 folder: `FolderOpen.VIEW_DOCUMENT`**, picker as fallback (`view document` and `picker here` both land in the folder; `view tree` does not). Note: in the files app, Back walks up the folder structure before returning to RootD — expected files-app behaviour, Home returns at once; name it in the device checks.
+- **G4 searches:** `YT_FORMS` = b (`ACTION_VIEW` `https://www.youtube.com/results?search_query=…` with package `app.morphe.android.youtube`), then c (same address without package). Form a (`ACTION_SEARCH`) lands on Morphe's start page: not used. `SP_FORMS` = a, then b (both work).
+- **G5 Wi-Fi: as planned** (off and on happened through the bridge) → `termux/rootd-sys wifi-restart` ships.
 
 ## Self-review notes (writer)
 
