@@ -19,4 +19,9 @@ class PromptActionTest {
         assertEquals("crash", parseCommand(" :crash ")); assertEquals("crashloop", parseCommand(":CrashLoop"))
         assertNull(parseCommand("crash")); assertNull(parseCommand(":")); assertNull(parseCommand(""))
     }
+
+    @Test fun newsCommandParsesLikeClaude() {
+        assertEquals("claude", parseCommand(":claude"))
+        assertEquals("news", parseCommand(":news")); assertEquals("news", parseCommand("  :News "))
+    }
 }

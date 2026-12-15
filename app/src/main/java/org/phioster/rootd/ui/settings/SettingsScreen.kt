@@ -228,6 +228,7 @@ fun SettingsScreen(
                                     buttonModifier = Modifier.onGloballyPositioned { resetAt[0] = it },
                                 )
                                 SettingsSection.CLAUDE -> ClaudeSection(settings, onChange)
+                                SettingsSection.NEWS -> Unit // the section's body comes with plan 4, task 6
                                 SettingsSection.SYSTEM -> SystemSection(homeRole, version)
                             }
                         }

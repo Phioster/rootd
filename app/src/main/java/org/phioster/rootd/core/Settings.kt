@@ -34,6 +34,12 @@ data class RootdSettings(
     val claudeFolders: List<String> = DEFAULT_CLAUDE_FOLDERS,
     /** The `claude` tile was added once for installs that predate it; afterwards the owner's choice stands. */
     val claudeTileOffered: Boolean = true,
+    /** The news page left of page 1 (spec 7.15); on after the update that brings it. */
+    val newsEnabled: Boolean = true,
+    /** The news sources in the owner's order: every default (on or off) and the owner's custom feeds. */
+    val newsSources: List<NewsSource> = DEFAULT_NEWS_SOURCES,
+    /** The chosen topic of the news page, `all` or a topic name. */
+    val newsTopic: String = "all",
 )
 
 private const val TERMUX_HOME = "/data/data/com.termux/files/home"
@@ -53,7 +59,47 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("claudePins", JSONArray(s.claudePins))
     put("claudeFolders", JSONArray(s.claudeFolders))
     put("claudeTileOffered", s.claudeTileOffered)
+    put("newsEnabled", s.newsEnabled)
+    put("newsSources", JSONArray().apply {
+        for (n in s.newsSources) put(JSONObject().apply {
+            put("id", n.id); put("name", n.name); put("topic", n.topic); put("url", n.url)
+            put("enabled", n.enabled); put("custom", n.custom)
+        })
+    })
+    put("newsTopic", s.newsTopic)
 }.toString()
+
+/**
+ * The stored news sources: a default takes name, topic and address from the current table and only its switch
+ * from storage; a custom one needs a name, a topic and an `http`/`https` address. Defaults missing from the
+ * stored list (new in this version) are appended; custom ones the owner removed stay removed.
+ */
+private fun decodeNewsSources(arr: JSONArray): List<NewsSource> {
+    val defaults = DEFAULT_NEWS_SOURCES.associateBy { it.id }
+    val out = LinkedHashMap<String, NewsSource>()
+    for (i in 0 until arr.length()) {
+        val o = arr.opt(i) as? JSONObject ?: continue
+        val src = runCatching {
+            val id = (o.opt("id") as? String)?.takeIf { it.isNotBlank() } ?: return@runCatching null
+            val enabled = o.opt("enabled") as? Boolean ?: true
+            val default = defaults[id]
+            when {
+                default != null -> default.copy(enabled = enabled)
+                o.opt("custom") != true -> null
+                else -> {
+                    val name = (o.opt("name") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    val topic = (o.opt("topic") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    val url = safeNewsUrl(o.opt("url") as? String)
+                    if (name == null || topic == null || url == null) null
+                    else NewsSource(id, name, topic, url, enabled, custom = true)
+                }
+            }
+        }.getOrNull() ?: continue
+        if (src.id !in out) out[src.id] = src
+    }
+    for (d in DEFAULT_NEWS_SOURCES) if (d.id !in out) out[d.id] = d
+    return out.values.toList()
+}
 
 private fun JSONObject.strings(name: String): List<String>? {
     val arr = opt(name) as? JSONArray ?: return null
@@ -87,6 +133,9 @@ fun decodeSettings(text: String?): RootdSettings {
         claudePins = pins,
         claudeFolders = folders,
         claudeTileOffered = true,
+        newsEnabled = runCatching { o.opt("newsEnabled") as? Boolean }.getOrNull() ?: d.newsEnabled,
+        newsSources = runCatching { (o.opt("newsSources") as? JSONArray)?.let(::decodeNewsSources) }.getOrNull() ?: d.newsSources,
+        newsTopic = runCatching { (o.opt("newsTopic") as? String)?.trim()?.takeIf { it.isNotEmpty() } }.getOrNull() ?: d.newsTopic,
     )
 }
 

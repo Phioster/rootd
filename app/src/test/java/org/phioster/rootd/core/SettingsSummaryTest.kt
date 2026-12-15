@@ -59,6 +59,13 @@ class SettingsSummaryTest {
         assertEquals("none pinned", summary(SettingsSection.CLAUDE, RootdSettings(claudePins = emptyList())))
     }
 
+    @Test fun newsIsOffOrCountsEnabledSources() {
+        assertEquals("21 sources", summary(SettingsSection.NEWS))
+        val oneOff = DEFAULT_NEWS_SOURCES.map { if (it.id == "golem") it.copy(enabled = false) else it }
+        assertEquals("20 sources", summary(SettingsSection.NEWS, RootdSettings(newsSources = oneOff)))
+        assertEquals("off", summary(SettingsSection.NEWS, RootdSettings(newsEnabled = false)))
+    }
+
     @Test fun systemTellsHomeAppAndVersion() {
         assertEquals("home app, v0.2.0", summary(SettingsSection.SYSTEM, isHomeApp = true))
         assertEquals("not home app, v0.2.0", summary(SettingsSection.SYSTEM, isHomeApp = false))
@@ -66,7 +73,7 @@ class SettingsSummaryTest {
 
     @Test fun sectionsAreInSettingsOrder() {
         assertEquals(
-            listOf("THEME", "TILES", "DOCK", "DRAWER", "HOME", "CLAUDE", "SYSTEM"),
+            listOf("THEME", "TILES", "DOCK", "DRAWER", "HOME", "CLAUDE", "NEWS", "SYSTEM"),
             SettingsSection.values().map { it.name },
         )
     }

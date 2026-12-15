@@ -17,3 +17,4 @@ core/ClaudePanelLogic.kt
 core/Feed.kt
 core/FeedText.kt
 core/FeedDate.kt
+core/News.kt

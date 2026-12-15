@@ -174,4 +174,44 @@ class SettingsTest {
         val s = RootdSettings(claudePins = listOf("p:/a", "s:1", "p:/b"))
         assertEquals(listOf("/a", "/b"), s.pinnedFolders())
     }
+
+    @Test fun newsDefaultsWhenTheKeysAreMissing() {
+        val s = decodeSettings("""{"paletteId":"amber"}""")
+        assertEquals(true, s.newsEnabled)
+        assertEquals(DEFAULT_NEWS_SOURCES, s.newsSources)
+        assertEquals(21, s.newsSources.size)
+        assertEquals("all", s.newsTopic)
+    }
+
+    @Test fun newsRoundTripWithDisabledDefaultAndCustomSource() {
+        val custom = newSource("Mein Blog", "zeug", "https://blog.example/feed", DEFAULT_NEWS_SOURCES)!!
+        val sources = DEFAULT_NEWS_SOURCES.map { if (it.id == "spiegel") it.copy(enabled = false) else it } + custom
+        val s = RootdSettings(newsEnabled = false, newsSources = sources, newsTopic = "tech")
+        assertEquals(s, decodeSettings(encodeSettings(s)))
+    }
+
+    @Test fun newsMissingDefaultIsAppendedRemovedCustomStaysRemoved() {
+        val keep = DEFAULT_NEWS_SOURCES.filter { it.id != "gamestar" }.map { if (it.id == "heise") it.copy(enabled = false) else it }
+        val custom = newSource("Mein Blog", "zeug", "https://blog.example/feed", DEFAULT_NEWS_SOURCES)!!
+        val stored = encodeSettings(RootdSettings(newsSources = keep + custom))
+        val s = decodeSettings(stored)
+        assertEquals(keep.map { it.id } + custom.id + "gamestar", s.newsSources.map { it.id })
+        assertEquals(false, s.newsSources.first { it.id == "heise" }.enabled)
+        val withoutCustom = decodeSettings(encodeSettings(s.copy(newsSources = s.newsSources - custom)))
+        assertEquals(false, withoutCustom.newsSources.any { it.custom })
+    }
+
+    @Test fun newsDefaultsTakeTheirAddressFromTheCurrentTable() {
+        val stored = """{"newsSources":[{"id":"heise","name":"old","topic":"welt","url":"https://old.example/feed","enabled":false}]}"""
+        val heise = decodeSettings(stored).newsSources.first { it.id == "heise" }
+        assertEquals(DEFAULT_NEWS_SOURCES.first { it.id == "heise" }.copy(enabled = false), heise)
+    }
+
+    @Test fun newsGarbageGivesDefaults() {
+        for (v in listOf("\"oops\"", "7", "{}", "null", "[1,\"x\",{\"id\":\"c1\",\"custom\":true,\"url\":\"ftp://x\",\"name\":\"n\",\"topic\":\"t\"}]")) {
+            val s = decodeSettings("""{"newsSources":$v,"newsEnabled":"yes","newsTopic":3}""")
+            assertEquals(v, DEFAULT_NEWS_SOURCES, s.newsSources)
+            assertEquals(true, s.newsEnabled); assertEquals("all", s.newsTopic)
+        }
+    }
 }
