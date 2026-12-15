@@ -112,7 +112,7 @@ fun commandEnter(input: CommandInput): CommandStep {
         }
     }
     // Bare ":" (or ": ") shows the list but Enter does nothing with it.
-    if (input.text.drop(1).isBlank()) return CommandStep.Clear
+    if (cleanCommandText(input.text.drop(1), MAX_QUERY).isEmpty()) return CommandStep.Clear
     val top = input.hits.firstOrNull() ?: return CommandStep.Clear
     // A crash command, or one that needs its argument, is never run from an abbreviation.
     if (top.fullOnly || top.arg != ArgKind.NONE) return fillFor(top)
@@ -188,16 +188,28 @@ fun wifiRestartLine(
 ): String {
     claudeProblem(termuxInstalled, permissionGranted, null)?.let { return it.line }
     if (!apiInstalled) return "termux:api app missing"
-    if (outcome == null) return ClaudeProblem.NO_ANSWER.line
     val stillOff = "wifi is still off: use :wifi"
-    when (val p = claudeProblem(termuxInstalled, permissionGranted, outcome)) {
-        // Nothing was switched off in these three.
-        ClaudeProblem.TERMUX_ASLEEP, ClaudeProblem.EXTERNAL_APPS, ClaudeProblem.SCRIPT_MISSING -> return p.line
-        // A silent bridge may have got as far as switching off: Android has the last word.
-        ClaudeProblem.NO_ANSWER -> return if (wifiOnAfter == false) stillOff else p.line
-        else -> Unit // the script answered with its own ack
+    // No outcome at all is treated like a bridge that never answered.
+    val noAnswer = {
+        when (wifiOnAfter) {
+            false -> stillOff // a silent bridge may have got as far as switching off: Android has the last word
+            true -> "wifi is on"
+            null -> ClaudeProblem.NO_ANSWER.line
+        }
     }
+    if (outcome == null) return noAnswer()
+    val problem = claudeProblem(termuxInstalled, permissionGranted, outcome)
+    // Nothing was switched off in these.
+    if (problem == ClaudeProblem.TERMUX_ASLEEP || problem == ClaudeProblem.EXTERNAL_APPS || problem == ClaudeProblem.SCRIPT_MISSING) return problem.line
+    // claudeProblem only knows a missing rootd-claude by name; Termux names rootd-sys the same way.
+    val msg = outcome.errmsg.orEmpty()
+    if (msg.contains("rootd-sys") && listOf("not found", "No such file", "not a regular file", "does not exist").any { msg.contains(it) }) {
+        return ClaudeProblem.SCRIPT_MISSING.line
+    }
+    if (problem == ClaudeProblem.NO_ANSWER) return noAnswer()
     val ack = decodeSysAck(outcome.stdout)
+    if (ack.error == "api missing") return "run pkg install termux-api in termux"
+    if (problem == ClaudeProblem.TOOL_MISSING) return problem.line
     return when {
         wifiOnAfter == false -> stillOff
         ack.ok -> if (wifiOnAfter == true) "wifi back on" else "wifi restart sent"

@@ -129,20 +129,19 @@ class CommandsTest {
     @Test fun argumentKeepsPercentQuotesAndEmojiButNeverSplitsAPair() {
         assertEquals("100% \"x\" 'y'", commandInput(":web 100% \"x\" 'y'")!!.arg)
         assertEquals("café 😀", commandInput(":web café 😀")!!.arg)
-        val emoji = "😀".repeat(300)
-        val a = commandInput(":web $emoji")!!.arg
-        assertTrue(a.codePointCount(0, a.length) <= 100)
-        assertTrue(a.none { Character.isSurrogate(it) } || a.length % 2 == 0)
-        assertEquals(a, String(a.codePoints().toArray(), 0, a.codePointCount(0, a.length)))
+        val a = commandInput(":web " + "\uD83D\uDE00".repeat(300))!!.arg
+        assertEquals("\uD83D\uDE00".repeat(100), a)
     }
 
     @Test fun loneSurrogateIsDropped() {
         assertEquals("ab", commandInput(":web a\uD83Db")!!.arg)
     }
 
-    @Test fun hugeQueryDoesNotBreakFiltering() {
-        val i = commandInput(":" + "z".repeat(100_000))!!
-        assertTrue(i.hits.isEmpty())
+    @Test fun hugeQueriesAreBoundedNotDropped() {
+        assertEquals("x".repeat(100), commandInput(":web " + "x".repeat(100_000))!!.arg)
+        assertEquals("hi", commandInput(":web " + " ".repeat(100_000) + "hi")!!.arg)
+        assertEquals(CommandStep.Run(CommandId.TORCH, ""), commandEnter(commandInput(":" + "\u200B".repeat(100_000) + "to")!!))
+        assertTrue(commandInput(":" + "z".repeat(100_000))!!.hits.isEmpty())
     }
 
     // ---- commandEnter ----
@@ -295,8 +294,52 @@ class CommandsTest {
         assertEquals("wifi restart failed", wifiRestartLine(true, true, true, out("junk", exit = 1), null))
     }
 
-    @Test fun wifiOffAfterNoAnswerIsStillReported() {
-        assertEquals("wifi is still off: use :wifi", wifiRestartLine(true, true, true, out(exit = null, timedOut = true), false))
-        assertFalse(wifiRestartLine(true, true, true, out(exit = null, timedOut = true), true).contains("still off"))
+    @Test fun noAnswerDependsOnWhatAndroidSays() {
+        val t = out(exit = null, timedOut = true)
+        assertEquals("wifi is still off: use :wifi", wifiRestartLine(true, true, true, t, false))
+        assertEquals("wifi is on", wifiRestartLine(true, true, true, t, true))
+        assertEquals("termux did not answer", wifiRestartLine(true, true, true, t, null))
+    }
+
+    @Test fun missingSysScriptIsReadFromTheErrorMessage() {
+        val gone = "/data/data/com.termux/files/home/.local/bin/rootd-sys: No such file or directory"
+        val line = "run termux/install.sh in termux"
+        assertEquals(line, wifiRestartLine(true, true, true, out(exit = null, msg = gone), null))
+        assertEquals(line, wifiRestartLine(true, true, true, out(exit = null, msg = gone, timedOut = true), null))
+        assertEquals(line, wifiRestartLine(true, true, true, out(exit = null, msg = "bash: rootd-sys: command not found"), true))
+        assertEquals(line, wifiRestartLine(true, true, true, out(exit = null, msg = "/x/rootd-sys: not found"), false))
+        // another file that is missing is not the script
+        assertEquals("wifi restart failed", wifiRestartLine(true, true, true, out(exit = null, msg = "/x/other: No such file or directory"), null))
+    }
+
+    @Test fun missingTermuxApiToolInsideTermux() {
+        val apiMissing = "{\"ok\":false,\"error\":\"api missing\"}"
+        assertEquals("run pkg install termux-api in termux", wifiRestartLine(true, true, true, out(apiMissing, exit = 1), null))
+        assertEquals("run pkg install termux-api in termux", wifiRestartLine(true, true, true, out(apiMissing, exit = 1), false))
+        assertEquals("run pkg install termux-api in termux", wifiRestartLine(true, true, true, out(apiMissing, exit = 1), true))
+    }
+
+    @Test fun missingJqInsideTermuxReusesTheClaudeLine() {
+        val jq = "{\"ok\":false,\"error\":\"jq missing\"}"
+        assertEquals(ClaudeProblem.TOOL_MISSING.line, wifiRestartLine(true, true, true, out(jq, exit = 1), null))
+    }
+
+    // ---- bare colon and prefixes ----
+
+    @Test fun colonWithOnlyInvisibleCharactersIsBare() {
+        for (q in listOf(":\u200B", ":\u202E", ":\u0007", ": \u200B\u0007 ")) {
+            assertEquals(q, CommandStep.Clear, enter(q))
+        }
+    }
+
+    @Test fun singleLetterPrefixesPinTheTableOrder() {
+        assertEquals(CommandStep.Run(CommandId.SHOT, ""), enter(":s"))      // shot, sp, settings
+        assertEquals(CommandStep.Run(CommandId.TORCH, ""), enter(":t"))     // torch, timer
+        assertEquals(CommandStep.Run(CommandId.WIFI_RESTART, ""), enter(":r")) // word "restart"
+        assertEquals(CommandStep.Run(CommandId.POWER, ""), enter(":p"))
+        assertEquals(CommandStep.Run(CommandId.WIFI, ""), enter(":w"))      // wifi, wifi restart, web
+        assertEquals(CommandStep.Run(CommandId.CLAUDE, ""), enter(":c"))
+        assertEquals(listOf("shot", "sp", "settings"), names(":s"))
+        assertEquals(listOf("torch", "timer"), names(":t"))
     }
 }
