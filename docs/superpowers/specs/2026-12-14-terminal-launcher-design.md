@@ -586,7 +586,7 @@ Kachel. Kein Treffer: Enter öffnet die Websuche wie bisher. Weil jetzt mehr Nam
 `:web <text>` für die Websuche auf Wunsch.
 
 **Kontakte:** Ein Kontakt-Treffer in der normalen Suche öffnet die Telefon-App mit der Nummer, er wählt
-nicht (ein Tippfehler plus Enter darf niemanden anrufen). Direkt gewählt wird nur mit `:call`. Ohne erteilte
+nicht (ein Tippfehler plus Enter darf niemanden anrufen). Direkt gewählt wird nur ein per Namen gewählter Kontakt hinter `:call`. Ohne erteilte
 Kontakte-Berechtigung gibt es in der normalen Suche keine Kontakt-Treffer und keinen Hinweis.
 
 **Langer Druck auf einen Treffer** (Verknüpfung, Link, Datei, Ordner; nicht App, Kontakt, Befehl): Die
@@ -702,12 +702,18 @@ darin). Enter führt den obersten aus; ein Tipp auf eine Zeile führt diese aus.
 - **Entscheidung des Besitzers 2026-12-15:** Auch `:wifi restart` und `:call` laufen nur ausgeschrieben.
   `:wifi restart` wie `:crash`: `:r`, `:re`, `:wifi r` + Enter oder ein Tipp auf die Zeile schreiben nur
   `:wifi restart` ins Feld; erst Enter auf dem ausgeschriebenen Befehl (Groß/klein und doppelte Leerzeichen
-  egal) startet ihn. `:w` und `:wifi` öffnen weiter das WLAN-Feld. `:call`: Enter wählt sofort bei einer Nummer
-  oder wenn das Getippte der ganze Name des obersten gezeigten Kontakts ist (Groß/klein egal); sonst schreibt
+  egal) startet ihn. `:w` und `:wifi` öffnen weiter das WLAN-Feld. `:call`: Enter wählt sofort, wenn das
+  Getippte der ganze Name des obersten gezeigten Kontakts ist (Groß/klein egal); sonst schreibt
   Enter `:call <ganzer Name>` ins Feld (Tastatur bleibt offen) und das nächste Enter wählt. Ein Tipp auf eine
   Kontaktzeile wählt sofort (genau diese Zeile und Nummer). Zwei Kontakte mit demselben Namen: Enter wählt die
   oberste Zeile. Sind die Kontakte noch nicht gelesen, steht blass `loading contacts`, und Enter tut nichts.
   Ein Enter innerhalb von 400 ms nach so einem Ausschreiben wird überhört (schnelles Doppel-Enter).
+- **Entscheidung des Besitzers 2026-12-15: eine getippte Nummer öffnet nur die Wähltaste.** `:call` mit einer
+  Nummer (auch kurz, Notruf oder MMI-Code wie `*100#`) + Enter öffnet die Telefon-App mit genau der getippten
+  Nummer (`ACTION_DIAL`) und wählt nie; keine Anruf-Berechtigung, kein Kontakt, gleich ob Kontakte gelesen oder
+  erlaubt sind. Direkt gewählt wird nur ein per Namen gewählter Kontakt (ausgeschriebener Name + Enter oder
+  Tipp auf die Zeile). Ein Kontakt, dessen Name nur aus Ziffern besteht, ist über `:call` nicht per Namen
+  erreichbar.
 - Unbekannter Text hinter `:` und Enter: das Feld leert sich, sonst nichts (wie bisher).
 - Erfolg sagt eine kurze Zeile in normaler Farbe, ein Fehler eine in der Warnfarbe (wie `app not found`).
 - Befehle gehen auch auf der Nachrichtenseite.
@@ -722,7 +728,7 @@ darin). Enter führt den obersten aus; ein Tipp auf eine Zeile führt diese aus.
 | `:shot` | `screenshot` | leert die Zeile, schließt die Tastatur, löst nach 450 ms Androids Bildschirmfoto aus (`GLOBAL_ACTION_TAKE_SCREENSHOT`) – das Bild macht und speichert Android, RootD bekommt es nie | Dienst „RootD lock“ | Dienst aus: öffnet die Bedienungshilfen; `screenshot failed` |
 | `:timer 5` | `minutes` | startet einen Timer in der Uhr-App ohne Zwischenbild (`ACTION_SET_TIMER`, `EXTRA_SKIP_UI`); 1 bis 1440 Minuten. Sagt `timer: 5 min` | Uhr-App | `usage: :timer 1-1440`, `no clock app` |
 | `:alarm 7:30` | `time` | stellt einen Wecker (`ACTION_SET_ALARM`); `7:30`, `07.30`, `730`, `7` (= 7:00). Sagt `alarm: 07:30` | Uhr-App | `usage: :alarm 7:30`, `no clock app` |
-| `:call name` | `contact` | hinter `:call ` sind die Treffer Kontakte (rechts `mobile`, `home`, `work`, `other`); Enter ruft den obersten direkt an, wenn sein Name ausgeschrieben ist, sonst schreibt Enter den ganzen Namen ins Feld (Entscheidung des Besitzers 2026-12-15); ein Tipp auf eine Zeile ruft sofort an. `:call 0231…` wählt die Nummer | Kontakte lesen, Anrufen (siehe Berechtigungen) | `no contact: <text>`, `no phone app` |
+| `:call name` | `contact, dial pad` | hinter `:call ` sind die Treffer Kontakte (rechts `mobile`, `home`, `work`, `other`); Enter ruft den obersten direkt an, wenn sein Name ausgeschrieben ist, sonst schreibt Enter den ganzen Namen ins Feld (Entscheidung des Besitzers 2026-12-15); ein Tipp auf eine Zeile ruft sofort an. `:call 0231…` öffnet nur die Wähltaste mit genau dieser Nummer (Entscheidung des Besitzers 2026-12-15: eine getippte Nummer wird nie gewählt) | Kontakte lesen, Anrufen (siehe Berechtigungen) | `no contact: <text>`, `no phone app` |
 | `:maps place` | `place` | Kartensuche (`geo:0,0?q=…`; verifiziert laut Dokumentation: developer.android.com/guide/components/intents-common, „Maps“) | Karten-App | `no maps app` |
 | `:yt query` | `youtube morphe` | Suche in YouTube Morphe (`app.morphe.android.youtube`), nicht in der YouTube-App von Google; fehlt Morphe: dieselbe Suche als YouTube-Adresse (öffnet, was auf dem Gerät YouTube-Links nimmt), rechts steht dann `youtube` | – | `nothing opens youtube` |
 | `:sp query` | `spotify` | Suche in Spotify (`spotify:search:…`), sonst `open.spotify.com/search/…` | – | `nothing opens spotify` |
@@ -765,8 +771,8 @@ Für diesen Plan gilt abweichend von Abschnitt 10: gefragt wird beim ersten Gebr
 - **Kontakte lesen (`READ_CONTACTS`):** Hinter `:call ` steht ohne Berechtigung eine einzige Trefferzeile
   `allow contacts`; Tipp oder Enter öffnet Androids Frage. Erlaubt: die Kontakte erscheinen sofort, auch in
   der normalen Suche. Abgelehnt: die Zeile bleibt; fragt Android nicht mehr, öffnet der Tipp RootDs Seite in
-  den Android-Einstellungen. `:call` mit einer Nummer geht immer.
-- **Anrufen (`CALL_PHONE`):** gefragt beim ersten Anruf über `:call`. Erlaubt: der Anruf geht sofort hinaus
+  den Android-Einstellungen. `:call` mit einer Nummer öffnet immer die Wähltaste.
+- **Anrufen (`CALL_PHONE`):** gefragt beim ersten Anruf eines Kontakts über `:call` (nie bei einer getippten Nummer). Erlaubt: der Anruf geht sofort hinaus
   (nichts muss doppelt getippt werden). Abgelehnt: die Telefon-App öffnet sich mit der Nummer, der Besitzer
   drückt dort selbst. Notrufnummern öffnet Android immer nur in der Telefon-App.
 - **Dateien:** keine Berechtigung; Androids Auswahl gibt RootD das Recht an genau dem Gewählten.

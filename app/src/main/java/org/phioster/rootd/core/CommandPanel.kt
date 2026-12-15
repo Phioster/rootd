@@ -35,16 +35,9 @@ fun commandPanel(query: String, contacts: List<Contact>, contactsGranted: Boolea
     if (query.trim() == ":spike") return CommandPanel.Spike
     val input = commandInput(query) ?: return null
     if (input.resolved?.id == CommandId.CALL && input.arg.isNotBlank()) {
-        if (dialable(input.arg) != null) {
-            // A number is dialled as typed, unless it is a contact's full name (`0800 123`): then that contact's row,
-            // and Enter calls its stored number.
-            val key = callNameKey(input.arg)
-            return if (contactsGranted && contactsReady && contacts.any { it.callKey == key }) {
-                CommandPanel.Calls(input, callHits(input.arg, contacts))
-            } else {
-                CommandPanel.Commands(input)
-            }
-        }
+        // A typed number is always dialled exactly as typed: no contact rows, no waiting, whatever the contacts are
+        // called (a nameless contact's display name is one of its numbers) and whether they are read or allowed.
+        if (dialable(input.arg) != null) return CommandPanel.Commands(input)
         return when {
             !contactsGranted -> CommandPanel.AllowContacts
             !contactsReady -> CommandPanel.LoadingContacts(input)
@@ -104,3 +97,18 @@ fun enterTooSoon(armedAtMs: Long?, nowMs: Long): Boolean =
 
 /** A tap on a contact row behind `:call`: an explicit choice of exactly that row and number, dialled at once. */
 fun contactRowTap(hit: CallHit): PromptCommand = PromptCommand.Call(hit)
+
+/** What `:call` does with a typed argument that reached it as text (not as a chosen contact row). */
+sealed interface TypedCall {
+    /** The phone app's dial pad with exactly this text filled in; nothing is dialled (owner's decision 2026-12-15). */
+    data class OpenDialer(val number: String) : TypedCall
+    data class NoContact(val line: String) : TypedCall
+}
+
+/**
+ * A typed number (any [dialable] text: short ones, emergency numbers, MMI codes like `*100#`) only opens the dial pad
+ * with exactly what was typed; it never dials and never asks for CALL_PHONE. Direct dialling exists only for a contact
+ * chosen by name. Anything else that gets here is a name with no contact.
+ */
+fun typedCall(arg: String): TypedCall =
+    if (dialable(arg) != null) TypedCall.OpenDialer(arg) else TypedCall.NoContact("no contact: $arg")

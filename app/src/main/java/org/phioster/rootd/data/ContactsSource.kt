@@ -30,8 +30,9 @@ import org.phioster.rootd.core.shouldLoadShortcuts
  * fresh grant, and typing `:call <name>` before any read was done ([callUsed]; that one also during the safe-start
  * pause, because it is his own request for the contacts). One read at a time, on [Dispatchers.IO], at most
  * [MAX_CONTACT_ROWS] rows, bounded to [READ_TIMEOUT_MS]: past that the read counts as done for this attempt (the old
- * list, empty the first time; `loading contacts` goes away) and the next focus may try again once the stuck provider
- * call has returned (its late answer is still taken). Any failure keeps the old list.
+ * list, empty the first time; `loading contacts` goes away). No second provider call starts while the stuck one is
+ * out; its late answer is still taken and counts as a read (the next one after 10 minutes). If none comes, the next
+ * focus after it returned may try again. Any failure keeps the old list.
  */
 class ContactsSource(context: Context, private val scope: CoroutineScope, private val paused: () -> Boolean) {
     private val app = context.applicationContext
@@ -47,7 +48,10 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
     /** Empty without READ_CONTACTS or before the first read; a stable instance between reads. */
     val contacts: StateFlow<List<Contact>> = state.asStateFlow()
 
-    /** A read has finished (also a failed one) and none is running: what [contacts] holds is the answer. */
+    /**
+     * A read attempt has ended (done, failed, or past the 5 s bound) and none is being waited for: what [contacts] holds
+     * is the answer for now. A late answer after the bound updates [contacts] without changing this.
+     */
     val ready: StateFlow<Boolean> = readyState.asStateFlow()
 
     val granted: Boolean
@@ -97,8 +101,10 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
             } catch (t: Throwable) {
                 Log.w(TAG, "contacts read failed: ${t.javaClass.name}")
             } finally {
-                // Timed out: done for this attempt, but the next focus may try again.
-                loadedAtMs.set(if (timedOut) 0L else SystemClock.elapsedRealtime())
+                // Timed out with the provider call still out: done for this attempt, the next focus may try again once
+                // it returned. Its late answer stamps the time itself (readAndPublish), so a provider that is always
+                // slower than the bound is read at most every 10 minutes, not at every focus.
+                loadedAtMs.set(if (timedOut && inFlight.get()) 0L else SystemClock.elapsedRealtime())
                 loading.set(false)
                 readyState.value = true
             }
@@ -115,6 +121,7 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
         } catch (t: Throwable) {
             Log.w(TAG, "contacts read failed: ${t.javaClass.name}")
         } finally {
+            loadedAtMs.set(SystemClock.elapsedRealtime())
             inFlight.set(false)
         }
     }

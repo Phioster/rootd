@@ -21,7 +21,7 @@ val COMMANDS: List<CommandSpec> = listOf(
     CommandSpec(CommandId.SHOT, "shot", ArgKind.NONE, "", "screenshot"),
     CommandSpec(CommandId.TIMER, "timer", ArgKind.MINUTES, "5", "minutes"),
     CommandSpec(CommandId.ALARM, "alarm", ArgKind.TIME, "7:30", "time"),
-    CommandSpec(CommandId.CALL, "call", ArgKind.CONTACT, "name", "contact"),
+    CommandSpec(CommandId.CALL, "call", ArgKind.CONTACT, "name", "contact, dial pad"),
     CommandSpec(CommandId.MAPS, "maps", ArgKind.TEXT, "place", "place"),
     CommandSpec(CommandId.YT, "yt", ArgKind.TEXT, "query", "youtube morphe"),
     CommandSpec(CommandId.SP, "sp", ArgKind.TEXT, "query", "spotify"),

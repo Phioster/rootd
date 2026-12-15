@@ -213,6 +213,8 @@ class CommandPanelTest {
         "Strauß",
         "Dr: Who",
         "0800 123",                                                              // only number characters
+        "İlker Öz",                                                              // dotted capital I
+        "Mina",                                                                  // differs from "Mi<ZWNJ>na" above only in a dropped character
     )
 
     private fun hostileContacts(): List<Contact> =
@@ -228,7 +230,15 @@ class CommandPanelTest {
                 val q = ":call " + String(cps, 0, k)
                 val p = commandPanel(q, list, contactsGranted = true) as? CommandPanel.Calls ?: continue
                 val top = p.hits.firstOrNull() ?: continue
-                when (val first = commandSubmit(p)) {
+                val first = commandSubmit(p)
+                // A name made of number characters fills a number, and a typed number is dialled as typed (round 3).
+                val filledArg = ((first as? PromptCommand.Step)?.step as? CommandStep.Fill)?.text?.removePrefix(":call ")
+                if (filledArg != null && dialable(filledArg) != null) {
+                    val again = commandSubmit(commandPanel(":call $filledArg", list, contactsGranted = true)!!)
+                    assertEquals(q, PromptCommand.Step(CommandStep.Run(CommandId.CALL, filledArg)), again)
+                    continue
+                }
+                when (first) {
                     is PromptCommand.Call -> assertEquals(q, top, first.hit)
                     is PromptCommand.Step -> {
                         val fill = first.step as? CommandStep.Fill ?: throw AssertionError("$q -> $first")
@@ -250,15 +260,52 @@ class CommandPanelTest {
         assertEquals(PromptCommand.Call(CallHit(anna, anna.numbers[0], direct = true)), commandSubmit(commandPanel(fill.text, list, true)!!))
     }
 
-    @Test fun aWrittenOutNumberNameCallsTheStoredNumberNotTheTypedText() {
+    // Fix round 3: a typed number is always dialled exactly as typed, whatever the contacts are called.
+    @Test fun aTypedNumberAlwaysDialsTheTypedText() {
+        val named110 = Contact("110", listOf(PhoneNumber("0171 999", "mobile")))
+        val nameless = Contact("0231 555", listOf(PhoneNumber("0170 1", "mobile"), PhoneNumber("0231 555", "home")))
+        val list = listOf(named110, nameless)
+        for ((q, n) in listOf(":call 110" to "110", ":call 0231 555" to "0231 555", ":call 0800 123" to "0800 123")) {
+            val want = PromptCommand.Step(CommandStep.Run(CommandId.CALL, n))
+            assertEquals(q, want, submit(q, list = list))
+            assertEquals(q, want, submit(q, granted = false, list = list))
+            assertEquals(q, want, commandSubmit(commandPanel(q, list, contactsGranted = true, contactsReady = false)!!))
+            assertEquals(q, want, submit(q, list = emptyList()))
+            assertTrue(q, commandPanel(q, list, contactsGranted = true) is CommandPanel.Commands)
+        }
+    }
+
+    @Test fun namesThatDifferOnlyInADroppedCharacter() {
         val list = hostileContacts()
-        val c = list.first { it.name == "0800 123" }
-        assertEquals(PromptCommand.Call(CallHit(c, c.numbers[0], direct = true)), submit(":call 0800 123", list = list))
-        // A number that is no contact's full name dials the typed number.
-        assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.CALL, "0800 1234")), submit(":call 0800 1234", list = list))
-        assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.CALL, "0800")), submit(":call 0800", list = list))
-        // Without the permission, or before the read, a number is a number.
-        assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.CALL, "0800 123")), submit(":call 0800 123", granted = false, list = list))
-        assertTrue(commandPanel(":call 0800 123", list, contactsGranted = true, contactsReady = false) is CommandPanel.Commands)
+        val p = commandPanel(":call mina", list, contactsGranted = true) as CommandPanel.Calls
+        val minas = p.hits.filter { callNameKey(it.contact.name) == "mina" }
+        assertEquals(2, minas.size)
+        assertEquals(PromptCommand.Call(p.hits[0]), commandSubmit(p))   // Enter: the top row
+        for (h in minas) assertEquals(PromptCommand.Call(h), contactRowTap(h)) // each reachable by tap
+    }
+
+    @Test fun aNameWithAnEmptyKeyIsNeverShownOrDialled() {
+        val ghost = Contact("‍", listOf(PhoneNumber("0170 7", "mobile")))
+        val list = hostileContacts() + ghost
+        for (q in listOf("a", "m", "z", "0", "‍", "", " ")) {
+            val p = commandPanel(":call $q", list, contactsGranted = true)
+            if (p is CommandPanel.Calls) assertTrue(q, p.hits.none { it.contact == ghost })
+            val c = p?.let { commandSubmit(it) }
+            if (c is PromptCommand.Call) assertTrue(q, c.hit.contact != ghost)
+        }
+    }
+
+    // ---- owner's decision 2026-12-15: a typed number only opens the dial pad ----
+
+    @Test fun aTypedNumberOnlyOpensTheDialPadWithExactlyThatText() {
+        val named110 = Contact("110", listOf(PhoneNumber("0171 999", "mobile")))
+        for (n in listOf("110", "017", "0171 1234567", "*100#")) {
+            for (list in listOf(listOf(named110, mama), emptyList())) for (granted in listOf(true, false)) for (ready in listOf(true, false)) {
+                val c = commandSubmit(commandPanel(":call $n", list, granted, ready)!!)
+                assertEquals("$n $granted $ready", PromptCommand.Step(CommandStep.Run(CommandId.CALL, n)), c)
+            }
+            assertEquals(n, TypedCall.OpenDialer(n), typedCall(n))
+        }
+        assertEquals(TypedCall.NoContact("no contact: zoe"), typedCall("zoe"))
     }
 }

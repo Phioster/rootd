@@ -24,7 +24,7 @@ class CommandsTest {
 
     @Test fun tableHintsAreTheSpecTexts() {
         assertEquals(
-            listOf("open switch", "off + on", "bluetooth", "flashlight", "screen off", "screenshot", "minutes", "time", "contact", "place", "youtube morphe", "spotify", "web search", "sessions", "news page", "rootd settings", "power menu", "test: crash fallback", "test: crash loop"),
+            listOf("open switch", "off + on", "bluetooth", "flashlight", "screen off", "screenshot", "minutes", "time", "contact, dial pad", "place", "youtube morphe", "spotify", "web search", "sessions", "news page", "rootd settings", "power menu", "test: crash fallback", "test: crash loop"),
             COMMANDS.map { it.hint },
         )
     }

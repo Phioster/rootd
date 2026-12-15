@@ -632,7 +632,7 @@ Dauert etwa 25 Minuten.
 
 Vorher einmal in Termux: `bash ~/rootd/termux/install.sh` (legt `rootd-sys` neben `rootd-claude`; meldet `fehlt: termux-wifi-enable`, falls Termux:API fehlt).
 
-Achtung: die `:call`-Prüfungen rufen wirklich an (eine eigene Zweitnummer oder Mailbox nehmen, gleich auflegen); `:wifi restart` (ausgeschrieben, Enter) trennt kurz das WLAN (nichts laden, kein WLAN-Anruf). `:r` und `:call ma` schreiben nur ins Feld; erst das zweite Enter handelt.
+Achtung: `:call` mit einem Kontaktnamen ruft wirklich an (einen Kontakt mit der eigenen Zweitnummer oder Mailbox nehmen, gleich auflegen); eine getippte Nummer öffnet nur die Wähltaste und wählt nie; `:wifi restart` (ausgeschrieben, Enter) trennt kurz das WLAN (nichts laden, kein WLAN-Anruf). `:r` und `:call ma` schreiben nur ins Feld; erst das zweite Enter handelt.
 
 Die Tabelle der Befehle, in ihrer Reihenfolge (die Berechtigungs-Prüfungen für `:call` stehen davor, weil sie nach dem Erlauben nicht mehr gehen):
 - [ ] `:wifi` + Enter: Androids WLAN-Feld geht auf (unten am Bildschirm), die Zeile ist leer und die Tastatur zu.
@@ -645,13 +645,14 @@ Die Tabelle der Befehle, in ihrer Reihenfolge (die Berechtigungs-Prüfungen für
 - [ ] `:shot` + Enter: die Zeile leert sich, die Tastatur geht zu, dann macht Android ein Bildschirmfoto. Auf dem Bild sind weder Tastatur noch getippter Text.
 - [ ] `:timer 5` + Enter: unten `timer: 5 min` (normale Schrift); in der Uhr-App läuft ein Timer über 5 Minuten, ohne dass die Uhr-App sich öffnet. `:timer 0` + Enter: rot `usage: :timer 1-1440` über der Liste, der Text bleibt im Feld.
 - [ ] `:alarm 7:30` + Enter: unten `alarm: 07:30`; in der Uhr-App steht ein Wecker auf 7:30. `:alarm 730`, `:alarm 07.30` und `:alarm 7` (= 7:00) gehen genauso. `:alarm 25` + Enter: rot `usage: :alarm 7:30`, der Text bleibt.
-- [ ] Ohne Kontakte-Berechtigung zeigt die normale Suche keine Kontakte und keinen Hinweis; `:call 0231…` mit Nummer geht trotzdem.
+- [ ] Ohne Kontakte-Berechtigung zeigt die normale Suche keine Kontakte und keinen Hinweis; `:call 0231…` mit Nummer öffnet trotzdem die Wähltaste mit dieser Nummer.
 - [ ] Noch ohne Kontakte-Berechtigung: `:call ma` zeigt nur die Zeile `allow contacts`. Tipp darauf → Androids Frage → „Nicht zulassen“: die Zeile `allow contacts` bleibt.
 - [ ] Noch einmal Tipp auf `allow contacts` → „Nicht zulassen“: rot über der Zeile `allow contacts` steht `contacts denied: tap again for settings` (das Feld behält `:call ma`). Der nächste Tipp öffnet RootDs Seite in den Android-Einstellungen; dort Kontakte erlauben und zurück: die Kontakte stehen sofort da, und `ma` in der normalen Suche zeigt jetzt auch Kontakte mit `call` rechts.
 - [ ] Gleich nach dem Erlauben (oder nach einem Neustart von RootD) `:call ma`: kurz kann blass `loading contacts` stehen (nicht antippbar), dann kommen die Kontakte. Enter in diesem Moment tut nichts (kein Anruf, keine Zeile).
-- [ ] Erster Anruf über `:call` (mit der Zweitnummer): Android fragt nach der Anruf-Berechtigung; „Nicht zulassen“ → statt eines Anrufs öffnet sich die Telefon-App mit der Nummer; man drückt dort selbst (oder nicht).
-- [ ] Danach noch einmal `:call` mit der Zweitnummer: Android fragt wieder; nach „Zulassen“ geht der Anruf sofort hinaus, ohne zweites Tippen.
-- [ ] `:call ma` zeigt die passenden Kontakte, rechts `mobile`, `home`, `work` oder `other`. Enter schreibt nur `:call Mama` (den ganzen Namen des obersten Kontakts) ins Feld, die Tastatur bleibt offen; das zweite Enter (nach einer kurzen Pause) ruft an. Ein Tipp auf eine Kontaktzeile ruft sofort genau diese Nummer an. `:call 0231…` (eine Nummer) + Enter wählt diese Nummer sofort.
+- [ ] Erster Anruf über `:call` (Kontakt mit der Zweitnummer, per Namen): Android fragt nach der Anruf-Berechtigung; „Nicht zulassen“ → statt eines Anrufs öffnet sich die Telefon-App mit der Nummer; man drückt dort selbst (oder nicht).
+- [ ] Danach noch einmal `:call` mit diesem Kontakt: Android fragt wieder; nach „Zulassen“ geht der Anruf sofort hinaus, ohne zweites Tippen.
+- [ ] `:call ma` zeigt die passenden Kontakte, rechts `mobile`, `home`, `work` oder `other`. Enter schreibt nur `:call Mama` (den ganzen Namen des obersten Kontakts) ins Feld, die Tastatur bleibt offen; das zweite Enter (nach einer kurzen Pause) ruft an. Ein Tipp auf eine Kontaktzeile ruft sofort genau diese Nummer an.
+- [ ] `:call` + eine Nummer + Enter öffnet die Wähltaste mit genau dieser Nummer und wählt nicht (auch `:call 017`, `:call *100#`; ohne Anruf-Berechtigung, und auch wenn ein Kontakt so heißt). Die Zeile ist danach leer und zu.
 - [ ] `:call zzz` (kein solcher Kontakt) + Enter: unten rot `no contact: zzz`, niemand wird angerufen.
 - [ ] Ein Kontakt mit Emoji oder Flagge im Namen (z. B. „Anna 👩‍💻“; sonst kurz so einen anlegen): `:call an` + Enter schreibt den ganzen Namen ins Feld, das zweite Enter ruft genau diesen Kontakt an (nie `no contact`).
 - [ ] `:maps dortmund hbf` + Enter: die Karten-App zeigt die Suche.

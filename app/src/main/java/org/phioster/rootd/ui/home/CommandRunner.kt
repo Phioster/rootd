@@ -40,7 +40,8 @@ import org.phioster.rootd.core.CommandId
 import org.phioster.rootd.core.Contact
 import org.phioster.rootd.core.TermuxOutcome
 import org.phioster.rootd.core.alarmLine
-import org.phioster.rootd.core.dialable
+import org.phioster.rootd.core.TypedCall
+import org.phioster.rootd.core.typedCall
 import org.phioster.rootd.core.parseAlarmTime
 import org.phioster.rootd.core.parseTimerMinutes
 import org.phioster.rootd.core.wifiRestartLine
@@ -88,7 +89,11 @@ internal class CommandRunner(
                 CommandId.POWER -> power()
                 CommandId.TIMER -> timer(arg)
                 CommandId.ALARM -> alarm(arg)
-                CommandId.CALL -> dialable(arg)?.let { call(it) } ?: say("no contact: $arg", false)
+                // Typed text never dials: a number only opens the dial pad with exactly it (owner's decision 2026-12-15).
+                CommandId.CALL -> when (val t = typedCall(arg)) {
+                    is TypedCall.OpenDialer -> dial(t.number)
+                    is TypedCall.NoContact -> say(t.line, false)
+                }
                 CommandId.MAPS -> maps(arg)
                 CommandId.YT -> firstThatStarts(youtubeForms(arg), "nothing opens youtube")
                 CommandId.SP -> firstThatStarts(spotifyForms(arg), "nothing opens spotify")
@@ -106,10 +111,10 @@ internal class CommandRunner(
         }
     }
 
-    /** A contact chosen behind `:call`: dialled directly, like a typed number. */
+    /** A contact chosen behind `:call` (its written-out name + Enter, or a tap on its row): dialled directly. */
     fun directCall(hit: CallHit) {
         try {
-            call(hit.number.number)
+            callContact(hit.number.number)
         } catch (t: Throwable) {
             Log.w(TAG, "call failed: ${t.javaClass.name}")
         }
@@ -283,8 +288,11 @@ internal class CommandRunner(
     private fun callGranted() =
         context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
 
-    /** `:call`: dials directly with CALL_PHONE; without it Android is asked first ([callAnswered]), never a dead end. */
-    private fun call(number: String) {
+    /**
+     * A chosen contact's stored number (the only way to [Intent.ACTION_CALL]): dials directly with CALL_PHONE; without it
+     * Android is asked first ([callAnswered]), never a dead end. Typed digits never get here.
+     */
+    private fun callContact(number: String) {
         if (callGranted()) startCall(number)
         else if (!requestCall(number)) dial(number)
     }
