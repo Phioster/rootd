@@ -94,7 +94,9 @@ internal fun ClaudeRow(
             modifier = Modifier.weight(1f),
         )
         if (showActions) {
-            Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // 8 dp before the first button and between the buttons, as in the app's other button rows; the
+            // buttons keep their full width and the 48 dp height, the title takes what is left (one line, …).
+            Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TerminalButton("terminal", onTerminal, Modifier.heightIn(min = ClaudeRowHeight))
                 if (canStop) TerminalButton("stop", onStop, Modifier.heightIn(min = ClaudeRowHeight))
                 TerminalButton(if (pinned) "unpin" else "pin", onPin, Modifier.heightIn(min = ClaudeRowHeight))
