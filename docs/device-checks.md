@@ -434,7 +434,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 
 **Liste und Artikel**
 
-- [ ] Jede Meldung zeigt in einer gedimmten Zeile links die Quelle und rechts das Alter, darunter die Schlagzeile mit höchstens 3 Zeilen. Zwischen den Meldungen sind 8 dp Abstand, die Seitenränder sind dieselben wie bei den Statuskacheln.
+- [ ] Jede Meldung zeigt in einer gedimmten Zeile links die Quelle und rechts das Alter, darunter die Schlagzeile: lange Überschriften stehen ganz da (bis sechs Zeilen), das Bild bleibt oben rechts. Zwischen den Meldungen sind 8 dp Abstand, die Seitenränder sind dieselben wie bei den Statuskacheln.
 - [ ] 20-mal mit schrägem Daumen scrollen, langsam und schnell, auch schräg nach rechts oben oder rechts unten: die Liste folgt jedes Mal.
 - [ ] Ein Tipp auf eine Meldung öffnet den Artikel im Browser. Zurück im Browser führt wieder auf die Nachrichtenseite an dieselbe Stelle der Liste, auch nach mehreren Minuten Lesen. Ein schneller Doppeltipp öffnet den Artikel nur einmal.
 - [ ] Einen Artikel öffnen und im Browser Home drücken: Seite 1 steht sofort da; man sieht die Nachrichtenseite nicht erst hinausgleiten.

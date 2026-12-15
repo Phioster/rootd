@@ -32,7 +32,8 @@ internal val NewsHeroHeight = 160.dp
 private val RowPadding = 12.dp
 
 /**
- * One headline (spec 7.15, variant B): source and [age] on one dim line, the title in up to 3 lines, in a
+ * One headline (spec 7.15, variant B): source and [age] on one dim line, the title in full (up to 6 lines; the
+ * ellipsis only guards against an absurd title), in a
  * [Term.Panel] panel without a border (mockup B). [kind] decides where a picture goes: [NewsRowKind.HERO] full width above the text,
  * [NewsRowKind.THUMB] square on the right (the age then follows the source), [NewsRowKind.TEXT] none (the age
  * on the right). [image] fills the picture slot; it is only called for the first two kinds.
@@ -56,6 +57,7 @@ internal fun NewsRow(
         if (kind == NewsRowKind.HERO) {
             Box(Modifier.fillMaxWidth().height(NewsHeroHeight)) { image() }
         }
+        // Top-aligned: a thumbnail stays at the top right however tall the title makes the row.
         Row(Modifier.fillMaxWidth().padding(RowPadding), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth()) {
@@ -74,7 +76,7 @@ internal fun NewsRow(
                     item.title,
                     color = Term.Ink,
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 3,
+                    maxLines = 6,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
