@@ -32,6 +32,7 @@ import org.phioster.rootd.data.NewsRepository
 import org.phioster.rootd.data.SettingsStore
 import org.phioster.rootd.data.ShortcutRepository
 import org.phioster.rootd.data.StatusSource
+import org.phioster.rootd.data.TargetOpener
 import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.data.TermuxResults
 import org.phioster.rootd.data.WeatherRepository
@@ -89,6 +90,12 @@ class RootdApp : Application() {
             paused = { picturesPaused.value },
         )
     }
+
+    /**
+     * Opens own targets and shortcuts and holds the read grants on picked files and folders: created by the
+     * owner's action only (the settings section, a hit or tile tap), never at start.
+     */
+    val targetOpener by lazy { TargetOpener(this, shortcutRepository) }
 
     /** The news pictures' visits, misses and last row results: for the process; pure memory, loads nothing. */
     val newsVisits = PictureVisits()

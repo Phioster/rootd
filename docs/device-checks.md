@@ -571,3 +571,26 @@ Nur ein Test vor dem Bau: RootD nimmt dabei nichts an und speichert nichts. Nur 
 - [ ] Den Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `:sc` → `not the home app`. Danach RootD wieder als Start-App einstellen.
 - [ ] RootD wieder als Start-App setzen, `:sc` noch einmal: die Zahl ist wieder da.
 - [ ] Nach `:crash` (sicherer Start): in Chrome noch einmal „Zum Startbildschirm hinzufügen“ mit einer neuen Seite → `added: <name>` wie sonst; die App, in der man ist, bleibt vorn.
+
+### Eigene Ziele
+
+Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der Eingabezeile kommen erst mit dem nächsten Schritt: `[tile]` merkt sich die Kachel nur, oben in der Kachelreihe bleibt dafür vorerst eine leere Lücke.
+
+- [ ] `settings → shortcuts` öffnen ohne Einträge: blass `nothing yet: long press a hit, or add below`, darunter `[+ link] [+ file] [+ folder]`. Die Tastatur geht nicht von selbst auf.
+- [ ] `[+ link]` klappt `name`, `link` mit `[paste]` daneben und `[add]` auf; ein zweiter Tipp auf `[+ link]` klappt es ohne Hinzufügen wieder zu; Zurück auch.
+- [ ] `[+ link]` mit `bahn.de` und Namen `fahrplan` → `[add]`: das Formular klappt zu, die Zeile `fahrplan` steht in der Liste, darunter blass `link`.
+- [ ] Dieselbe Adresse noch einmal (anderer Name) → im Formular `already there`, der Text bleibt stehen.
+- [ ] `javascript:alert(1)` als Link → `this kind of link is not allowed`; `a b.de` → `links cannot contain spaces`; leerer Name → `name and link needed`.
+- [ ] Eine Adresse kopieren, `[+ link]` → `[paste]`: die Adresse steht im Feld `link`. (Android zeigt dabei kurz seine eigene Meldung zum Einfügen; das ist richtig so.)
+- [ ] `[+ file]` → ein Video wählen: die Zeile erscheint mit dem Dateinamen ohne Endung, darunter blass `file`; darunter ist das Feld mit dem Namen aufgeklappt, der Name markiert, die Tastatur offen. Enter lässt den Namen stehen und klappt zu.
+- [ ] `[+ file]` und in der Auswahl Zurück: nichts ändert sich.
+- [ ] `[+ folder]` → einen Unterordner wählen und „Zugriff erlauben“: Zeile mit dem Ordnernamen, darunter `folder`, Namensfeld wie bei der Datei. Den Download-Ordner selbst (und die oberste Ebene des Speichers) bietet Android nicht zur Auswahl an – das ist erwartet; ein Unterordner von Download geht.
+- [ ] Dieselbe Datei noch einmal mit `[+ file]` wählen → unter den Knöpfen `already there`.
+- [ ] `[name]` an einer Zeile: ein Feld mit dem jetzigen Namen klappt auf (Tastatur erst nach Tipp ins Feld); neuen Namen tippen, Enter → die Zeile heißt so, das Feld ist zu. Noch einmal `[name]`, dann Zurück: das Feld klappt zu, der Name bleibt.
+- [ ] `[tile]` an einer Zeile: der Knopf ist danach gefüllt (Akzentfarbe); oben in der Kachelreihe erscheint vorerst nur eine leere Lücke (die echte Kachel kommt im nächsten Schritt). Noch ein Tipp: wieder leer. Bei sechs belegten Ziel-Kacheln sagt ein siebter Tipp `tiles full (6)`.
+- [ ] `[remove]` nimmt die Zeile sofort weg, ohne Rückfrage.
+- [ ] Auf schmalem Bildschirm oder mit großer Schrift (Android → Anzeige → Schriftgröße) und einem langen Namen: die Knöpfe rutschen unter den Namen, nichts scrollt seitlich.
+- [ ] Die gewählte Datei in der Dateien-App umbenennen oder löschen, Einstellungen schließen und `shortcuts` neu öffnen → an der Zeile steht ` · gone` oder ` · no access`.
+- [ ] Mit einem Ordner aus einem Cloud-Speicher (falls vorhanden): der Bereich öffnet sich trotzdem sofort; ein Zustand erscheint höchstens nach ein paar Sekunden.
+- [ ] Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `settings → shortcuts`: oben `not the home app: app shortcuts are off` mit `[set as home]`; der Knopf führt zur Auswahl der Start-App, danach ist die Zeile weg.
+- [ ] Hinweis für später (Öffnen eines Ordners, nächster Schritt): in der Dateien-App geht Zurück erst die Ordner hinauf, bevor es zu RootD zurückkommt; Home kommt sofort zurück. Das ist das Verhalten der Dateien-App, kein Fehler.

@@ -184,6 +184,14 @@ fun targetTag(t: Target): String = when (t.kind) {
     TargetKind.FOLDER -> "folder"
 }
 
+/** The dim line under a row of settings → shortcuts: [targetTag], and what is wrong with the entry itself. */
+fun targetRowTag(t: Target, state: OpenResult?): String = targetTag(t) + when (state) {
+    OpenResult.GONE -> " · gone"
+    OpenResult.APP_MISSING -> " · app missing"
+    OpenResult.NO_ACCESS -> " · no access"
+    else -> ""
+}
+
 /** The small label above a target tile. */
 fun targetTileLabel(t: Target): String = when (t.kind) {
     TargetKind.SHORTCUT -> t.source.ifEmpty { "shortcut" }

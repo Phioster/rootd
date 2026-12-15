@@ -503,4 +503,17 @@ class TargetsTest {
         assertEquals(NewTarget.Refused("links cannot contain spaces"), newLink("x", "a.org/\nb", emptyList()))
         assertEquals(NewTarget.Refused("this kind of link is not allowed"), newLink("x", "file:///x", emptyList()))
     }
+
+    @Test fun rowTagNamesWhatIsWrong() {
+        assertEquals("whatsapp chat", targetRowTag(shortcut(), null))
+        assertEquals("whatsapp chat", targetRowTag(shortcut(), OpenResult.OK))
+        assertEquals("whatsapp chat · gone", targetRowTag(shortcut(), OpenResult.GONE))
+        assertEquals("whatsapp chat · app missing", targetRowTag(shortcut(), OpenResult.APP_MISSING))
+        assertEquals("file · no access", targetRowTag(file(), OpenResult.NO_ACCESS))
+        assertEquals("folder · gone", targetRowTag(folder(), OpenResult.GONE))
+        assertEquals("link", targetRowTag(link(), null))
+        // The home line says it once above the list; the rest is no state of the entry itself.
+        for (r in listOf(OpenResult.NOT_HOME, OpenResult.NO_APP, OpenResult.LOCKED, OpenResult.FAILED))
+            assertEquals(r.name, "whatsapp chat", targetRowTag(shortcut(), r))
+    }
 }

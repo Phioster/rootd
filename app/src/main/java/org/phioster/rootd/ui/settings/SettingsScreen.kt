@@ -228,7 +228,7 @@ fun SettingsScreen(
                                 SettingsSection.THEME -> ThemeSection(settings, onChange)
                                 SettingsSection.TILES -> TilesSection(settings, onChange)
                                 SettingsSection.DOCK -> DockSection(settings, ::nameOf, onChange)
-                                SettingsSection.SHORTCUTS -> Unit // content comes with task 7
+                                SettingsSection.SHORTCUTS -> ShortcutsSection(settings, onChange, homeRole)
                                 SettingsSection.DRAWER -> DrawerSection(settings, ::nameOf, onChange)
                                 SettingsSection.HOME -> HomeSection(
                                     settings = settings,

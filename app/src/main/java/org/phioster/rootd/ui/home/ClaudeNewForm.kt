@@ -24,12 +24,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.phioster.rootd.core.ClaudeCreatePress
@@ -137,31 +139,65 @@ internal fun FormField(
     readOnly: Boolean,
     keyboardOptions: KeyboardOptions,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    modifier: Modifier = Modifier,
 ) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         readOnly = readOnly,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = ClaudeRowHeight)
-            .border(1.dp, if (danger) Term.Danger else Term.InkFaint, RectangleShape),
+        modifier = formFieldModifier(if (danger) Term.Danger else Term.InkFaint).then(modifier),
         singleLine = lines == 1,
         maxLines = lines,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Term.Ink),
         cursorBrush = SolidColor(Term.Ink),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        decorationBox = { inner ->
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = ClaudeRowHeight).padding(horizontal = 10.dp, vertical = 12.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty()) Placeholder(placeholder, if (danger) Term.Danger else null)
-                inner()
-            }
-        },
+        decorationBox = { inner -> FormFieldBox(value.isEmpty(), placeholder, danger, inner) },
     )
+}
+
+/** The same field holding a selection (a pre-filled name marked as a whole). */
+@Composable
+internal fun FormField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    placeholder: String,
+    lines: Int,
+    danger: Boolean,
+    readOnly: Boolean,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    modifier: Modifier = Modifier,
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        readOnly = readOnly,
+        modifier = formFieldModifier(if (danger) Term.Danger else Term.InkFaint).then(modifier),
+        singleLine = lines == 1,
+        maxLines = lines,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Term.Ink),
+        cursorBrush = SolidColor(Term.Ink),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        decorationBox = { inner -> FormFieldBox(value.text.isEmpty(), placeholder, danger, inner) },
+    )
+}
+
+private fun formFieldModifier(border: Color): Modifier = Modifier
+    .fillMaxWidth()
+    .heightIn(min = ClaudeRowHeight)
+    .border(1.dp, border, RectangleShape)
+
+@Composable
+private fun FormFieldBox(empty: Boolean, placeholder: String, danger: Boolean, inner: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = ClaudeRowHeight).padding(horizontal = 10.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (empty) Placeholder(placeholder, if (danger) Term.Danger else null)
+        inner()
+    }
 }
 
 @Composable
