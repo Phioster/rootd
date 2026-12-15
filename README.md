@@ -28,6 +28,8 @@ offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.4.0`.
 - Ein Tipp auf eine Meldung öffnet den Artikel im Standard-Browser. Dieselbe Meldung aus zwei Quellen (gleicher
   Link oder gleiche Schlagzeile, etwa Ruhr Nachrichten und Hellweger Anzeiger) steht nur einmal da. Viele
   Artikel von Ruhr Nachrichten und Hellweger Anzeiger liegen hinter einer Bezahlschranke
+- `hide ads` (in `settings → news`, an ab Werk) blendet Meldungen aus, die der Herausgeber in der Schlagzeile als
+  Werbung kennzeichnet (etwa `Anzeige:`); Werbung ohne solche Kennzeichnung erkennt es nicht
 
 **Quellen nach Thema** (alle einzeln abschaltbar):
 

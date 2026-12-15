@@ -288,10 +288,32 @@ fun mergeNews(old: List<NewsItem>, fresh: Map<String, List<NewsItem>>, sources: 
  * has any more (see [newsTopics]), shows every item; an existing topic shows only its items, so an empty list
  * means "nothing in this topic right now".
  */
-fun newsShown(items: List<NewsItem>, topic: String, sources: List<NewsSource>, nowMs: Long): List<NewsItem> {
+fun newsShown(items: List<NewsItem>, topic: String, sources: List<NewsSource>, nowMs: Long, hideAds: Boolean = false): List<NewsItem> {
     val strict = topic != "all" && topic in newsTopics(sources)
-    return items.filter { (!strict || it.topic == topic) && nowMs - it.publishedMs <= NEWS_MAX_AGE_MS }
+    return items.filter {
+        (!strict || it.topic == topic) && nowMs - it.publishedMs <= NEWS_MAX_AGE_MS && !(hideAds && isHiddenAd(it))
+    }
 }
+
+/**
+ * How publishers mark advertising at the start of a title (`hide ads`, 0.4.1), compared in lowercase after
+ * trimming. A marker is the word with its punctuation, so `Anzeigetafel`, `Anzeigen gegen …` or `Anzeige
+ * erstattet` are no ads.
+ */
+val NEWS_AD_MARKERS: List<String> = listOf(
+    "anzeige:", "anzeige |", "anzeige -", "anzeige –", "[anzeige]", "(anzeige)",
+    "werbung:", "[werbung]", "sponsored:", "[sponsored]", "sponsored post", "gesponsert:",
+    "advertorial", "promoted:", "[ad]", "partnerinhalt",
+)
+
+/** The title starts with one of [NEWS_AD_MARKERS] (the feeds' categories are not kept, so the title only). */
+fun isMarkedAd(title: String): Boolean {
+    val t = title.trim().lowercase(java.util.Locale.ROOT)
+    return NEWS_AD_MARKERS.any { t.startsWith(it) }
+}
+
+/** An ad [newsShown] leaves out: marked by its title, except from police sources (there `Anzeige` is a complaint). */
+private fun isHiddenAd(item: NewsItem): Boolean = item.topic != "polizei" && isMarkedAd(item.title)
 
 /** `all`, then each topic with an enabled source: [NEWS_TOPICS] order first, other topics as they appear. */
 fun newsTopics(sources: List<NewsSource>): List<String> {

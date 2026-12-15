@@ -462,6 +462,14 @@ Bekannt: Die Polizei-Feeds haben fast nie Bilder (ohne Standardbild reine Textze
 
 **Nicht in dieser Version:** Stichwort-Suchen, Gelesen-Markierung, Benachrichtigungen, eigener Artikel-Leser, Laden im Hintergrund.
 
+**Werbung ausblenden (0.4.1, Wunsch des Besitzers 2026-12-15) [P]:** Meldungen, deren Schlagzeile mit einer
+Werbe-Kennzeichnung des Herausgebers beginnt (`Anzeige:`, `Anzeige |`, `Anzeige -`, `Anzeige –`, `[Anzeige]`,
+`(Anzeige)`, `Werbung:`, `[Werbung]`, `Sponsored:`, `[Sponsored]`, `Sponsored Post`, `Gesponsert:`,
+`Advertorial`, `Promoted:`, `[Ad]`, `Partnerinhalt`; Groß/klein egal), erscheinen nicht. Gefiltert wird erst
+beim Aufbau der Liste aus dem Speicher, vor der Wahl der großen Meldung oben; die Polizei-Quellen sind
+ausgenommen (dort heißt „Anzeige" Strafanzeige). Schalter `hide ads` in `settings → news`, an ab Werk. Die
+Kategorien der Feeds werden nicht gelesen; Werbung ohne Kennzeichnung im Titel erkennt das nicht.
+
 ### 7.16 Doppeltipp sperrt (Wunsch des Besitzers, 2026-12-15)
 
 Ein Doppeltipp auf eine freie Stelle einer Startseite sperrt das Handy und schaltet das Display aus, so dass Fingerabdruck und Gesichtserkennung danach entsperren (Bedienungshilfe-Dienst „RootD lock“ mit `GLOBAL_ACTION_LOCK_SCREEN`, nicht `lockNow`, das die PIN erzwingt; keine neue Berechtigung). Der Dienst verlangt nichts: keinen Fensterinhalt, keine Gesten, keine Tasten, keine Ereignisse. Er wird nur zum Sperren benutzt, hält keinen Zustand, und RootD hängt nie von ihm ab (sicherer Start und Absturz-Rückfall bleiben unberührt). Gehört wird nur auf der freien Fläche (derselbe Tipp-Erkenner wie der lange Druck, mit denselben Sperren): nicht auf Widgets, Kacheln mit eigener Funktion (die RAM-Kachel hat keine und zählt wie die freie Fläche), Dock und Befehlszeile, nicht im Bearbeiten-Modus, nicht bei offenem Homemenü, `[from dock]`-Feld, Drawer, Einstellungen oder Claude-Bereich, nicht auf der Nachrichtenseite. Keine dieser Sperren darf beim ersten Tipp gelten und auch nicht beim Loslassen des zweiten (ein Tipp im Bearbeiten-Modus kann ihn selbst beenden: dann endet nur der Modus). Scheitert das Sperren, meldet die Befehlszeile `lock failed`. Ist der Dienst nicht eingeschaltet, öffnet der Doppeltipp die Bedienungshilfen von Android, ohne Rückfrage (7.13); danach sperrt der nächste Doppeltipp. Schalter `double tap locks` im Bereich `home` der Einstellungen, an ab Werk; aus heißt: der Doppeltipp tut nichts.

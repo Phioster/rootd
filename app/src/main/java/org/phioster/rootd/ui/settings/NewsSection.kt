@@ -101,6 +101,8 @@ internal fun NewsSection(
     var formOpen by remember { mutableStateOf(false) }
 
     TerminalToggle("news page", settings.newsEnabled, { v -> change { it.copy(newsEnabled = v) } })
+    // Read where the page builds its rows from the cache: a switch shows or hides them at once, nothing is fetched.
+    TerminalToggle("hide ads", settings.newsHideAds, { v -> onChange { it.copy(newsHideAds = v) } })
 
     newsSourceGroups(settings.newsSources).forEach { group ->
         Text(

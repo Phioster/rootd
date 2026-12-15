@@ -89,6 +89,8 @@ fun NewsPage(
     bottomInset: Dp,
     modifier: Modifier = Modifier,
     covered: Boolean = false,
+    /** `hide ads`: items marked as advertising in their title are left out of the rows (and of the hero). */
+    hideAds: Boolean = true,
 ) {
     // The ages and the 3-day cut follow the clock while the page is composed.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -99,10 +101,11 @@ fun NewsPage(
             now = System.currentTimeMillis()
         }
     }
-    val model = remember(state, topic, sources, now) {
+    val model = remember(state, topic, sources, now, hideAds) {
         newsListModel(
             state.items, state.fetchedMs, state.loading, state.offline, state.loaded, topic, sources, now,
             TimeZone.getDefault().getOffset(state.fetchedMs.coerceAtLeast(0L)).toLong(),
+            hideAds,
         )
     }
     val topics = remember(sources) { newsTopics(sources) }

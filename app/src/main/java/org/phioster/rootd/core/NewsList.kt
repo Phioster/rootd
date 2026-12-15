@@ -49,11 +49,13 @@ fun newsListModel(
     sources: List<NewsSource>,
     nowMs: Long,
     zoneOffsetMs: Long,
+    /** `hide ads` ([newsShown]): the rows, the first one (the hero) and the empty lines follow the filtered list. */
+    hideAds: Boolean = false,
 ): NewsListModel {
     // Never empty: before any state `loading…`, loaded but never fetched (and not offline) `pull to load`.
     val header = if (!loaded) "loading…" else newsHeader(loading, offline, fetchedMs, zoneOffsetMs).ifEmpty { "pull to load" }
     val anyEnabled = sources.any { it.enabled }
-    val rows = if (anyEnabled && loaded) newsShown(items, topic, sources, nowMs) else emptyList()
+    val rows = if (anyEnabled && loaded) newsShown(items, topic, sources, nowMs, hideAds) else emptyList()
     val empty = when {
         !anyEnabled -> NewsEmpty("no sources enabled", "settings > news")
         rows.isNotEmpty() -> null

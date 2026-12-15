@@ -212,6 +212,7 @@ fun NewsLayer(
         bottomInset = bottomInset(),
         modifier = Modifier.graphicsLayer { translationX = -(1f - news.motion.shown) * size.width },
         covered = covered,
+        hideAds = settings.newsHideAds,
     )
 }
 
