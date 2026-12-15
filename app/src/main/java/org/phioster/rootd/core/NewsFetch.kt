@@ -188,7 +188,7 @@ fun foldNewsRefresh(
         items = mergeNews(old.items, fresh, sources, nowMs),
         validators = validators,
         logos = logos,
-        seen = rememberSeen(known, fresh, nowMs),
+        seen = rememberSeen(known, fresh, fresh.keys, nowMs),
     )
     return NewsRefresh(cache, offline)
 }
@@ -294,11 +294,14 @@ class NewsRefreshGate {
 
     val running: Boolean @Synchronized get() = isRunning
 
-    /** True when this caller may run; a queued request is taken along by the run that starts. */
-    @Synchronized fun tryStart(): Boolean {
+    /**
+     * True when this caller may run. A [force]d run takes a queued request along; one that is not forced (a page
+     * show, which may find nothing due) leaves it queued, so [finish] still asks for it.
+     */
+    @Synchronized fun tryStart(force: Boolean = true): Boolean {
         if (isRunning) return false
         isRunning = true
-        queued = false
+        if (force) queued = false
         return true
     }
 

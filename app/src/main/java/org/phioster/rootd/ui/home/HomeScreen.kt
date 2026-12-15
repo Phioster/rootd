@@ -125,6 +125,7 @@ fun HomeScreen(
     newsOpen: Boolean = false,
     onNewsOpenChange: (Boolean) -> Unit = {},
     onArticleOpened: () -> Unit = {},
+    newsStopTick: Int = 0,
     safeStart: Boolean = false,
     promptResetTick: Int = 0,
     pageResetTick: Int = 0,
@@ -281,7 +282,7 @@ fun HomeScreen(
     LaunchedEffect(drawerOpen) { motion.settle(drawerOpen) }
 
     // The news layer left of page 1 (spec 7.15; ui/news/NewsLayer.kt); with the page off nothing of it exists.
-    val newsControl = rememberNewsControl(newsOpen, onNewsOpenChange, settings.newsEnabled, promptResetTick)
+    val newsControl = rememberNewsControl(newsOpen, onNewsOpenChange, settings.newsEnabled, promptResetTick, newsStopTick)
     val news = newsControl.motion
 
     // The dock's `[from dock]` panel (the app key), here so that anything else closes it: a tap or swipe
@@ -552,7 +553,7 @@ fun HomeScreen(
             )
             // Over the pages, under the bottom column (the prompt stays usable on it), under every overlay.
             NewsLayer(
-                newsControl, settings, onTopic = { t -> store.update { it.copy(newsTopic = t) } },
+                newsControl, newsOpen, settings, onTopic = { t -> store.update { it.copy(newsTopic = t) } },
                 safeStart = safeStart, resumed = resumed, covered = settingsOpen || claudeOpen,
                 bottomInset = with(density) { bottomColumnPx.toDp() } + 16.dp + 8.dp,
                 // A stop right after an opened article keeps the page (MainActivity): the browser's Back returns.

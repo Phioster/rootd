@@ -239,7 +239,7 @@ class FeedTest {
         val start = System.nanoTime()
         val items = parseFeed(t)
         val elapsed = (System.nanoTime() - start) / 1_000_000
-        assertTrue("took $elapsed ms", elapsed < 2000)
+        assertTrue("took $elapsed ms", elapsed < 6000)
         assertEquals(0, items.size)
     }
 

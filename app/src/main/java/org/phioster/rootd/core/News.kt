@@ -200,13 +200,18 @@ fun knownFirstSeen(cache: NewsCache): Map<String, Long> {
 }
 
 /**
- * The new [NewsCache.seen]: every [fresh] item (also those de-duplication drops later), plus old entries that
- * are at most 3 days old; at most 2000, the newest kept.
+ * The new [NewsCache.seen]: every [fresh] item (also those de-duplication drops later), plus the old entries;
+ * an old entry of a source in [read] (its feed was read in this round) is dropped when it is more than 3 days
+ * old, those of other sources (failed, `304`, switched off) stay, so their undated items are not new when they
+ * come back. At most 2000, the newest kept.
  */
-fun rememberSeen(old: Map<String, Long>, fresh: Map<String, List<NewsItem>>, nowMs: Long): Map<String, Long> {
+fun rememberSeen(old: Map<String, Long>, fresh: Map<String, List<NewsItem>>, read: Set<String>, nowMs: Long): Map<String, Long> {
     val out = LinkedHashMap<String, Long>()
     for (items in fresh.values) for (i in items) if (i.firstSeenMs > 0) out[seenKey(i.sourceId, i.link)] = i.firstSeenMs
-    val rest = old.filter { (k, v) -> k !in out && nowMs - v <= NEWS_MAX_AGE_MS }
+    // A key is "<source id> <link>" (seenKey) and ids hold no blank: the prefix "<id> " names exactly that source.
+    val readPrefixes = read.map { "$it " }
+    fun ofReadSource(k: String) = readPrefixes.any { k.startsWith(it) }
+    val rest = old.filter { (k, v) -> k !in out && (nowMs - v <= NEWS_MAX_AGE_MS || !ofReadSource(k)) }
         .entries.sortedByDescending { it.value }
     for ((k, v) in rest) {
         if (out.size >= MAX_SEEN) break
@@ -248,7 +253,8 @@ fun mergeNews(old: List<NewsItem>, fresh: Map<String, List<NewsItem>>, sources: 
     val oldBySource = old.groupBy { it.sourceId }
     val all = enabled.withIndex().flatMap { (order, s) ->
         val items = fresh[s.id]?.takeIf { it.isNotEmpty() } ?: oldBySource[s.id].orEmpty()
-        items.take(NEWS_PER_SOURCE).mapIndexedNotNull { position, it ->
+        // Sorted here, newest first (stable: equal times keep the given order), so the cap keeps the newest.
+        items.sortedByDescending { it.publishedMs }.take(NEWS_PER_SOURCE).mapIndexedNotNull { position, it ->
             val at = effectiveMs(it.publishedMs, nowMs)
             if (nowMs - at > NEWS_MAX_AGE_MS) null
             else Ranked(it.copy(sourceId = s.id, source = s.name, topic = s.topic), order, position, at)
@@ -328,23 +334,36 @@ fun feedCheck(url: String, body: String?, httpOk: Boolean): FeedCheck = when {
     else -> FeedCheck.OK
 }
 
+/** At most [max] characters of [s], one less when the cut would split a surrogate pair. */
+private fun takeWhole(s: String, max: Int): String {
+    if (s.length <= max) return s
+    val end = if (max > 0 && s[max - 1].isHighSurrogate()) max - 1 else max
+    return s.substring(0, end)
+}
+
 private fun cleanText(raw: String): String {
-    val sb = StringBuilder(raw.length)
-    for (c in raw) sb.append(if (c.isISOControl() || c.isWhitespace()) ' ' else c)
+    val nfc = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
+    val sb = StringBuilder(nfc.length)
+    for (c in nfc) sb.append(if (c.isISOControl() || c.isWhitespace()) ' ' else c)
     return sb.toString().replace(Regex(" +"), " ").trim()
 }
 
 /**
- * A custom source's name and topic as kept: control characters and line breaks as blanks, blanks folded,
- * trimmed; the name at most 40 characters; the topic lowercase, blanks as `-`, only letters, digits and `-`,
- * at most 16 characters. Null when either is empty afterwards. Used by [newSource] and by settings decoding.
+ * A custom source's name and topic as kept: NFC-normalised, control characters and line breaks as blanks, blanks
+ * folded, trimmed; the name at most 40 characters (never half a surrogate pair); the topic lowercase, blanks as
+ * `-`, only letters, digits and `-`, at most 16 characters. Null when either is empty afterwards, or when the
+ * topic is `all` (the topic row's own button). Used by [newSource] and by settings decoding.
  */
 fun cleanSourceLabels(name: String, topic: String): Pair<String, String>? {
-    val n = cleanText(name).take(MAX_NAME).trimEnd()
-    val t = cleanText(topic).lowercase(Locale.ROOT).replace(' ', '-')
-        .filter { it.isLetterOrDigit() || it == '-' }.take(MAX_TOPIC).trim('-')
-    return if (n.isEmpty() || t.isEmpty()) null else n to t
+    val n = takeWhole(cleanText(name), MAX_NAME).trimEnd()
+    val t = cleanSourceTopic(topic)
+    return if (n.isEmpty() || t.isEmpty() || t == "all") null else n to t
 }
+
+/** A topic cleaned as [cleanSourceLabels] keeps it, without refusing anything (may be empty or `all`). */
+fun cleanSourceTopic(topic: String): String =
+    cleanText(topic).lowercase(Locale.ROOT).replace(' ', '-')
+        .filter { it.isLetterOrDigit() || it == '-' }.take(MAX_TOPIC).trim('-')
 
 /** What `[+ feed]` gets back from [newSource]. */
 sealed interface NewSourceResult {
@@ -446,7 +465,7 @@ private fun JSONObject.text(name: String): String? = (opt(name) as? String)?.tak
 
 private fun decodeItem(o: JSONObject): NewsItem? {
     val sourceId = o.text("sourceId")?.takeIf { it.isNotBlank() } ?: return null
-    val title = (o.opt("title") as? String)?.takeIf { it.isNotBlank() }?.take(MAX_TITLE) ?: return null
+    val title = (o.opt("title") as? String)?.takeIf { it.isNotBlank() }?.let { takeWhole(it, MAX_TITLE) } ?: return null
     val link = safeNewsUrl(o.text("link")) ?: return null
     val published = o.long("publishedMs") ?: return null
     return NewsItem(
@@ -501,7 +520,7 @@ fun decodeNewsCache(text: String?): NewsCache {
         validators = runCatching { o.entries("validators", MAX_ENTRIES) { (it as? String)?.takeIf { v -> v.length <= MAX_URL } } }
             .getOrNull().orEmpty(),
         logos = runCatching { o.entries("logos", MAX_ENTRIES) { (it as? JSONObject)?.let(::decodeLogo) } }.getOrNull().orEmpty(),
-        seen = runCatching { o.entries("seen", MAX_SEEN) { (it as? Number)?.toLong() } }.getOrNull().orEmpty(),
+        seen = runCatching { o.entries("seen", MAX_SEEN) { (it as? Number)?.toLong()?.takeIf { v -> v > 0 } } }.getOrNull().orEmpty(),
         offline = runCatching { o.opt("offline") as? Boolean }.getOrNull() ?: false,
     )
 }

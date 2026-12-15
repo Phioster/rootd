@@ -113,10 +113,53 @@ class NewsSwipeTest {
 
     @Test fun shownLayerOwnsSidewaysAndLeavesUpDownToTheList() {
         assertEquals(HomeDragOwner.NEWS, owner(DragAxis.Horizontal, dx = -20f, shown = 1f))
-        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, dx = 20f, shown = 1f))
+        // Fully open, a rightward stroke is left to the list (a slanted scroll keeps working), not swallowed.
+        assertEquals(HomeDragOwner.LIST, owner(DragAxis.Horizontal, dx = 20f, shown = 1f))
         assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, dx = -20f, shown = 1f, newsBlocked = true))
         assertEquals(HomeDragOwner.LIST, owner(DragAxis.Vertical, shown = 1f))
         assertEquals(HomeDragOwner.LIST, owner(DragAxis.Vertical, shown = 0.1f))
+    }
+
+    @Test fun aRightwardStrokeOnTheOpenLayerGoesToTheListOnlyWhenNothingElseHoldsIt() {
+        // Half open, the finger catches the layer as before.
+        assertEquals(HomeDragOwner.NEWS, owner(DragAxis.Horizontal, dx = 20f, shown = 0.5f))
+        // An overlay over the open page (settings, claude panel): nobody's, as before.
+        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, dx = 20f, shown = 1f, newsBlocked = true))
+        // The page switched off while open (it snaps closed): nobody's.
+        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, dx = 20f, shown = 1f, enabled = false))
+    }
+
+    @Test fun thePagerPositionDecidesOnlyTheClosedPull() {
+        // Between pages: a rightward drag turns the pages, exactly as in 0.3.0.
+        assertEquals(HomeDragOwner.PAGER, owner(DragAxis.Horizontal, fraction = 0.2f))
+        assertEquals(HomeDragOwner.PAGER, owner(DragAxis.Horizontal, fraction = -0.01f))
+        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, fraction = 0.2f, pagingBlocked = true))
+        // Open: the pager's position no longer matters.
+        assertEquals(HomeDragOwner.NEWS, owner(DragAxis.Horizontal, dx = -20f, fraction = 0.3f, page = 2, shown = 1f))
+        assertEquals(HomeDragOwner.LIST, owner(DragAxis.Vertical, fraction = 0.3f, shown = 1f))
+    }
+
+    @Test fun theClosedLayerNeverAnswersList() {
+        // Every closed combination keeps 0.3.0's owners: LIST appears only while the layer shows.
+        for (axis in DragAxis.values()) for (dx in listOf(-20f, 20f)) for (enabled in listOf(true, false))
+            for (page in listOf(0, 1)) for (fraction in listOf(0f, 0.3f)) for (edit in listOf(true, false))
+                for (nb in listOf(true, false)) for (pb in listOf(true, false)) {
+                    val o = owner(axis, dx, enabled, page, fraction, edit, nb, pb, shown = 0f)
+                    assertTrue("$axis $dx $enabled $page $fraction $edit $nb $pb -> $o", o != HomeDragOwner.LIST)
+                }
+    }
+
+    @Test fun aStopRightAfterAnOpenedArticleKeepsThePage() {
+        assertTrue(newsKeptOnStop(articleOpenedAtMs = 1_000L, nowMs = 1_500L))
+        assertTrue(newsKeptOnStop(articleOpenedAtMs = 1_000L, nowMs = 1_000L + ARTICLE_STOP_WINDOW_MS))
+    }
+
+    @Test fun anArticleOpenedLongAgoOrNeverKeepsNothing() {
+        // Opened in a split-screen window, RootD never stopped: a stop much later closes the page as usual.
+        assertFalse(newsKeptOnStop(articleOpenedAtMs = 1_000L, nowMs = 1_001L + ARTICLE_STOP_WINDOW_MS))
+        assertFalse(newsKeptOnStop(articleOpenedAtMs = 0L, nowMs = 500L))
+        // The uptime clock never runs back; if it seems to, nothing is kept.
+        assertFalse(newsKeptOnStop(articleOpenedAtMs = 2_000L, nowMs = 1_000L))
     }
 
     @Test fun onlyTheListOwnerIsDeclined() {

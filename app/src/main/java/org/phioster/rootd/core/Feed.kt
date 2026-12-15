@@ -235,7 +235,7 @@ private class FeedScanner(val s: String) {
                 val medium = a["medium"]
                 val type = a["type"]
                 if (medium != null && !medium.equals("image", true)) return   // video, audio, document: never a picture
-                if (type != null && !type.startsWith("image/", true)) return
+                if (type != null && !isImageType(type)) return
                 when {
                     local == "thumbnail" -> d.add(d.thumbs, img)
                     medium != null || type != null || hasPictureExtension(url) -> d.add(d.media, img)
@@ -248,7 +248,7 @@ private class FeedScanner(val s: String) {
             "enclosure" -> {
                 val a = attrs(t)
                 val url = a["url"]
-                if (url != null && a["type"]?.startsWith("image/", true) == true) d.add(d.enclosures, Img(url, a["width"], a["height"]))
+                if (url != null && a["type"]?.let(::isImageType) == true) d.add(d.enclosures, Img(url, a["width"], a["height"]))
             }
             "link" -> {
                 val a = attrs(t)
@@ -256,7 +256,7 @@ private class FeedScanner(val s: String) {
                 val rel = a["rel"]?.trim()?.lowercase()
                 if (href != null) {
                     if ((rel == null || rel == "alternate") && d.link == null) d.link = validLink(href)
-                    else if (rel == "enclosure" && a["type"]?.startsWith("image/", true) == true) d.add(d.enclosures, Img(href, null, null))
+                    else if (rel == "enclosure" && a["type"]?.let(::isImageType) == true) d.add(d.enclosures, Img(href, null, null))
                 }
                 if (!t.selfClosing) {
                     val v = readText(t, itemName)
@@ -351,6 +351,9 @@ private fun dimension(v: String?): Int? {
     while (i < t.length && i < 6 && t[i].isDigit()) { r = r * 10 + (t[i] - '0'); i++ }
     return if (i == 0) null else r
 }
+
+/** A MIME type naming a picture: `image/…`, or the bare `image` some feeds write. */
+private fun isImageType(type: String) = type.startsWith("image/", true) || type.trim().equals("image", true)
 
 private fun isHttp(u: String) = u.startsWith("http://", true) || u.startsWith("https://", true)
 

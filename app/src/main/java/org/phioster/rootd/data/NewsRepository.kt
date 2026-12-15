@@ -13,6 +13,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -71,8 +72,8 @@ import org.phioster.rootd.core.shouldRefreshNews
 
 /**
  * The news page's state (spec 7.15). [loaded] is false until `news.json` was read; [loading] is true while it is
- * read the first time, while a page show decides, and from the launch of a refresh until it ended; [offline]: the last attempt
- * (also one before a restart) got no source to answer, never without an enabled source; [logos]: the remembered logo state per source id, for
+ * read the first time, while a page show decides, and from the launch of a refresh until it ended; [offline]: the last finished
+ * attempt (also one before a restart) got no source to answer, never without an enabled source; [logos]: the remembered logo state per source id, for
  * `fallbackFor` (Task 5).
  */
 data class NewsState(
@@ -111,6 +112,9 @@ class NewsRepository(
             .build()
     }
 
+    /** `[+ feed]`'s client: the same settings, its own dispatcher, so a check never queues behind a refresh's calls. */
+    private val checkClient by lazy { client.newBuilder().dispatcher(Dispatcher()).build() }
+
     // `loading` from the start: the first read of the cache counts, so the page shows no empty state before it.
     private val mutable = MutableStateFlow(NewsState(emptyList(), 0L, loading = true, offline = false, loaded = false))
     private val loadDone = CompletableDeferred<Unit>()
@@ -123,7 +127,8 @@ class NewsRepository(
     private val slots = Semaphore(MAX_PARALLEL)
     /** `[+ feed]`'s check: one at a time, never waiting behind a refresh's slots. */
     private val checkSlot = Semaphore(1)
-    private var cache = EMPTY
+    /** Written under [cacheLock]; volatile so that a page show can read the attempt time without it. */
+    @Volatile private var cache = EMPTY
     /** The enabled sources' keys ([sourceKey]) at the last [sourcesChanged], or [knownAtLoad]; one outside is new. */
     private var enabledBefore: Set<String> = emptySet()
     /** One refresh at a time; a request from [sourcesChanged] during a run is queued and runs after it. */
@@ -140,11 +145,17 @@ class NewsRepository(
 
     /**
      * The page became visible: a refresh when the last attempt is 15 minutes old; on a safe start only the cache.
-     * A page show that is not due takes no gate, so a pull at that moment still runs.
+     * A page show that is not due takes no gate, so a pull at that moment still runs. Once the cache is read the
+     * decision is made at once (no `loading` for a page show that finds nothing due); before, it waits for the read.
      */
     fun pageShown(safeStart: Boolean) {
         state
         if (safeStart) return
+        if (loadDone.isCompleted) {
+            // The refresh checks again under the lock; this read only decides whether to ask.
+            if (shouldRefreshNews(cache.attemptMs, System.currentTimeMillis())) launchRefresh(force = false)
+            return
+        }
         deciding.incrementAndGet()
         updateLoading()
         val job = scope.launch(Dispatchers.Default) {
@@ -225,7 +236,9 @@ class NewsRepository(
     suspend fun check(url: String): FeedCheck {
         val target = feedRequestUrl(url) ?: return FeedCheck.BAD_ADDRESS
         return try {
-            val got = withTimeoutOrNull(BUDGET_MS) { checkSlot.withPermit { download(FeedRequest("check", target, null)) } }
+            val got = withTimeoutOrNull(BUDGET_MS) {
+                checkSlot.withPermit { download(FeedRequest("check", target, null), checkClient) }
+            }
             val body = got as? Download.Body
             withContext(Dispatchers.Default) {
                 val text = body?.let { decodeAndDrop(it) }
@@ -259,10 +272,12 @@ class NewsRepository(
             gate.dropQueued()
             return
         }
-        // While one runs, a request from sourcesChanged stays queued in the gate and runs after it.
-        if (!gate.tryStart()) return
+        // While one runs, a request from sourcesChanged stays queued in the gate and runs after it; a page show
+        // (not forced) that starts first leaves that request queued, so it runs afterwards.
+        if (!gate.tryStart(force)) return
         mutable.update { it.copy(loading = true) }
-        val job = scope.launch(Dispatchers.IO) {
+        // Started only once it is known as [refreshJob] and its completion handler is in place.
+        val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             try {
                 loadDone.await()
                 runRefresh(force)
@@ -283,6 +298,7 @@ class NewsRepository(
                 Log.w(TAG, "refresh end failed", t)
             }
         }
+        job.start()
     }
 
     private suspend fun runRefresh(force: Boolean) {
@@ -365,15 +381,15 @@ class NewsRepository(
         data object Failed : Download
     }
 
-    /** Queued on OkHttp's dispatcher (at most 4 at once); cancelling the coroutine cancels the call. */
-    private suspend fun download(r: FeedRequest): Download {
+    /** Queued on [http]'s dispatcher (the refresh's: at most 4 at once); cancelling the coroutine cancels the call. */
+    private suspend fun download(r: FeedRequest, http: OkHttpClient = client): Download {
         val request = Request.Builder()
             .url(r.url)
             .header("User-Agent", FEED_USER_AGENT)
             .apply { r.conditional?.let { (name, value) -> header(name, value) } }
             .build()
         return suspendCancellableCoroutine { cont ->
-            val call = client.newCall(request)
+            val call = http.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {

@@ -120,7 +120,7 @@ fun feedFormPress(name: String, topic: String, address: String, existing: List<N
     if (checking) return FeedFormPress.Ignore
     val url = feedAddress(address)
     if (name.isBlank() || topic.isBlank() || url.isEmpty()) return FeedFormPress.Refused(FEED_NEEDED)
-    if (cleanSourceLabels(name, topic)?.second == "all") return FeedFormPress.Refused("topic all is taken")
+    if (cleanSourceTopic(topic) == "all") return FeedFormPress.Refused("topic all is taken")
     return when (val r = newSource(name, topic, url, existing)) {
         is NewSourceResult.Added -> FeedFormPress.Check(r.source)
         NewSourceResult.Invalid ->

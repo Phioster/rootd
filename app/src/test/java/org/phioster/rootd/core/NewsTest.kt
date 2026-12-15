@@ -259,7 +259,7 @@ class NewsTest {
         val fresh = mapOf("a" to fromA, "b" to fromB)
         val merged = mergeNews(emptyList(), fresh, listOf(a, b), now - 5 * hour)
         assertEquals(listOf("a"), merged.map { it.sourceId })
-        val cache = NewsCache(now - 5 * hour, now - 5 * hour, merged, emptyMap(), seen = rememberSeen(emptyMap(), fresh, now - 5 * hour))
+        val cache = NewsCache(now - 5 * hour, now - 5 * hour, merged, emptyMap(), seen = rememberSeen(emptyMap(), fresh, fresh.keys, now - 5 * hour))
         val again = toNewsItems(b, listOf(FeedItem(title, "https://b.example/s", 0, null)), now, knownFirstSeen(cache)).single()
         assertEquals(now - 5 * hour, again.publishedMs)
     }
@@ -268,11 +268,11 @@ class NewsTest {
         val a = src("a")
         val fresh = mapOf("a" to listOf(item(a, "kept", "https://a.example/k", now - 10 * day)))
         val old = mapOf("x https://x.example/1" to now - day, "x https://x.example/2" to now - 4 * day)
-        val out = rememberSeen(old, fresh, now)
+        val out = rememberSeen(old, fresh, setOf("a", "x"), now)
         assertEquals(setOf(seenKey("a", "https://a.example/k"), "x https://x.example/1"), out.keys)
         val many = (1..3000).associate { "x $it" to now - it }
-        assertEquals(2000, rememberSeen(many, emptyMap(), now).size)
-        assertTrue("x 1" in rememberSeen(many, emptyMap(), now))
+        assertEquals(2000, rememberSeen(many, emptyMap(), emptySet(), now).size)
+        assertTrue("x 1" in rememberSeen(many, emptyMap(), emptySet(), now))
     }
 
     // --- newsShown, newsTopics ---

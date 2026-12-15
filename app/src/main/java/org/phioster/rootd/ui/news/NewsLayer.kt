@@ -91,9 +91,10 @@ class NewsControl internal constructor(val motion: NewsMotion) {
 
 /**
  * The layer's position for the home screen. [newsOpen] is where it is going: a change from outside (`:news`,
- * Back, Home, a stop) settles it there; the pulls on the home screen and on the layer move it. A Home press
- * ([promptResetTick]) also brings it to [newsOpen] whatever a gesture left it at. With the page off
- * ([enabled] false) it is closed at once.
+ * Back, Home) settles it there; the pulls on the home screen and on the layer move it. A Home press
+ * ([promptResetTick]) also brings it to [newsOpen] whatever a gesture left it at. A stop that closed the page
+ * ([stopTick] counts them) closes it at once: the first frame after the return shows page 1, no slide-out.
+ * With the page off ([enabled] false) it is closed at once.
  */
 @Composable
 fun rememberNewsControl(
@@ -101,6 +102,7 @@ fun rememberNewsControl(
     onNewsOpenChange: (Boolean) -> Unit,
     enabled: Boolean,
     promptResetTick: Int,
+    stopTick: Int,
 ): NewsControl {
     val motion = rememberNewsMotion()
     val control = remember(motion) { NewsControl(motion) }
@@ -111,6 +113,8 @@ fun rememberNewsControl(
     }
     LaunchedEffect(newsOpen) { motion.settle(newsOpen) }
     LaunchedEffect(promptResetTick) { if (!control.open) motion.settle(false) }
+    // Runs in the same frame as the settle above (either order ends closed, without an animation).
+    LaunchedEffect(stopTick) { if (stopTick > 0) motion.snapClosed() }
     LaunchedEffect(enabled) {
         if (!enabled) {
             motion.snapClosed()
@@ -135,12 +139,14 @@ fun BoxScope.NewsScrim(news: NewsControl) {
  * The layer itself, composed only while [NewsControl.composed]: the repository is reached here and nowhere
  * earlier. [NewsPage] slides in from the left with the motion. `pageShown` runs when the page becomes fully
  * visible and again on every resume while it is, but not while [covered] (settings or the claude panel over
- * it; their closing counts as the page becoming visible). A tap on a row opens its link in the browser
+ * it; their closing counts as the page becoming visible), and not while it is on its way closed ([open] false,
+ * e.g. the return after a stop that closed it, before the layer is gone). A tap on a row opens its link in the browser
  * ([onArticleOpened]; no app for it → `no browser` through [say]); a second tap within 600 ms is ignored.
  */
 @Composable
 fun NewsLayer(
     news: NewsControl,
+    open: Boolean,
     settings: RootdSettings,
     onTopic: (String) -> Unit,
     safeStart: Boolean,
@@ -155,7 +161,7 @@ fun NewsLayer(
     val app = context.applicationContext as RootdApp
     val repo = app.newsRepository
     val state by repo.state.collectAsState()
-    val visible = news.fullyOpen && resumed && !covered
+    val visible = open && news.fullyOpen && resumed && !covered
     LaunchedEffect(visible) { if (visible) repo.pageShown(safeStart) }
     val lastOpen = remember { LastOpen() }
     NewsPage(
