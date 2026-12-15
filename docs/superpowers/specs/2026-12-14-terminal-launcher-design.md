@@ -386,6 +386,64 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
 - **Termux:** `allow-external-apps = true` ist seit 2026-12-14 gesetzt [P freigegeben]. Fehlt die
   Berechtigung `RUN_COMMAND` oder ein Skript, zeigt die Liste eine Zeile mit dem, was fehlt.
 
+### 7.15 Nachrichtenseite links von Home (Plan 4, entschieden 2026-12-15)
+
+**Warum:** Der Besitzer wollte links von Home den Google-Discover-Feed. Das geht nicht (Google lässt nur System-Apps zu, am Gerät geprüft). Den Ersatz „Wischen öffnet die Google-App“ hat er abgelehnt. Stattdessen eine eigene Seite aus frei abrufbaren Feeds (RSS/Atom) mit wählbaren Quellen.
+
+**Vom Besitzer entschieden:**
+- Aussehen nach Entwurf B (`~/downloads/rootd/rootd-news-entwurf.jpg`): oberste Meldung mit großem Bild über die Breite, darunter Quelle, Alter, Schlagzeile; die übrigen Meldungen mit kleinem quadratischem Bild rechts. Bilder behalten ihre echten Farben. Bilder sind ihm wichtig.
+- Auf dieser Seite ist das Dock ausgeblendet, die Befehlszeile bleibt.
+- Kein Sport. Regionales (Kamen, Kreis Unna, Dortmund) und Polizeiberichte gehören dazu, außerdem tagesschau und Spiegel als allgemeine Portale und die Tech-Quellen.
+
+**Aufbau:**
+- Die Seite liegt links von Seite 1 und ist mit einem Wisch nach rechts erreichbar. Sie gehört nicht zum Raster: keine Widgets, kein Bearbeiten-Modus, sie zählt nicht als Widget-Seite. Home und Zurück führen auf Seite 1.
+- Kopf: `> news`, rechts `updated HH:MM` (bzw. `loading…`, `offline`). Darunter die Themenzeile mit `[all]` und je einem Knopf pro Thema, das mindestens eine eingeschaltete Quelle hat. Passen die Knöpfe nicht in eine Zeile, umbrechen sie (kein seitliches Scrollen, 7.13). Das gewählte Thema bleibt gemerkt.
+- Liste: senkrecht scrollend, neueste zuerst, über alle eingeschalteten Quellen des gewählten Themas gemischt. Je Meldung Quelle, Alter (`12 min`, `3 h`, `2 d`), Schlagzeile (höchstens 3 Zeilen). Eine Meldung ohne Bild zeigt nur Text über die volle Breite; die oberste Meldung bekommt das große Format nur, wenn sie ein Bild hat.
+- Tipp auf eine Meldung öffnet ihren Link im Standard-Browser. Kein eigener Leser.
+- Dieselbe Meldung aus zwei Quellen (gleicher Link oder gleiche Schlagzeile, z. B. Ruhr Nachrichten und Hellweger Anzeiger) erscheint einmal.
+
+**Laden:**
+- RootD lädt die Feeds selbst (kein Termux, kein fremder Dienst dazwischen). Geladen wird nur, wenn die Seite sichtbar wird und der letzte Stand älter als 15 Minuten ist, oder wenn der Besitzer am Listenanfang nach unten zieht. Nichts lädt im Hintergrund, keine Benachrichtigungen.
+- Der letzte Stand (Meldungen, nicht die Bilder) wird gespeichert und sofort gezeigt; ohne Netz bleibt er stehen, der Kopf zeigt `offline` und die Uhrzeit des Stands. Fällt eine einzelne Quelle aus, bleiben ihre alten Meldungen, die anderen werden aktualisiert; kein Fehlerdialog.
+- Meldungen älter als 3 Tage werden nicht gezeigt, je Quelle höchstens 30.
+- Bilder werden erst geladen, wenn ihre Zeile sichtbar wird, verkleinert dekodiert und in einem begrenzten Speicher auf dem Gerät gehalten (Obergrenze 30 MB, älteste zuerst gelöscht). Zählpixel und winzige Bilder (unter 100 px Kante) gelten als „kein Bild“.
+
+**Stabilität (7.8 gilt):** Ein kaputter Feed, ein riesiges oder defektes Bild oder feindlicher Text in einer Schlagzeile darf RootD nie zum Absturz bringen. Feed-Text wird als reiner Text gezeigt (HTML und Entities aufgelöst, nichts interpretiert), Links werden nur mit `http`/`https` geöffnet. Bei einem sicheren Start (`widgets paused`) lädt die Seite nichts von selbst.
+
+**Einstellungen, Bereich `news`:** Schalter `news page` (aus: die Seite gibt es nicht, der Wisch tut nichts); die Quellen nach Thema, jede mit an/aus; `[+ feed]` für eine eigene Adresse mit Name und Thema (wird beim Hinzufügen einmal abgerufen; `not a feed`, wenn nichts Lesbares kommt); eigene Quellen mit `remove`; `[reset sources]` stellt die Startliste wieder her.
+
+**Startliste (alle am 2026-12-15 abgerufen und erreichbar):**
+
+| Thema | Quelle | Adresse |
+|---|---|---|
+| `lokal` | Kamenweb | `https://www.kamen-web.de/index.php?format=feed&type=rss` |
+| `lokal` | Ruhr Nachrichten Kamen | `https://www.ruhrnachrichten.de/kamen/feed/` |
+| `lokal` | Ruhr Nachrichten Unna | `https://www.ruhrnachrichten.de/unna/feed/` |
+| `lokal` | Ruhr Nachrichten Dortmund | `https://www.ruhrnachrichten.de/dortmund/feed/` |
+| `lokal` | Hellweger Anzeiger Kamen | `https://www.hellwegeranzeiger.de/kamen/feed/` |
+| `lokal` | Hellweger Anzeiger Unna | `https://www.hellwegeranzeiger.de/unna/feed/` |
+| `polizei` | Polizei Kreis Unna | `https://www.presseportal.de/rss/dienststelle_65856.rss2` |
+| `polizei` | Polizei Dortmund | `https://www.presseportal.de/rss/dienststelle_4971.rss2` |
+| `welt` | tagesschau | `https://www.tagesschau.de/index~rss2.xml` |
+| `welt` | Spiegel | `https://www.spiegel.de/schlagzeilen/index.rss` |
+| `tech` | heise | `https://www.heise.de/rss/heise-atom.xml` |
+| `tech` | golem | `https://rss.golem.de/rss.php?feed=RSS2.0` |
+| `tech` | t3n | `https://t3n.de/rss.xml` |
+| `tech` | Ars Technica | `https://feeds.arstechnica.com/arstechnica/index` |
+| `android` | Android Authority | `https://www.androidauthority.com/feed/` |
+| `android` | 9to5Google | `https://9to5google.com/feed/` |
+| `android` | Caschys Blog | `https://stadt-bremerhaven.de/feed/` |
+| `ai` | The Decoder | `https://the-decoder.de/feed/` |
+| `ai` | The Verge | `https://www.theverge.com/rss/index.xml` |
+| `hardware` | Hackaday | `https://hackaday.com/blog/feed/` |
+| `games` | GameStar | `https://www.gamestar.de/news/rss/news.rss` |
+
+Bekannt: Die Polizei-Feeds haben fast nie Bilder (reine Textzeilen). Bei Ruhr Nachrichten und Hellweger Anzeiger liegen viele Artikel hinter der Bezahlschranke. Bilder stecken bei den meisten Quellen im Meldungstext (`<img>`), nicht in einem eigenen Bildfeld; golem bettet zusätzlich Zählpixel ein.
+
+**Wege, die zur Wahl standen:** (a) Feeds in RootD selbst laden und lesen (gewählt: läuft ohne Termux, ein Teil weniger, der ausfallen kann); (b) ein Termux-Skript lädt und RootD zeigt nur an (verworfen: Termux ist nach einem Neustart oft nicht erreichbar, siehe 7.14); (c) Google-News-Stichwortsuche (verworfen für den ersten Wurf: liefert keine Bilder).
+
+**Nicht in dieser Version:** Stichwort-Suchen, Gelesen-Markierung, Benachrichtigungen, eigener Artikel-Leser, Laden im Hintergrund.
+
 ## 8. Technik – meine Festlegungen [V]
 
 - Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
