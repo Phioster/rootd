@@ -19,7 +19,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -285,15 +284,6 @@ class ShortcutRepository(
         } catch (t: Throwable) {
             Log.w(TAG, "pin request failed: ${t.javaClass.name}")
             PinOutcome.INVALID to name
-        }
-    }
-
-    /** Temporary proof of life for `:sc` (Task 7 removes it): loads as the section would, then says the count. */
-    fun proofOfLife(say: (String) -> Unit) {
-        sectionOpened()
-        scope.launch {
-            loading.first { !it }
-            say(if (hostState.value == false) "not the home app" else "shortcuts: ${publishedState.value.size}")
         }
     }
 

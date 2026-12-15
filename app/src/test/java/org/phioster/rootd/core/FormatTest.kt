@@ -2,6 +2,7 @@ package org.phioster.rootd.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,5 +90,53 @@ class FormatTest {
         assertEquals(18, tileValueSp(ramTile(64 * GIB, 64 * GIB)))
         assertEquals(10.8f, tileUnitSp(18), 0.001f)
         assertEquals(9f, tileUnitSp(15), 0.001f)
+    }
+
+    // --- 0.5.0 Task 7: target tiles and the prompt's lines after [tile] and [name]
+
+    private fun lnk(uri: String = "https://bahn.de/x", name: String = "fahrplan") =
+        Target(TargetKind.LINK, name = name, label = "bahn.de", uri = uri)
+    private fun chat(name: String = "") =
+        Target(TargetKind.SHORTCUT, name = name, label = "Mama", pkg = "com.whatsapp", shortcutId = "m1", source = "whatsapp", word = "chat")
+
+    @Test fun drawnTilesSkipsATargetTileWithoutItsTarget() {
+        val l = lnk()
+        val s = RootdSettings().toggleTargetTile(l)
+        assertEquals(s.tiles, drawnTiles(s))
+        val gone = s.copy(targets = emptyList())
+        assertEquals(RootdSettings().tiles, drawnTiles(gone))
+        assertEquals(RootdSettings().tiles, drawnTiles(RootdSettings()))
+    }
+
+    @Test fun tileLines() {
+        val c = chat()
+        val before = RootdSettings()
+        val on = before.toggleTargetTile(c)
+        assertEquals("tile: Mama" to true, tileToggleLine(before, on, c))
+        val named = before.nameTarget(c, "mama")
+        assertEquals("tile: mama" to true, tileToggleLine(named, named.toggleTargetTile(c), c))
+        assertEquals("tile removed: Mama" to true, tileToggleLine(on, on.toggleTargetTile(c), c))
+        var full = RootdSettings()
+        for (i in 0 until 6) full = full.toggleTargetTile(lnk("https://a.b/$i"))
+        assertEquals("tiles full (6)" to false, tileToggleLine(full, full.toggleTargetTile(c), c))
+        var list = RootdSettings()
+        for (i in 0 until 100) list = list.addTarget(lnk("https://a.b/$i"))
+        assertEquals("list is full (100)" to false, tileToggleLine(list, list.toggleTargetTile(c), c))
+    }
+
+    @Test fun nameLines() {
+        val c = chat()
+        val none = RootdSettings()
+        val named = none.nameTarget(c, " mama ")
+        assertEquals("named: mama", nameLine(none, named, c, " mama "))
+        assertEquals("name removed", nameLine(named, named.nameTarget(c, ""), c, ""))
+        assertNull(nameLine(none, none.nameTarget(c, "  "), c, "  ")) // nothing was named, nothing to say
+        val l = lnk()
+        val withLink = none.addTarget(l)
+        assertNull(nameLine(withLink, withLink.nameTarget(l, ""), l, "")) // a link keeps its name
+        assertEquals("named: zug", nameLine(withLink, withLink.nameTarget(l, "zug"), l, "zug"))
+        var list = RootdSettings()
+        for (i in 0 until 100) list = list.addTarget(lnk("https://a.b/$i"))
+        assertEquals("list is full (100)", nameLine(list, list.nameTarget(c, "mama"), c, "mama"))
     }
 }

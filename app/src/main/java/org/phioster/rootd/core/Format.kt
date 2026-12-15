@@ -102,6 +102,37 @@ fun tileRowLabel(tile: Tile, settings: RootdSettings): String = when (tile) {
     is TargetTile -> settings.target(tile.targetId)?.let { targetTileLabel(it) + ": " + it.shown } ?: "gone"
 }
 
+/** The tiles the status row draws: a target tile whose entry is missing (between two writes) takes no cell. */
+fun drawnTiles(settings: RootdSettings): List<Tile> =
+    settings.tiles.filter { it !is TargetTile || settings.target(it.targetId) != null }
+
+/**
+ * The prompt's line after `[tile]` on [t], from the settings [before] and [after] the toggle, and whether it is
+ * an ok-line (drawn in the ink) rather than a refusal.
+ */
+fun tileToggleLine(before: RootdSettings, after: RootdSettings, t: Target): Pair<String, Boolean> {
+    val shown = (before.target(t.id) ?: t).shown
+    return when {
+        before.isTargetTiled(t.id) && !after.isTargetTiled(t.id) -> "tile removed: $shown" to true
+        after.isTargetTiled(t.id) -> "tile: " + (after.target(t.id) ?: t).shown to true
+        before.tiles.count { it is TargetTile } >= MAX_TARGET_TILES -> "tiles full ($MAX_TARGET_TILES)" to false
+        else -> "list is full ($MAX_TARGETS)" to false
+    }
+}
+
+/**
+ * The prompt's line after `[name]` and Enter: `named: <name>`, `name removed`, a refusal when the list is full,
+ * or null when nothing changed (a blank name on an unnamed entry, or on a link, file or folder).
+ */
+fun nameLine(before: RootdSettings, after: RootdSettings, t: Target, typed: String): String? {
+    val n = cleanName(typed)
+    if (n.isEmpty()) {
+        val old = before.target(t.id) ?: return null
+        return if (old.kind == TargetKind.SHORTCUT && old.name.isNotEmpty() && after.target(t.id)?.name.isNullOrEmpty()) "name removed" else null
+    }
+    return if (after.target(t.id)?.name == n) "named: $n" else "list is full ($MAX_TARGETS)"
+}
+
 /**
  * Font size (sp) for a status tile's value: a tile fits 9 characters at 18 sp, so longer values get
  * smaller (15 sp up to 11 characters, 13 sp beyond); the ellipsis stays as the last resort.

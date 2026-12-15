@@ -176,6 +176,18 @@ class HitsTest {
         assertEquals("", shortcutWord("a.b", "settings", emptySet(), false, false))
     }
 
+    // The owner's device: most WhatsApp chats carry no conversation category; these apps' dynamic entries are chats.
+    @Test fun chatAppsSayChat() {
+        for (pkg in listOf(
+            "com.whatsapp", "com.whatsapp.w4b", "com.discord", "com.google.android.apps.messaging", "org.telegram.messenger",
+            "org.thoughtcrime.securesms", "com.microsoft.teams", "com.facebook.orca", "org.telegram.messenger.web",
+        )) {
+            assertEquals(pkg, "chat", shortcutWord(pkg, "some-id", emptySet(), false, false))
+            assertEquals(pkg, "", shortcutWord(pkg, "some-id", emptySet(), true, false)) // a manifest entry is an action
+        }
+        assertEquals("", shortcutWord("com.discordx", "some-id", emptySet(), false, false))
+    }
+
     // --- contactsFrom
     private fun row(id: Long, name: String? = "Mama", number: String? = "123", type: Int = 2, sp: Boolean = false) = ContactRow(id, name, number, type, sp)
     @Test fun contactsMergeAndOrderNumbers() {

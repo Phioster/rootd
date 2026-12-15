@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.phioster.rootd.core.Target
 import org.phioster.rootd.core.TargetTile
 import org.phioster.rootd.core.Tile as TileModel
 import org.phioster.rootd.core.TileId
@@ -39,6 +40,7 @@ import org.phioster.rootd.core.TileSpanStyle
 import org.phioster.rootd.core.TileText
 import org.phioster.rootd.core.tileSpans
 import org.phioster.rootd.core.tileUnitSp
+import org.phioster.rootd.core.targetTileLabel
 import org.phioster.rootd.core.tileLabel
 import org.phioster.rootd.core.tileValueSp
 import org.phioster.rootd.data.StatusSnapshot
@@ -64,7 +66,8 @@ internal fun statusRowHeight(tileCount: Int): Dp {
  * The status tiles in the order of [tiles], as a grid of three equal columns; a short last row stays
  * left-aligned. [onWeatherTap] handles the weather tile (permission request or refresh); [claudeValue] and
  * [onClaudeTap] are the claude tile's value and its panel; the other tiles open system screens. With [enabled] false (the edit mode) they look the same but take no touch, so a
- * tap on them is a tap on the free space behind.
+ * tap on them is a tap on the free space behind. A target tile shows [targetOf]'s entry and opens it with
+ * [onTargetTap]; one whose entry is missing (between two writes) draws nothing and takes no cell.
  */
 @Composable
 fun StatusRow(
@@ -75,16 +78,20 @@ fun StatusRow(
     claudeValue: String = "",
     onClaudeTap: () -> Unit = {},
     enabled: Boolean = true,
+    targetOf: (String) -> Target? = { null },
+    onTargetTap: (Target) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val drawn = tiles.filter { it !is TargetTile || targetOf(it.targetId) != null }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
-        tiles.chunked(COLUMNS).forEach { row ->
+        drawn.chunked(COLUMNS).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                 row.forEach { id ->
                     val cell = Modifier.weight(1f)
                     when (id) {
-                        // Target tiles are drawn in a later task; until then an empty cell.
-                        is TargetTile -> Spacer(cell)
+                        is TargetTile -> targetOf(id.targetId)?.let { t ->
+                            Tile(targetTileLabel(t), TileText(t.shown), cell, enabled) { onTargetTap(t) }
+                        }
                         is TileId -> when (id) {
                             TileId.CLOCK -> Tile(id, TileText(snapshot.clock), cell, enabled) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
                             TileId.DATE -> Tile(id, TileText(snapshot.date), cell, enabled) { openCalendar(context) }
@@ -109,7 +116,11 @@ fun StatusRow(
  * [enabled]: no click handling at all (not a disabled clickable), so the touch goes to what lies behind.
  */
 @Composable
-private fun Tile(id: TileId, value: TileText, modifier: Modifier, enabled: Boolean, onClick: (() -> Unit)?) {
+private fun Tile(id: TileId, value: TileText, modifier: Modifier, enabled: Boolean, onClick: (() -> Unit)?) =
+    Tile(tileLabel(id), value, modifier, enabled, onClick)
+
+@Composable
+private fun Tile(label: String, value: TileText, modifier: Modifier, enabled: Boolean, onClick: (() -> Unit)?) {
     val base = modifier
         .height(TileHeight)
         .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
@@ -118,7 +129,7 @@ private fun Tile(id: TileId, value: TileText, modifier: Modifier, enabled: Boole
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            tileLabel(id),
+            label,
             color = Term.Ink.copy(alpha = 0.70f),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
             maxLines = 1,

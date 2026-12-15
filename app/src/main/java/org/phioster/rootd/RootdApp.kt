@@ -80,7 +80,7 @@ class RootdApp : Application() {
 
     /**
      * The shortcuts other apps publish: created by the owner's action only (prompt focus, the settings section,
-     * `:sc`, a pin request), never at start or on the crash-forward path; loads nothing by itself.
+     * a pin request, a hit or tile tap), never at start or on the crash-forward path; loads nothing by itself.
      */
     val shortcutRepository by lazy {
         ShortcutRepository(

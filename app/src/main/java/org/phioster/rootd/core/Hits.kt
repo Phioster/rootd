@@ -27,7 +27,7 @@ data class Published(val pkg: String, val id: String, val label: String, val sou
 
 private val CHAT_APPS = setOf(
     "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web",
-    "org.thoughtcrime.securesms", "com.google.android.apps.messaging",
+    "org.thoughtcrime.securesms", "com.google.android.apps.messaging", "com.discord", "com.microsoft.teams", "com.facebook.orca",
 )
 private val ID_WORDS = listOf("playlist", "album", "artist", "search")
 

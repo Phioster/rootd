@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
@@ -49,6 +50,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.phioster.rootd.core.AppHit
+import org.phioster.rootd.core.CallHit
+import org.phioster.rootd.core.Hit
+import org.phioster.rootd.core.OpenResult
+import org.phioster.rootd.core.ShortcutHit
+import org.phioster.rootd.core.Target
+import org.phioster.rootd.core.TargetHit
+import org.phioster.rootd.core.TargetKind
+import org.phioster.rootd.core.TargetTile
+import org.phioster.rootd.core.drawnTiles
+import org.phioster.rootd.core.nameLine
+import org.phioster.rootd.core.nameTarget
+import org.phioster.rootd.core.openLine
+import org.phioster.rootd.core.target
+import org.phioster.rootd.core.tileToggleLine
+import org.phioster.rootd.core.toggleTargetTile
+import org.phioster.rootd.data.TargetOpener
 import org.phioster.rootd.LockService
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.DoubleTapAction
@@ -151,6 +170,7 @@ fun HomeScreen(
     var messageTick by remember { mutableIntStateOf(0) }
     var messageText by remember { mutableStateOf("") }
     var showMessage by remember { mutableStateOf(false) }
+    var messageOk by remember { mutableStateOf(false) }
     LaunchedEffect(messageTick) {
         if (messageTick > 0) {
             showMessage = true
@@ -158,7 +178,8 @@ fun HomeScreen(
             showMessage = false
         }
     }
-    val say = { text: String -> messageText = text; messageTick++ }
+    // [ok]: a line that confirms (`tile: mama`), drawn in the ink; the others are refusals, drawn in red.
+    fun say(text: String, ok: Boolean = false) { messageText = text; messageOk = ok; messageTick++ }
     LaunchedEffect(widgetAdd.failures) { if (widgetAdd.failures > 0) say("widget not added") }
 
     // The claude area (ClaudePanel.kt). The repository is touched only once the tile is on or the panel was
@@ -242,6 +263,75 @@ fun HomeScreen(
     }
 
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) say("app not found") }
+
+    // Hits and target tiles (spec 7.17). Opening runs in the app's scope (a slow document provider may take
+    // seconds; the prompt's panel closing must not cancel it), one at a time: a second tap meanwhile does nothing.
+    // A folder nothing can view opens the system picker there; the picked file is opened with a read grant.
+    var opening by remember { mutableStateOf(false) }
+    var pickedFor by remember { mutableStateOf("") }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val uri = r.data?.data
+        if (r.resultCode == Activity.RESULT_OK && uri != null) openLine(app.targetOpener.openPicked(uri), pickedFor)?.let { say(it) }
+    }
+    val openTarget: (Target) -> Unit = { t ->
+        if (!opening) {
+            opening = true
+            app.appScope.launch {
+                try {
+                    when (val r = app.targetOpener.open(t)) {
+                        is TargetOpener.Opened.Done -> openLine(r.result, t.shown)?.let { say(it) }
+                        TargetOpener.Opened.PickFolder -> {
+                            val intent = app.targetOpener.folderPickerIntent(t)
+                            if (intent == null) openLine(OpenResult.FAILED, t.shown)?.let { say(it) }
+                            else {
+                                pickedFor = t.shown
+                                runCatching { folderPicker.launch(intent) }
+                                    .onFailure { openLine(OpenResult.NO_APP, t.shown)?.let { say(it) } }
+                            }
+                        }
+                    }
+                } finally {
+                    opening = false
+                }
+            }
+        }
+    }
+    val openHit: (Hit) -> Unit = { hit ->
+        when (hit) {
+            is TargetHit -> openTarget(hit.target)
+            is ShortcutHit -> openTarget(hit.shortcut.asTarget())
+            // From the prompt's hits: the dialler with the number, no call permission needed.
+            is CallHit -> runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", hit.number.number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure { openLine(OpenResult.NO_APP, hit.contact.name)?.let { say(it) } }
+            is AppHit -> launchApp(hit.app)
+        }
+    }
+    // `[tile]` and `[name]` from the prompt's hold panel: the line comes from the stored value after the change.
+    val tileTarget: (Target) -> String? = { t ->
+        val before = store.settings.value
+        store.update { s -> s.toggleTargetTile(s.target(t.id) ?: t) }
+        if (t.kind == TargetKind.SHORTCUT) app.shortcutRepository.syncPins(t.pkg)
+        val (line, ok) = tileToggleLine(before, store.settings.value, t)
+        say(line, ok)
+        line
+    }
+    val nameTargetLine: (Target, String) -> String? = { t, text ->
+        val before = store.settings.value
+        store.update { s -> s.nameTarget(s.target(t.id) ?: t, text) }
+        if (t.kind == TargetKind.SHORTCUT) app.shortcutRepository.syncPins(t.pkg)
+        nameLine(before, store.settings.value, t, text)?.also { say(it, !it.startsWith("list is full")) }
+    }
+    // Stable instances for the prompt's remembered hits: the stored list, the repository's list. The repository
+    // is touched only from the prompt's first focus on (RootdApp: created by the owner's action, never at start).
+    var shortcutsUsed by remember { mutableStateOf(false) }
+    val published = if (shortcutsUsed) app.shortcutRepository.published.collectAsState().value else emptyList()
+    val tiledIds = remember(settings.tiles) {
+        settings.tiles.mapNotNullTo(HashSet()) { (it as? TargetTile)?.targetId }
+    }
+    val statusTiles = remember(settings.tiles, settings.targets) { drawnTiles(settings) }
     // One slot per dock key; null while the app list is still loading, so the dock keeps its size.
     val dockApps = remember(apps, settings.dock) { settings.dock.map { k -> apps.firstOrNull { it.key == k } } }
 
@@ -318,7 +408,7 @@ fun HomeScreen(
         layout = storedState,
         store = layoutStore,
         dockShown = settings.dock.isNotEmpty(),
-        statusTileCount = settings.tiles.size,
+        statusTileCount = statusTiles.size,
         pageResetTick = pageResetTick,
     )
     val pageSwipe = pages.swipe
@@ -586,7 +676,7 @@ fun HomeScreen(
                     snapshot?.let { snap ->
                         StatusRow(
                             snapshot = snap,
-                            tiles = settings.tiles,
+                            tiles = statusTiles,
                             modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = StatusTopMargin),
                             onWeatherTap = onWeatherTap,
                             claudeValue = claudeState?.let {
@@ -595,6 +685,8 @@ fun HomeScreen(
                             onClaudeTap = { setClaudeOpen(true) },
                             // In the edit mode they look the same but do not react: a tap is one on free space.
                             enabled = !edit.active,
+                            targetOf = { id -> settings.target(id) },
+                            onTargetTap = openTarget,
                         )
                     }
                 },
@@ -671,7 +763,7 @@ fun HomeScreen(
                             when (action) {
                                 is PromptAction.Launch -> launchApp(action.app)
                                 is PromptAction.WebSearch -> webSearch(context, action.query)
-                                is PromptAction.Open -> Unit // Task 7 gives Open its real handling
+                                is PromptAction.Open -> openHit(action.hit)
                                 PromptAction.None -> Unit
                             }
                         },
@@ -682,11 +774,17 @@ fun HomeScreen(
                                 openClaude = { setClaudeOpen(true) },
                                 news = openNews,
                                 openSpike = { setSpikeOpen(true) },
-                                shortcuts = { app.shortcutRepository.proofOfLife { say(it) } },
                             )
                         },
                         resetKey = promptResetTick,
                         message = if (showMessage) messageText else null,
+                        messageIsError = !messageOk,
+                        targets = settings.targets,
+                        published = published,
+                        tiled = tiledIds,
+                        onFocus = { shortcutsUsed = true; app.shortcutRepository.promptFocused() },
+                        onName = nameTargetLine,
+                        onTile = tileTarget,
                     )
                 }
             }
@@ -705,7 +803,7 @@ fun HomeScreen(
                     onMode = { claudeMode = it },
                     onStart = claudeTap,
                     onTerminal = { entry ->
-                        app.claudeRepository.terminal(entry)?.let(say)
+                        app.claudeRepository.terminal(entry)?.let { say(it) }
                         setClaudeOpen(false)
                     },
                     // The panel stays open (the owner may stop another); the row's actions close and it shows

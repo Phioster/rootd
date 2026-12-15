@@ -594,3 +594,24 @@ Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der E
 - [ ] Mit einem Ordner aus einem Cloud-Speicher (falls vorhanden): der Bereich öffnet sich trotzdem sofort; ein Zustand erscheint höchstens nach ein paar Sekunden.
 - [ ] Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `settings → shortcuts`: oben `not the home app: app shortcuts are off` mit `[set as home]`; der Knopf führt zur Auswahl der Start-App, danach ist die Zeile weg.
 - [ ] Hinweis für später (Öffnen eines Ordners, nächster Schritt): in der Dateien-App geht Zurück erst die Ordner hinauf, bevor es zu RootD zurückkommt; Home kommt sofort zurück. Das ist das Verhalten der Dateien-App, kein Fehler.
+
+### Befehlszeile und Kacheln
+- [ ] `spo` + Enter öffnet Spotify wie immer.
+- [ ] `ma` zeigt Apps zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
+- [ ] Ein Tipp auf einen Chat öffnet genau diesen Chat.
+- [ ] Langer Druck auf den Chat → nur noch diese Zeile, darunter `[name] [tile]`.
+- [ ] `[name]`, `mama`, Enter → links steht dabei `name>`, im leeren Feld blass der bisherige Name; nach Enter unten `named: mama` (in normaler Schrift, nicht rot), das Feld ist zu.
+- [ ] Jetzt steht `mama` bei `ma` ganz oben, und Enter öffnet den Chat.
+- [ ] `pla` + Enter öffnet weiter den Play Store, auch wenn ein Ziel `fahrplan` heißt.
+- [ ] Langer Druck auf `mama` → `[tile]` → unten `tile: mama`; oben erscheint die Kachel `whatsapp` / `mama`, ein Tipp darauf öffnet den Chat. Noch einmal langer Druck: der Knopf heißt jetzt `[untile]`.
+- [ ] In `settings → tiles` steht die Kachel als `whatsapp: mama` in der Liste, lässt sich mit ↑ nach oben schieben und ausschalten (dann ist sie aus der Liste und von oben weg).
+- [ ] Bei sechs Ziel-Kacheln sagt ein siebtes `[tile]` rot `tiles full (6)`; das Feld schließt sich trotzdem.
+- [ ] Ein Wort ohne jeden Treffer + Enter öffnet die Websuche.
+- [ ] Langer Druck auf eine App-Zeile tut nichts (kein Menü, kein `[name] [tile]`).
+- [ ] Zurück schließt das Feld `[name] [tile]`; die Eingabe und die Treffer sind wieder da. Weitertippen schließt es auch.
+- [ ] Nach `:crash` (sicherer Start) findet die Zeile Apps und `mama`, aber keine anderen Chats, bis `[load widgets]` getippt ist.
+- [ ] Doppeltipp auf die Ziel-Kachel sperrt nicht, Doppeltipp daneben sperrt.
+- [ ] Langer Druck auf einen Treffer öffnet nicht das Menü der Startseite.
+- [ ] Ordner-Kachel/Treffer öffnet den Ordner in der Dateien-App.
+- [ ] Einstellungen schließen, `shortcuts` neu öffnen: die neue Datei- und die neue Ordnerzeile zeigen kein `· no access`, der Ordner heißt wie im Dateimanager.
+- [ ] `:sc` gibt es nicht mehr: `:sc` + Enter leert nur die Zeile.

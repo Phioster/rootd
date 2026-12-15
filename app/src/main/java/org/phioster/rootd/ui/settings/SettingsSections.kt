@@ -52,7 +52,13 @@ import androidx.compose.foundation.clickable
 import org.phioster.rootd.core.BackgroundMode
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.RootdSettings
+import org.phioster.rootd.core.TargetKind
+import org.phioster.rootd.core.TargetTile
+import org.phioster.rootd.core.Tile
 import org.phioster.rootd.core.TileId
+import org.phioster.rootd.core.target
+import org.phioster.rootd.core.tileRowLabel
+import org.phioster.rootd.core.toggleTargetTile
 import org.phioster.rootd.core.claudeFolderLabel
 import org.phioster.rootd.core.claudePinRows
 import org.phioster.rootd.core.removeClaudeFolder
@@ -129,16 +135,30 @@ internal fun ThemeSection(settings: RootdSettings, onChange: SettingsChange) {
     )
 }
 
+/**
+ * Every tile in its order, the owner's target tiles among them (`whatsapp: mama`), then the fixed tiles that are
+ * off. Switching a target tile off removes it (it is put on again from the prompt or `shortcuts`); a shortcut's
+ * entry may go with it, so its pinned set follows.
+ */
 @Composable
 internal fun TilesSection(settings: RootdSettings, onChange: SettingsChange) {
-    val ordered = settings.tiles.filterIsInstance<TileId>() + TileId.values().filter { it !in settings.tiles }
+    val context = LocalContext.current
+    val ordered: List<Tile> = settings.tiles + TileId.values().filter { it !in settings.tiles }
     ordered.forEach { tile ->
         val shown = tile in settings.tiles
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             TerminalToggle(
-                label = tile.name.lowercase(),
+                label = tileRowLabel(tile, settings),
                 checked = shown,
-                onChange = { onChange { it.toggleTile(tile) } },
+                onChange = {
+                    if (tile is TargetTile) {
+                        val t = settings.target(tile.targetId)
+                        onChange { s -> s.target(tile.targetId)?.let { s.toggleTargetTile(it) } ?: s.toggleTile(tile) }
+                        if (t?.kind == TargetKind.SHORTCUT) (context.applicationContext as RootdApp).shortcutRepository.syncPins(t.pkg)
+                    } else {
+                        onChange { it.toggleTile(tile) }
+                    }
+                },
                 modifier = Modifier.weight(1f),
             )
             if (shown) {
