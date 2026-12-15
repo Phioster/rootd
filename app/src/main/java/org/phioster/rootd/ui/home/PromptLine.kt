@@ -62,6 +62,7 @@ private fun commandTable(
     openClaude: () -> Unit,
     news: () -> Unit,
     openSpike: () -> Unit,
+    shortcuts: () -> Unit,
 ): Map<String, () -> Boolean> = mapOf(
     "crash" to { triggerCrash(loop = false); true },
     "crashloop" to { triggerCrash(loop = true); true },
@@ -70,12 +71,13 @@ private fun commandTable(
     "claude" to { openClaude(); true },
     "news" to { news(); true },
     "spike" to { openSpike(); true },
+    "sc" to { shortcuts(); true }, // temporary proof of life of the shortcut repository; Task 7 removes it
 )
 
 /**
  * Runs the `:command` [name]; false for unknown commands. [openSettings] shows the settings screen,
  * [openClaude] the claude panel, [news] the news page (or says that it is off), [openSpike] the 0.5.0 device
- * spike's panel (Spike.kt).
+ * spike's panel (Spike.kt), [shortcuts] the temporary `:sc` (loads the published shortcuts, says the count).
  */
 fun runPromptCommand(
     name: String,
@@ -83,7 +85,8 @@ fun runPromptCommand(
     openClaude: () -> Unit,
     news: () -> Unit,
     openSpike: () -> Unit = {},
-): Boolean = commandTable(openSettings, openClaude, news, openSpike)[name]?.invoke() ?: false
+    shortcuts: () -> Unit = {},
+): Boolean = commandTable(openSettings, openClaude, news, openSpike, shortcuts)[name]?.invoke() ?: false
 
 /**
  * The prompt: one filled panel (`>` and the field), hits in a filled panel above it. [message], if set,

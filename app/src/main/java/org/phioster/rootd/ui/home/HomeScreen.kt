@@ -682,6 +682,7 @@ fun HomeScreen(
                                 openClaude = { setClaudeOpen(true) },
                                 news = openNews,
                                 openSpike = { setSpikeOpen(true) },
+                                shortcuts = { app.shortcutRepository.proofOfLife { say(it) } },
                             )
                         },
                         resetKey = promptResetTick,

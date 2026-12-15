@@ -30,6 +30,7 @@ import org.phioster.rootd.data.LayoutStore
 import org.phioster.rootd.data.NewsImages
 import org.phioster.rootd.data.NewsRepository
 import org.phioster.rootd.data.SettingsStore
+import org.phioster.rootd.data.ShortcutRepository
 import org.phioster.rootd.data.StatusSource
 import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.data.TermuxResults
@@ -72,6 +73,22 @@ class RootdApp : Application() {
      * start. Reads `news.json` at its first use; loads nothing by itself.
      */
     val newsRepository by lazy { NewsRepository(this, appScope) { settingsStore.settings.value } }
+
+    /** Set by the app list's package and shortcut callbacks; the shortcut load clears it when its query starts. */
+    val shortcutsDirty = AtomicBoolean(true)
+
+    /**
+     * The shortcuts other apps publish: created by the owner's action only (prompt focus, the settings section,
+     * `:sc`, a pin request), never at start or on the crash-forward path; loads nothing by itself.
+     */
+    val shortcutRepository by lazy {
+        ShortcutRepository(
+            this, appScope, settingsStore,
+            appLabels = { appRepository.apps.value.associate { it.packageName to it.label } },
+            dirty = shortcutsDirty,
+            paused = { picturesPaused.value },
+        )
+    }
 
     /** The news pictures' visits, misses and last row results: for the process; pure memory, loads nothing. */
     val newsVisits = PictureVisits()
@@ -288,17 +305,24 @@ class RootdApp : Application() {
     }
 
     private inner class ForegroundTracker : ActivityLifecycleCallbacks {
+        // The pin window (PinActivity) is no launcher start: it stamps no first-activity clock (so a process
+        // started for a pin request does no guard bookkeeping and no healthy-run reset) and never counts as in
+        // front (a crash there never opens the fallback launcher over the app the owner is in).
         override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
+            if (activity is PinActivity) return
             creatingActivities.incrementAndGet()
             firstActivityCreated()
         }
         override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
+            if (activity is PinActivity) return
             creatingActivities.decrementAndGet()
         }
         override fun onActivityStarted(activity: Activity) {
+            if (activity is PinActivity) return
             startedActivities.incrementAndGet()
         }
         override fun onActivityStopped(activity: Activity) {
+            if (activity is PinActivity) return
             startedActivities.decrementAndGet()
         }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit

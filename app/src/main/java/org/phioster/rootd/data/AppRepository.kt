@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -46,8 +47,21 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
         override fun onPackageRemoved(packageName: String?, user: UserHandle?) = refresh(packageName, removed = true)
         override fun onPackageAdded(packageName: String?, user: UserHandle?) = refresh(packageName)
         override fun onPackageChanged(packageName: String?, user: UserHandle?) = refresh(packageName)
-        override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
-        override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
+        override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) {
+            markShortcutsStale()
+            reload()
+        }
+        override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) {
+            markShortcutsStale()
+            reload()
+        }
+        // Fired often (WhatsApp on every message): only marks the list stale, the next prompt focus reloads it.
+        override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) =
+            markShortcutsStale()
+    }
+
+    private fun markShortcutsStale() {
+        runCatching { (appContext as RootdApp).shortcutsDirty.set(true) }
     }
 
     init {
@@ -64,6 +78,7 @@ class AppRepository(context: Context, private val scope: CoroutineScope) {
 
     /** An installed, updated or removed package: its icons are rendered anew, the list reloads. */
     private fun refresh(packageName: String?, removed: Boolean = false) {
+        markShortcutsStale()
         if (packageName != null) {
             runCatching { (appContext as RootdApp).iconCache.evict(packageName) }
                 .onFailure { Log.w(TAG, "could not drop icons of $packageName", it) }

@@ -559,3 +559,14 @@ Nur ein Test vor dem Bau: RootD nimmt dabei nichts an und speichert nichts. Nur 
 - [ ] (3) `[folder]` tippen, einen Unterordner wählen und „Zugriff erlauben“, dann nacheinander `[view tree]`, `[view document]`, `[picker here]` (nach jedem mit Zurück zu RootD): welcher landet in genau diesem Ordner? Unter den Knöpfen steht jeweils `started` oder ein Fehlername.
 - [ ] (4) `[yt a]`, `[yt b]`, `[yt c]`, `[sp a]`, `[sp b]` nacheinander (nach jedem mit Zurück zu RootD): welcher öffnet die Suche nach „rootd test“ in Morphe bzw. in Spotify?
 - [ ] (5) `[wifi off + on]` tippen (Termux und Termux:API müssen installiert sein): geht das WLAN-Symbol aus und nach etwa 2 Sekunden wieder an? Nach etwa 5 bis 15 Sekunden stehen vier Zeilen da: `wifi before`, `off: …`, `on: …`, `wifi after`. Was steht in den Zeilen `off` und `on`? Falls das WLAN aus bleibt: von Hand wieder einschalten und das melden.
+
+### Verknüpfungen lesen und annehmen
+
+- [ ] `:sc` in der Eingabezeile: unten steht `shortcuts: <Zahl>`, eine Zahl nahe der aus dem Vorab-Test (dort 190; RootD behält höchstens 40 je App, Einträge ohne Namen fallen weg, also etwas weniger ist richtig).
+- [ ] Gleich danach noch einmal `:sc`: die Zeile ist sofort da (kein neues Lesen).
+- [ ] In Chrome eine Seite öffnen, Menü → „Zum Startbildschirm hinzufügen“ → „Hinzufügen“: unten erscheint etwa 1,5 Sekunden `added: <name>`, Chrome bleibt vorn, RootDs Startseite kommt **nicht** nach vorn. Ein Tipp oder Zurück schließt die Zeile sofort.
+- [ ] Dasselbe mit derselben Seite noch einmal: `already there: <name>`.
+- [ ] In den Kontakten oder in WhatsApp (Chat → Menü → „Verknüpfung hinzufügen“): `added: …`.
+- [ ] Das Handy neu starten und die Startseite öffnen: sie ist sofort da, nichts hängt. Danach `:sc` wie oben.
+- [ ] Den Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `:sc` → `not the home app`. Danach RootD wieder als Start-App einstellen.
+- [ ] Nach `:crash` (sicherer Start): in Chrome noch einmal „Zum Startbildschirm hinzufügen“ mit einer neuen Seite → `added: <name>` wie sonst; die App, in der man ist, bleibt vorn.
