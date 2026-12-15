@@ -1,7 +1,7 @@
 package org.phioster.rootd.core
 
 /** The settings screen's sections, top to bottom (spec 7.12). */
-enum class SettingsSection { THEME, TILES, DOCK, DRAWER, HOME, CLAUDE, NEWS, SYSTEM }
+enum class SettingsSection { THEME, TILES, DOCK, SHORTCUTS, DRAWER, HOME, CLAUDE, NEWS, SYSTEM }
 
 /** The short state shown on the right of a closed section's row (`japan neon`, `6 shown`, `4 apps`, …). */
 fun sectionSummary(
@@ -20,6 +20,7 @@ fun sectionSummary(
         1 -> "1 app"
         else -> "${settings.dock.size} apps"
     }
+    SettingsSection.SHORTCUTS -> if (settings.targets.isEmpty()) "none" else "${settings.targets.size} own"
     SettingsSection.DRAWER -> when {
         !settings.drawerIcons -> "list"
         settings.tintIcons -> "icons, tinted"

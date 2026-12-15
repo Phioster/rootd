@@ -96,6 +96,12 @@ fun tileLabel(tile: TileId): String = when (tile) {
     TileId.CLAUDE -> "claude"
 }
 
+/** A tile as the settings list it: `clock`, `whatsapp: mama`, `link: fahrplan`. */
+fun tileRowLabel(tile: Tile, settings: RootdSettings): String = when (tile) {
+    is TileId -> tile.name.lowercase()
+    is TargetTile -> settings.target(tile.targetId)?.let { targetTileLabel(it) + ": " + it.shown } ?: "gone"
+}
+
 /**
  * Font size (sp) for a status tile's value: a tile fits 9 characters at 18 sp, so longer values get
  * smaller (15 sp up to 11 characters, 13 sp beyond); the ellipsis stays as the last resort.

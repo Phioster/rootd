@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.phioster.rootd.core.TargetTile
+import org.phioster.rootd.core.Tile as TileModel
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.TileSpanStyle
 import org.phioster.rootd.core.TileText
@@ -67,7 +69,7 @@ internal fun statusRowHeight(tileCount: Int): Dp {
 @Composable
 fun StatusRow(
     snapshot: StatusSnapshot,
-    tiles: List<TileId>,
+    tiles: List<TileModel>,
     modifier: Modifier = Modifier,
     onWeatherTap: () -> Unit = {},
     claudeValue: String = "",
@@ -81,14 +83,18 @@ fun StatusRow(
                 row.forEach { id ->
                     val cell = Modifier.weight(1f)
                     when (id) {
-                        TileId.CLOCK -> Tile(id, TileText(snapshot.clock), cell, enabled) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
-                        TileId.DATE -> Tile(id, TileText(snapshot.date), cell, enabled) { openCalendar(context) }
-                        TileId.WEATHER -> Tile(id, TileText(snapshot.weather), cell, enabled, onClick = onWeatherTap)
-                        TileId.BATTERY -> Tile(id, snapshot.battery, cell, enabled) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
-                        TileId.RAM -> Tile(id, snapshot.ram, cell, enabled, onClick = null)
-                        TileId.CLAUDE -> Tile(id, TileText(claudeValue), cell, enabled, onClick = onClaudeTap)
-                        TileId.STORAGE -> Tile(id, snapshot.storage, cell, enabled) {
-                            open(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+                        // Target tiles are drawn in a later task; until then an empty cell.
+                        is TargetTile -> Spacer(cell)
+                        is TileId -> when (id) {
+                            TileId.CLOCK -> Tile(id, TileText(snapshot.clock), cell, enabled) { open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+                            TileId.DATE -> Tile(id, TileText(snapshot.date), cell, enabled) { openCalendar(context) }
+                            TileId.WEATHER -> Tile(id, TileText(snapshot.weather), cell, enabled, onClick = onWeatherTap)
+                            TileId.BATTERY -> Tile(id, snapshot.battery, cell, enabled) { open(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }
+                            TileId.RAM -> Tile(id, snapshot.ram, cell, enabled, onClick = null)
+                            TileId.CLAUDE -> Tile(id, TileText(claudeValue), cell, enabled, onClick = onClaudeTap)
+                            TileId.STORAGE -> Tile(id, snapshot.storage, cell, enabled) {
+                                open(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+                            }
                         }
                     }
                 }

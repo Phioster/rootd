@@ -131,7 +131,7 @@ internal fun ThemeSection(settings: RootdSettings, onChange: SettingsChange) {
 
 @Composable
 internal fun TilesSection(settings: RootdSettings, onChange: SettingsChange) {
-    val ordered = settings.tiles + TileId.values().filter { it !in settings.tiles }
+    val ordered = settings.tiles.filterIsInstance<TileId>() + TileId.values().filter { it !in settings.tiles }
     ordered.forEach { tile ->
         val shown = tile in settings.tiles
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

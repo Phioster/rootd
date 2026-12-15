@@ -3,7 +3,13 @@ package org.phioster.rootd.core
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class TileId { CLOCK, DATE, WEATHER, BATTERY, RAM, STORAGE, CLAUDE }
+/** One tile of the status row: one of the fixed [TileId]s or a [TargetTile]. */
+sealed interface Tile
+
+enum class TileId : Tile { CLOCK, DATE, WEATHER, BATTERY, RAM, STORAGE, CLAUDE }
+
+/** A tile that opens the owner's target [targetId]; stored in `tiles` as `t:<id>`. */
+data class TargetTile(val targetId: String) : Tile
 
 const val MAX_DOCK = 5
 
@@ -20,7 +26,7 @@ data class RootdSettings(
     val paletteId: String = "matrix",
     val dock: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
-    val tiles: List<TileId> = listOf(TileId.CLOCK, TileId.DATE, TileId.WEATHER, TileId.BATTERY, TileId.RAM, TileId.STORAGE, TileId.CLAUDE),
+    val tiles: List<Tile> = listOf(TileId.CLOCK, TileId.DATE, TileId.WEATHER, TileId.BATTERY, TileId.RAM, TileId.STORAGE, TileId.CLAUDE),
     val tileAlpha: Float = 0.86f,
     val drawerIcons: Boolean = true,
     /** The "not your home app" card on the home screen was put away with `later`. */
@@ -44,6 +50,8 @@ data class RootdSettings(
     val doubleTapLocks: Boolean = true,
     /** `hide ads`: news items the publisher marks as advertising in the title are not shown ([isMarkedAd]). */
     val newsHideAds: Boolean = true,
+    /** The owner's own targets (spec 7.17): named, tiled or added ones, links, files, folders. At most [MAX_TARGETS]. */
+    val targets: List<Target> = emptyList(),
 )
 
 private const val TERMUX_HOME = "/data/data/com.termux/files/home"
@@ -54,7 +62,7 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("paletteId", s.paletteId)
     put("dock", JSONArray(s.dock))
     put("hidden", JSONArray(s.hidden.toList()))
-    put("tiles", JSONArray(s.tiles.map { it.name }))
+    put("tiles", JSONArray(s.tiles.map { tileKey(it) }))
     put("tileAlpha", s.tileAlpha.toDouble())
     put("drawerIcons", s.drawerIcons)
     put("homeCardDismissed", s.homeCardDismissed)
@@ -73,7 +81,63 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
     put("newsTopic", s.newsTopic)
     put("doubleTapLocks", s.doubleTapLocks)
     put("newsHideAds", s.newsHideAds)
+    if (s.targets.isNotEmpty()) put("targets", JSONArray().apply { for (t in s.targets) put(encodeTarget(t)) })
 }.toString()
+
+private fun tileKey(t: Tile): String = when (t) {
+    is TileId -> t.name
+    is TargetTile -> "t:" + t.targetId
+}
+
+private fun encodeTarget(t: Target) = JSONObject().apply {
+    put("kind", t.kind.name)
+    fun opt(k: String, v: String) { if (v.isNotEmpty()) put(k, v) }
+    opt("name", t.name); opt("label", t.label); opt("pkg", t.pkg); opt("sid", t.shortcutId)
+    opt("source", t.source); opt("word", t.word); opt("uri", t.uri); opt("mime", t.mime)
+    if (t.added) put("added", true)
+}
+
+private fun JSONObject.str(name: String): String = opt(name) as? String ?: ""
+
+/** One stored target, checked field by field; null when it is not a usable entry. The id is never read, only recomputed. */
+private fun decodeTarget(o: JSONObject): Target? {
+    val kind = TargetKind.values().firstOrNull { it.name == o.opt("kind") } ?: return null
+    val name = cleanName(o.str("name"))
+    val label = cleanLabel(o.str("label"))
+    return when (kind) {
+        TargetKind.SHORTCUT -> {
+            val pkg = o.str("pkg"); val sid = o.str("sid")
+            if (!validPackage(pkg) || sid.isEmpty() || sid.length > MAX_SHORTCUT_ID) null
+            else Target(kind, name, label.ifEmpty { pkg.substringAfterLast('.') }, pkg = pkg, shortcutId = sid,
+                source = cleanLabel(o.str("source"), MAX_SOURCE), word = cleanLabel(o.str("word"), MAX_SOURCE), added = o.opt("added") == true)
+        }
+        TargetKind.LINK -> {
+            val link = (checkLink(o.str("uri")) as? LinkCheck.Ok)?.link
+            if (link == null || name.isEmpty()) null else Target(kind, name, label.ifEmpty { linkLabel(link) }, uri = link)
+        }
+        TargetKind.FILE, TargetKind.FOLDER -> {
+            val uri = o.str("uri")
+            if (!uri.startsWith("content://") || uri.length > MAX_LINK || uri.any { it.code < 0x20 || it.code in 0x7F..0x9F } || name.isEmpty()) null
+            else Target(kind, name, label.ifEmpty { if (kind == TargetKind.FILE) "file" else "folder" }, uri = uri,
+                mime = if (kind == TargetKind.FILE) cleanLabel(o.str("mime"), 100).ifEmpty { "*/*" } else "")
+        }
+    }
+}
+
+/** The first [MAX_TARGETS] usable entries, repeated ids dropped. Unnamed, not-added shortcuts are kept only if [tileIds] holds them. */
+private fun decodeTargets(arr: JSONArray, tileIds: Set<String>): List<Target> {
+    val out = LinkedHashMap<String, Target>()
+    for (i in 0 until arr.length()) {
+        if (out.size >= MAX_TARGETS) break
+        val t = runCatching { (arr.opt(i) as? JSONObject)?.let(::decodeTarget) }.getOrNull() ?: continue
+        if (t.id in out) continue
+        if (t.kind == TargetKind.SHORTCUT && t.name.isEmpty() && !t.added && t.id !in tileIds) continue
+        out[t.id] = t
+    }
+    return out.values.toList()
+}
+
+private const val TARGET_TILE_PREFIX = "t:"
 
 /**
  * The stored news sources: a default takes name, topic and address from the current table and only its switch
@@ -124,8 +188,20 @@ fun decodeSettings(text: String?): RootdSettings {
     // Before 0.3.0's folders a project row existed only while pinned: every pinned folder becomes a folder.
     val folders = runCatching { o.strings("claudeFolders")?.filter(::isClaudeFolder)?.distinct() }.getOrNull()
         ?: (DEFAULT_CLAUDE_FOLDERS + pinnedFolders(pins)).distinct()
-    val tiles = runCatching {
-        o.strings("tiles")?.mapNotNull { n -> TileId.values().firstOrNull { it.name == n } }?.distinct()
+    val tileKeys = runCatching { o.strings("tiles") }.getOrNull()
+    val targets = runCatching {
+        (o.opt("targets") as? JSONArray)?.let { decodeTargets(it, tileKeys.orEmpty().filter { k -> k.startsWith(TARGET_TILE_PREFIX) }.map { k -> k.removePrefix(TARGET_TILE_PREFIX) }.toSet()) }
+    }.getOrNull() ?: d.targets
+    val tiles: List<Tile> = runCatching {
+        val known = targets.mapTo(HashSet()) { it.id }
+        var targetTiles = 0
+        tileKeys?.mapNotNull { n ->
+            when {
+                n.startsWith(TARGET_TILE_PREFIX) ->
+                    n.removePrefix(TARGET_TILE_PREFIX).takeIf { it in known && targetTiles < MAX_TARGET_TILES }?.also { targetTiles++ }?.let(::TargetTile)
+                else -> TileId.values().firstOrNull { it.name == n }
+            }
+        }?.distinct()
     }.getOrNull() ?: d.tiles
     return RootdSettings(
         paletteId = runCatching { (o.opt("paletteId") as? String)?.takeIf { it.isNotBlank() } }.getOrNull() ?: d.paletteId,
@@ -147,6 +223,7 @@ fun decodeSettings(text: String?): RootdSettings {
         newsTopic = runCatching { (o.opt("newsTopic") as? String)?.trim()?.takeIf { it.isNotEmpty() } }.getOrNull() ?: d.newsTopic,
         doubleTapLocks = runCatching { o.opt("doubleTapLocks") as? Boolean }.getOrNull() ?: d.doubleTapLocks,
         newsHideAds = runCatching { o.opt("newsHideAds") as? Boolean }.getOrNull() ?: d.newsHideAds,
+        targets = targets,
     )
 }
 
@@ -177,10 +254,10 @@ fun RootdSettings.moveDockTo(key: String, index: Int): RootdSettings {
     return copy(dock = rest.subList(0, at) + key + rest.subList(at, rest.size))
 }
 
-fun RootdSettings.moveTile(tile: TileId, delta: Int): RootdSettings = copy(tiles = tiles.moved(tile, delta))
+fun RootdSettings.moveTile(tile: Tile, delta: Int): RootdSettings = copy(tiles = tiles.moved(tile, delta))
 
 /** Shown tiles lose [tile]; a hidden one is appended at the end. */
-fun RootdSettings.toggleTile(tile: TileId): RootdSettings =
+fun RootdSettings.toggleTile(tile: Tile): RootdSettings =
     copy(tiles = if (tile in tiles) tiles - tile else tiles + tile)
 
 fun RootdSettings.unhide(key: String): RootdSettings = copy(hidden = hidden - key)
@@ -233,3 +310,49 @@ fun claudeFolderLabel(dir: String): String = when {
     dir.startsWith("$TERMUX_HOME/") -> "~" + dir.removePrefix(TERMUX_HOME)
     else -> dir
 }
+
+// --- the owner's targets (spec 7.17)
+
+fun RootdSettings.target(id: String): Target? = targets.firstOrNull { it.id == id }
+
+fun RootdSettings.isTargetTiled(id: String): Boolean = tiles.any { it is TargetTile && it.targetId == id }
+
+/** An unnamed shortcut that was not added by a request and has no tile holds nothing: its entry is dropped. */
+private fun Target.isIdle(tiles: List<Tile>) =
+    kind == TargetKind.SHORTCUT && name.isEmpty() && !added && tiles.none { it is TargetTile && it.targetId == id }
+
+private fun RootdSettings.withoutIdle(): RootdSettings = copy(targets = targets.filterNot { it.isIdle(tiles) })
+
+/** Appends [t]; unchanged when its id is there or the list is full. */
+fun RootdSettings.addTarget(t: Target): RootdSettings =
+    if (targets.size >= MAX_TARGETS || targets.any { it.id == t.id }) this else copy(targets = targets + t)
+
+/**
+ * Gives [t] the owner's [name] (cut to 24); an unknown target gets its entry. A blank name takes the name away
+ * from a shortcut (its entry goes if nothing else holds it) and changes nothing for a link, file or folder.
+ */
+fun RootdSettings.nameTarget(t: Target, name: String): RootdSettings {
+    val n = cleanName(name)
+    val old = target(t.id)
+    if (old == null) return if (n.isEmpty()) this else addTarget(t.copy(name = n))
+    if (n.isEmpty() && old.kind != TargetKind.SHORTCUT) return this
+    return copy(targets = targets.map { if (it.id == t.id) it.copy(name = n) else it }).withoutIdle()
+}
+
+/** Puts [t] on a tile at the end, or takes its tile away; unchanged for a 7th target tile or a full list. */
+fun RootdSettings.toggleTargetTile(t: Target): RootdSettings {
+    val tile = TargetTile(t.id)
+    if (tile in tiles) return copy(tiles = tiles - tile).withoutIdle()
+    if (tiles.count { it is TargetTile } >= MAX_TARGET_TILES) return this
+    val withEntry = if (target(t.id) == null) addTarget(t) else this
+    if (withEntry.target(t.id) == null) return this
+    return withEntry.copy(tiles = withEntry.tiles + tile)
+}
+
+/** Drops the entry and its tile. */
+fun RootdSettings.removeTarget(id: String): RootdSettings =
+    copy(targets = targets.filterNot { it.id == id }, tiles = tiles.filterNot { it is TargetTile && it.targetId == id })
+
+/** Package to the ids of the entries that are published shortcuts, for `LauncherApps.pinShortcuts`. */
+fun RootdSettings.pinnedShortcutIds(): Map<String, List<String>> =
+    targets.filter { it.kind == TargetKind.SHORTCUT }.groupBy({ it.pkg }, { it.shortcutId })

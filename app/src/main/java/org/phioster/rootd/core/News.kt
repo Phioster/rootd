@@ -122,7 +122,7 @@ private const val SAME_TITLE_MIN_LENGTH = 20
 private const val MAX_SEEN = 2000
 private const val MAX_URL = NEWS_MAX_STORED_TEXT
 private const val MAX_TITLE = 300
-private const val MAX_NAME = 40
+private const val MAX_FEED_NAME = 40
 private const val MAX_TOPIC = 16
 
 /** The lowercase host of an `http`/`https` address, or null without a real host (empty labels, user info, bad port). */
@@ -376,7 +376,7 @@ private fun cleanText(raw: String): String {
  * topic is `all` (the topic row's own button). Used by [newSource] and by settings decoding.
  */
 fun cleanSourceLabels(name: String, topic: String): Pair<String, String>? {
-    val n = takeWhole(cleanText(name), MAX_NAME).trimEnd()
+    val n = takeWhole(cleanText(name), MAX_FEED_NAME).trimEnd()
     val t = cleanSourceTopic(topic)
     return if (n.isEmpty() || t.isEmpty() || t == "all") null else n to t
 }
