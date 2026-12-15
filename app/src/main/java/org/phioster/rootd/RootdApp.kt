@@ -27,6 +27,7 @@ import org.phioster.rootd.data.AppRepository
 import org.phioster.rootd.data.ClaudeRepository
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.LayoutStore
+import org.phioster.rootd.data.NewsRepository
 import org.phioster.rootd.data.SettingsStore
 import org.phioster.rootd.data.StatusSource
 import org.phioster.rootd.data.TermuxBridge
@@ -61,6 +62,12 @@ class RootdApp : Application() {
     val claudeRepository by lazy {
         ClaudeRepository(File(filesDir, "claude.json"), termuxBridge, settingsStore, appScope)
     }
+
+    /**
+     * Created only by the news page, its settings section or `:news`; never on the crash-forward path or at
+     * start. Reads `news.json` at its first use; loads nothing by itself.
+     */
+    val newsRepository by lazy { NewsRepository(this, appScope) { settingsStore.settings.value } }
 
     private val widgetReleaseStarted = AtomicBoolean(false)
     private val orphansReleased = AtomicBoolean(false)

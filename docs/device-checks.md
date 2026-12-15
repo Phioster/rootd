@@ -396,3 +396,13 @@ Raster füllt die Höhe:
 - [ ] Bearbeiten-Modus auf Seite 1: Tipp auf eine Statuskachel öffnet weder Uhr noch Kalender noch sonst etwas; er wirkt wie ein Tipp auf eine freie Stelle (Auswahl weg, ohne Auswahl Bearbeiten-Modus aus). Die Kacheln sehen dabei unverändert aus.
 - [ ] Widget aus dem Homemenü hinzufügen, das nicht hinzugefügt werden kann (z. B. die App des Widgets während der Liste deinstallieren, dann antippen): in der Befehlszeile steht kurz `widget not added`, wie `app not found`, und verschwindet von selbst. Im Systemdialog mit Zurück abbrechen oder die Einrichtung abbrechen: keine Meldung.
 - [ ] `layout.json` kaputt (nur wenn ohnehin per `adb` zur Hand, sonst überspringen): eine leere `layout.json` und Neustart: die Fläche ist leer, aber in `files/` liegt nach der ersten Bearbeitung `layout.json.bad`; die Widget-Ids sind nicht freigegeben (nach Zurückkopieren der alten Datei zeigen die Widgets wieder ihren Inhalt).
+
+## 0.4.0
+
+### Task 3
+
+- [ ] Mit Netz in der Befehlszeile `:news` eingeben: nach höchstens etwa 25 s steht dort kurz `news: N items` mit einer Zahl über 0 (bei allen 21 Quellen eher mehrere Hundert).
+- [ ] Gleich danach noch einmal `:news`: die Meldung kommt deutlich schneller (die meisten Feeds antworten „nicht geändert“), die Zahl ist ungefähr gleich.
+- [ ] Flugmodus an, `:news`: nach kurzer Zeit wieder `news: N items` mit ungefähr derselben Zahl wie vorher (aus dem gespeicherten Stand); RootD läuft normal weiter, kein Fehlerdialog.
+- [ ] Flugmodus an lassen, RootD per „Beenden erzwingen“ beenden, Home, `:news`: wieder ungefähr dieselbe Zahl (der Stand kommt aus `news.json`). Danach Flugmodus aus.
+- [ ] Nach einem Absturz-Neustart (`:crash`, dann Home) startet RootD normal; die Nachrichten laden nicht von selbst (nichts zu sehen, nur kein Absturz und keine Verzögerung).

@@ -97,6 +97,9 @@ Aus 0.1.1 bleibt:
 - Gerätetest von 0.3.0 (`docs/device-checks.md`), danach Korrekturen
 - Ein Google-Feed (Discover) links vom Startbildschirm kommt nicht: Google gibt ihn nur für ausgewählte
   Launcher frei. Eine eigene Nachrichtenseite an dieser Stelle ist bisher nur eine Idee, nicht geplant.
+- 0.4.0 (in Arbeit): eine eigene Nachrichtenseite aus RSS-/Atom-Feeds links von Seite 1. Feeds werden nur über
+  `https` geladen: eine Feed-Adresse mit `http://` wird als `https://` abgerufen, unverschlüsselter Verkehr bleibt
+  gesperrt (keine Ausnahme im Manifest). Der gespeicherte Stand liegt in `files/news.json`
 
 ## Bauen
 

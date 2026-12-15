@@ -57,20 +57,22 @@ private val PanelHeight = 48.dp
 internal val PromptPanelHeight = PanelHeight
 
 /** The only place that knows the `:commands`; add new ones here. Returns whether the command did something. */
-private fun commandTable(openSettings: () -> Unit, openClaude: () -> Unit): Map<String, () -> Boolean> = mapOf(
+private fun commandTable(openSettings: () -> Unit, openClaude: () -> Unit, news: () -> Unit): Map<String, () -> Boolean> = mapOf(
     "crash" to { triggerCrash(loop = false); true },
     "crashloop" to { triggerCrash(loop = true); true },
     "settings" to { openSettings(); true },
     "c" to { openClaude(); true },
     "claude" to { openClaude(); true },
+    // Temporary proof of life of the news repository (Plan 4, Task 3); Task 4 replaces what it does.
+    "news" to { news(); true },
 )
 
 /**
  * Runs the `:command` [name]; false for unknown commands. [openSettings] shows the settings screen,
- * [openClaude] the claude panel.
+ * [openClaude] the claude panel, [news] refreshes the news and reports the count.
  */
-fun runPromptCommand(name: String, openSettings: () -> Unit, openClaude: () -> Unit): Boolean =
-    commandTable(openSettings, openClaude)[name]?.invoke() ?: false
+fun runPromptCommand(name: String, openSettings: () -> Unit, openClaude: () -> Unit, news: () -> Unit): Boolean =
+    commandTable(openSettings, openClaude, news)[name]?.invoke() ?: false
 
 /**
  * The prompt: one filled panel (`>` and the field), hits in a filled panel above it. [message], if set,

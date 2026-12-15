@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
@@ -89,6 +93,7 @@ private val OpenDistance = 72.dp
 private val OpenFling = 600.dp // per second, upward
 private const val SETTINGS_FADE_MS = 180
 private const val NOT_FOUND_MS = 2000L
+private const val NEWS_COMMAND_WAIT_MS = 40_000L
 
 /**
  * The home screen: pages of a 4-column grid (page 0 with the status tiles on top), and fixed under them on
@@ -139,6 +144,17 @@ fun HomeScreen(
         }
     }
     val say = { text: String -> messageText = text; messageTick++ }
+    // `:news` (temporary, Plan 4 Task 3): refresh, then `news: N items` once no refresh runs any more.
+    val newsScope = rememberCoroutineScope()
+    val newsCommand = {
+        val news = app.newsRepository
+        news.refresh()
+        newsScope.launch {
+            val s = withTimeoutOrNull(NEWS_COMMAND_WAIT_MS) { news.state.first { it.loaded && !it.loading } }
+            say(if (s == null) "news: still loading" else "news: ${s.items.size} items")
+        }
+        Unit
+    }
     LaunchedEffect(widgetAdd.failures) { if (widgetAdd.failures > 0) say("widget not added") }
 
     // The claude area (ClaudePanel.kt). The repository is touched only once the tile is on or the panel was
@@ -554,7 +570,12 @@ fun HomeScreen(
                             }
                         },
                         onCommand = { name ->
-                            runPromptCommand(name, openSettings = { setSettingsOpen(true) }, openClaude = { setClaudeOpen(true) })
+                            runPromptCommand(
+                                name,
+                                openSettings = { setSettingsOpen(true) },
+                                openClaude = { setClaudeOpen(true) },
+                                news = newsCommand,
+                            )
                         },
                         resetKey = promptResetTick,
                         message = if (showMessage) messageText else null,
