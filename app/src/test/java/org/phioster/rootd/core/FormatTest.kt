@@ -128,15 +128,15 @@ class FormatTest {
         val c = chat()
         val none = RootdSettings()
         val named = none.nameTarget(c, " mama ")
-        assertEquals("named: mama", nameLine(none, named, c, " mama "))
-        assertEquals("name removed", nameLine(named, named.nameTarget(c, ""), c, ""))
+        assertEquals("named: mama" to true, nameLine(none, named, c, " mama "))
+        assertEquals("name removed" to true, nameLine(named, named.nameTarget(c, ""), c, ""))
         assertNull(nameLine(none, none.nameTarget(c, "  "), c, "  ")) // nothing was named, nothing to say
         val l = lnk()
         val withLink = none.addTarget(l)
         assertNull(nameLine(withLink, withLink.nameTarget(l, ""), l, "")) // a link keeps its name
-        assertEquals("named: zug", nameLine(withLink, withLink.nameTarget(l, "zug"), l, "zug"))
+        assertEquals("named: zug" to true, nameLine(withLink, withLink.nameTarget(l, "zug"), l, "zug"))
         var list = RootdSettings()
         for (i in 0 until 100) list = list.addTarget(lnk("https://a.b/$i"))
-        assertEquals("list is full (100)", nameLine(list, list.nameTarget(c, "mama"), c, "mama"))
+        assertEquals("list is full (100)" to false, nameLine(list, list.nameTarget(c, "mama"), c, "mama"))
     }
 }

@@ -121,16 +121,18 @@ fun tileToggleLine(before: RootdSettings, after: RootdSettings, t: Target): Pair
 }
 
 /**
- * The prompt's line after `[name]` and Enter: `named: <name>`, `name removed`, a refusal when the list is full,
- * or null when nothing changed (a blank name on an unnamed entry, or on a link, file or folder).
+ * The prompt's line after `[name]` and Enter, with whether it is an ok-line: `named: <name>`, `name removed`, a
+ * refusal when the list is full, or null when nothing changed (a blank name on an unnamed entry, or on a link,
+ * file or folder).
  */
-fun nameLine(before: RootdSettings, after: RootdSettings, t: Target, typed: String): String? {
+fun nameLine(before: RootdSettings, after: RootdSettings, t: Target, typed: String): Pair<String, Boolean>? {
     val n = cleanName(typed)
     if (n.isEmpty()) {
         val old = before.target(t.id) ?: return null
-        return if (old.kind == TargetKind.SHORTCUT && old.name.isNotEmpty() && after.target(t.id)?.name.isNullOrEmpty()) "name removed" else null
+        val removed = old.kind == TargetKind.SHORTCUT && old.name.isNotEmpty() && after.target(t.id)?.name.isNullOrEmpty()
+        return if (removed) "name removed" to true else null
     }
-    return if (after.target(t.id)?.name == n) "named: $n" else "list is full ($MAX_TARGETS)"
+    return if (after.target(t.id)?.name == n) "named: $n" to true else "list is full ($MAX_TARGETS)" to false
 }
 
 /**

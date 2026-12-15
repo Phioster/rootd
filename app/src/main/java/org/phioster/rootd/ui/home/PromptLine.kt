@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -229,16 +230,21 @@ fun PromptLine(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (top.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().background(fill, RectangleShape).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                // By index, not by hit key: at most four rows, and keys of contacts may repeat.
+                // One composition per (place, hit): when the list changes under the finger (a shortcut load arrives
+                // between down and up), the row at that place is a new one whose touch handler never saw the down,
+                // so the press does nothing instead of acting on the hit that now sits there. The index keeps the key
+                // unique (contact keys may repeat); at most four rows.
                 top.forEachIndexed { i, hit ->
-                    val holdable = shownHeld == null && (hit is TargetHit || hit is ShortcutHit)
-                    HitRow(
-                        title = hit.title,
-                        tag = hit.tag,
-                        top = i == 0,
-                        onClick = { tap(hit) },
-                        onLongClick = if (holdable) ({ held = hit }) else null,
-                    )
+                    key(i, hit) {
+                        val holdable = shownHeld == null && (hit is TargetHit || hit is ShortcutHit)
+                        HitRow(
+                            title = hit.title,
+                            tag = hit.tag,
+                            top = i == 0,
+                            onClick = { tap(hit) },
+                            onLongClick = if (holdable) ({ held = hit }) else null,
+                        )
+                    }
                 }
                 val heldTarget = shownHeld?.let { targetOf(it) }
                 if (heldTarget != null && !naming) {

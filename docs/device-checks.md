@@ -594,6 +594,8 @@ Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der E
 - [ ] Mit einem Ordner aus einem Cloud-Speicher (falls vorhanden): der Bereich öffnet sich trotzdem sofort; ein Zustand erscheint höchstens nach ein paar Sekunden.
 - [ ] Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `settings → shortcuts`: oben `not the home app: app shortcuts are off` mit `[set as home]`; der Knopf führt zur Auswahl der Start-App, danach ist die Zeile weg.
 - [ ] Hinweis für später (Öffnen eines Ordners, nächster Schritt): in der Dateien-App geht Zurück erst die Ordner hinauf, bevor es zu RootD zurückkommt; Home kommt sofort zurück. Das ist das Verhalten der Dateien-App, kein Fehler.
+- [ ] Einstellungen schließen, `shortcuts` neu öffnen: die neue Datei- und die neue Ordnerzeile zeigen kein `· no access`, der Ordner heißt wie im Dateimanager.
+- [ ] Einen als Ziel angelegten Ordner im Dateimanager löschen: in den Einstellungen steht `· gone`; beim Öffnen meldet die Dateien-App das Fehlen.
 
 ### Befehlszeile und Kacheln
 - [ ] `spo` + Enter öffnet Spotify wie immer.
@@ -613,5 +615,13 @@ Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der E
 - [ ] Doppeltipp auf die Ziel-Kachel sperrt nicht, Doppeltipp daneben sperrt.
 - [ ] Langer Druck auf einen Treffer öffnet nicht das Menü der Startseite.
 - [ ] Ordner-Kachel/Treffer öffnet den Ordner in der Dateien-App.
-- [ ] Einstellungen schließen, `shortcuts` neu öffnen: die neue Datei- und die neue Ordnerzeile zeigen kein `· no access`, der Ordner heißt wie im Dateimanager.
 - [ ] `:sc` gibt es nicht mehr: `:sc` + Enter leert nur die Zeile.
+- [ ] Langer Druck auf `mama` → `[untile]` → unten `tile removed: mama` (normale Schrift), die Kachel oben ist weg.
+- [ ] Einen Chat, der als Kachel oder mit Namen angelegt ist, in WhatsApp löschen (oder die App deinstallieren), dann auf die Kachel oder den Treffer tippen → unten rot `gone: …` bzw. `app missing: …`; RootD stürzt nicht ab.
+- [ ] Während ein Ordner aus einem langsamen Speicher noch öffnet, ein zweiter Tipp auf einen Treffer oder eine Kachel → unten `busy`, nichts anderes passiert.
+- [ ] Startseiten-Gesten bei geschlossener Tastatur: langer Druck auf eine freie Stelle öffnet das Menü, Doppeltipp auf eine freie Stelle sperrt.
+- [ ] Dasselbe, während `ma` getippt ist und die Treffer zu sehen sind: langer Druck auf eine freie Stelle öffnet weiter das Menü, Doppeltipp auf eine freie Stelle sperrt weiter.
+- [ ] Zurück im Namensmodus bei offener Tastatur: das erste Zurück schließt die Tastatur, das zweite bringt `> ma` mit seinen Treffern zurück; der Name ist unverändert.
+- [ ] Im Namensmodus die Tastatur mit Zurück schließen und dann warten: links steht weiter `name>`, bis Zurück oder Home gedrückt wird. Bitte sagen, ob das hängend wirkt.
+- [ ] Bei einem Chat mit Namen: langer Druck → `[name]`, das Feld leer lassen, Enter → unten `name removed`; der Chat heißt wieder wie in WhatsApp.
+- [ ] `:settings`, `:claude` und `:news` öffnen wie in 0.4.1.
