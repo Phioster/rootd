@@ -28,7 +28,9 @@ case $1 in
   agents) [ -e "$HOME/agents-fail" ] && exit 1
           [ "${3:-}" = --all ] && [ -e "$HOME/agents-all-fail" ] && exit 1
           if [ "${3:-}" = --all ]; then cat "$HOME/agents-all.json"; else cat "$HOME/agents.json"; fi; exit 0 ;;
-  attach|stop|rm) echo "$1 $2"; exit 0 ;;
+  stop) [ -e /proc/$$/fd/9 ] && echo "fd9 open" >> "$HOME/stub.log"
+        [ -e "$HOME/stop-fail" ] && { echo "error: no such session"; exit 1; }; echo "$1 $2"; exit 0 ;;
+  attach|rm) echo "$1 $2"; exit 0 ;;
 esac
 name="" resume=""
 while [ $# -gt 0 ]; do case $1 in
@@ -131,7 +133,13 @@ check "project running by cwd" "$L" --arg d "$HOME/proj" '.items[] | select(.key
 check "folder with named session: no project row" "$L" --arg d "$HOME/named" '[.items[] | select(.key == "p:"+$d)] | length == 0'
 check "pinned folder without history" "$L" --arg d "$HOME/empty" '.items[] | select(.key == "p:"+$d) | .id == "" and .last == 0 and .running == false'
 check "missing pinned folder skipped" "$L" --arg d "$HOME/missing" '[.items[] | select(.dir == $d)] | length == 0'
-check "every item has all fields (alias optional)" "$L" '[.items[] | (keys - ["alias"] == ["dir","id","key","kind","last","running","title","wait"])] | all'
+check "every item has all fields (alias optional)" "$L" '[.items[] | (keys - ["alias"] == ["bg","dir","id","key","kind","last","running","title","wait"])] | all'
+# bg: the active entry (for a project: every active entry in its folder, and exactly one) runs in the background
+check "bg: background session" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .bg == true'
+check "bg: interactive session is not" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .bg == false'
+check "bg: inactive session is not" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .bg == false'
+check "bg: project with an interactive session is not" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .bg == false'
+check "bg: inactive project is not" "$L" --arg d "$HOME/empty" '.items[] | select(.key == "p:"+$d) | .bg == false'
 # alias: the name from ~/.claude-sessions, only where it differs from the title shown
 check "alias: map name under a live name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .alias == "Comma, name"'
 check "alias: map name under a claude-titel title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Alpha fallback"'
@@ -146,6 +154,11 @@ jq --arg id "$ID1" --arg d "$HOME/proj" '. + [{"sessionId":$id,"id":"00000001","
 L=$(run list "$HOME/proj")
 check "whitespace-only live name keeps the title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Title From App" and .running == true'
 check "project: waits if any session in its folder waits" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .running == true and .wait == true'
+check "bg: project with two active sessions (one background) is not" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .bg == false'
+jq --arg d "$HOME/proj" '[.[] | objects | select(.cwd != $d)] + [{"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background"}]' \
+  "$T/agents.orig" > "$HOME/agents.json"
+L=$(run list "$HOME/proj")
+check "bg: project with exactly one active session, a background one" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .bg == true'
 cp "$T/agents.orig" "$HOME/agents.json"
 
 touch "$HOME/agents-fail"; L=$(run list "$HOME/proj"); rc=$?; rm "$HOME/agents-fail"
@@ -299,6 +312,91 @@ O=$("$SCRIPT" term "s:$IDB" 2>>"$T/stderr"); rc=$?
 O=$("$SCRIPT" term "s:aaaaaaaa-0000-0000-0000-00000000dead" 2>>"$T/stderr"); rc=$?
 [ $rc = 1 ] && [[ $O == "rootd-claude: "* ]] && [[ $O != *'{'* ]] && ok "term on an unknown key: plain line, no JSON" || bad "term unknown key: plain line" "rc=$rc $O"
 
+# --- stop: exactly one background session, the one asked for; never several, never rm ---
+stoplines() { grep -E '^(stop|rm) ' "$HOME/stub.log" 2>/dev/null; }
+nostop() { if [ -z "$(stoplines)" ]; then ok "$1"; else bad "$1" "$(cat "$HOME/stub.log")"; fi; }
+agents_with() { jq "$@" "$T/agents.orig" > "$HOME/agents.json"; }
+: > "$HOME/stub.log"; S=$(run stop "s:$ID3"); rc=$?
+check "stop a background session: stopped" "$S" '. == {"ok":true,"state":"stopped"}'
+[ $rc = 0 ] && [ "$(stoplines)" = "stop 00000003" ] && ok "stop: exactly one claude stop, with its id from claude agents" \
+  || bad "stop: exactly one claude stop with its id" "rc=$rc $(cat "$HOME/stub.log")"
+grep -q '^fd9 open' "$HOME/stub.log" && bad "stop: claude runs without the lock's fd 9" || ok "stop: claude runs without the lock's fd 9"
+
+: > "$HOME/stub.log"; S=$(run stop "s:$IDB"); rc=$?
+check "stop an interactive session: refused" "$S" '. == {"ok":false,"error":"interactive"}'
+[ $rc = 1 ] && ok "stop interactive: exit 1" || bad "stop interactive: exit 1" "rc=$rc"
+nostop "stop interactive: no claude stop"
+
+touch -d @1700000000 "$(lockfile "$ID1")"
+: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
+check "stop a session that is not active: stopped (nothing to do)" "$S" '. == {"ok":true,"state":"stopped"}'
+nostop "stop not active: no claude stop"
+printf 'started\n' > "$(lockfile "$ID1")"
+: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
+check "stop within 30 s of a start, not listed yet: starting" "$S" '. == {"ok":false,"error":"starting"}'
+nostop "stop while starting: no claude stop"
+: > "$(lockfile "$ID1")"
+
+agents_with --arg d "$HOME/proj" '. + [{"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background"},
+  {"sessionId":"ffffffff-0000-0000-0000-00000000000f","id":"ffffffff","cwd":$d,"kind":"background"}]'
+: > "$HOME/stub.log"; S=$(run stop "p:$HOME/proj")
+check "stop a folder with two background sessions: several" "$S" '. == {"ok":false,"error":"several"}'
+nostop "several: no claude stop"
+agents_with --arg d "$HOME/proj" '. + [{"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background"}]'
+: > "$HOME/stub.log"; S=$(run stop "p:$HOME/proj")
+check "stop a folder with one background session (and an interactive one): stopped" "$S" '. == {"ok":true,"state":"stopped"}'
+[ "$(stoplines)" = "stop eeeeeeee" ] && ok "folder: exactly the background one stopped" || bad "folder: exactly the background one stopped" "$(cat "$HOME/stub.log")"
+cp "$T/agents.orig" "$HOME/agents.json"
+: > "$HOME/stub.log"; S=$(run stop "p:$HOME/proj")
+check "stop a folder with only an interactive session: interactive" "$S" '. == {"ok":false,"error":"interactive"}'
+nostop "folder, interactive only: no claude stop"
+: > "$HOME/stub.log"; S=$(run stop "p:$HOME/empty")
+check "stop a folder with nothing active: stopped" "$S" '. == {"ok":true,"state":"stopped"}'
+nostop "folder, nothing active: no claude stop"
+
+agents_with --arg id "$ID3" '. + [{"sessionId":$id,"id":"0000000d","kind":"background"}]'
+: > "$HOME/stub.log"; S=$(run stop "s:$ID3")
+check "stop a session id listed twice: several" "$S" '. == {"ok":false,"error":"several"}'
+nostop "id listed twice: no claude stop"
+agents_with --arg id "$ID1" '. + [{"sessionId":$id,"kind":"background"}]'
+: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
+check "background entry without a stop id: stop" "$S" '. == {"ok":false,"error":"stop"}'
+nostop "no stop id: no claude stop"
+agents_with --arg id "$ID1" '. + [{"sessionId":$id,"id":"-rf","kind":"background"}]'
+: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
+check "background entry with a bad stop id: stop" "$S" '. == {"ok":false,"error":"stop"}'
+nostop "bad stop id: no claude stop"
+cp "$T/agents.orig" "$HOME/agents.json"
+
+LOCK3=$(lockfile "$ID3"); mkfifo "$HOME/hold"
+flock "$LOCK3" bash -c 'read -r _ < "$1"' _ "$HOME/hold" & PH=$!
+until_ bash -c '! flock -n "$1" true' _ "$LOCK3" || bad "test holds the lock"
+: > "$HOME/stub.log"; S=$(run stop "s:$ID3")
+check "stop while the session lock is held: starting" "$S" '. == {"ok":false,"error":"starting"}'
+nostop "lock busy: no claude stop"
+printf 'go\n' 1<>"$HOME/hold"; wait $PH; rm -f "$HOME/hold"
+
+touch "$HOME/stop-fail"; : > "$HOME/stub.log"; S=$(run stop "s:$ID3"); rc=$?; rm "$HOME/stop-fail"
+check "claude stop failing: error stop" "$S" '. == {"ok":false,"error":"stop"}'
+[ $rc = 1 ] && [ "$(stoplines)" = "stop 00000003" ] && ok "claude stop failing: one call, exit 1" || bad "claude stop failing: one call, exit 1" "rc=$rc $(cat "$HOME/stub.log")"
+touch "$HOME/agents-fail"; : > "$HOME/stub.log"; S=$(run stop "s:$ID3"); rm "$HOME/agents-fail"
+check "agents failing: error agents" "$S" '. == {"ok":false,"error":"agents"}'
+nostop "agents failing: no claude stop"
+
+printf 'started\n' > "$LOCK3"
+S=$(run stop "s:$ID3"); check "stop of a listed session within 30 s of its start: stopped" "$S" '.state == "stopped"'
+[ -s "$LOCK3" ] && bad "stop clears the start stamp" || ok "stop clears the start stamp"
+
+: > "$HOME/stub.log"
+S=$(run stop 's:$(touch pwned)'); check "hostile session key: unknown" "$S" '. == {"ok":false,"error":"unknown"}'
+S=$(run stop "s:-n"); check "stop id with leading -: unknown" "$S" '. == {"ok":false,"error":"unknown"}'
+S=$(run stop "p:$HOSTILE"); check "hostile folder key: dir" "$S" '. == {"ok":false,"error":"dir"}'
+S=$(run stop "x:1"); check "stop bad key: usage" "$S" '. == {"ok":false,"error":"usage"}'
+S=$(run stop); check "stop without key: usage" "$S" '. == {"ok":false,"error":"usage"}'
+S=$(run stop "s:$ID3" extra); check "stop with two arguments: usage" "$S" '. == {"ok":false,"error":"usage"}'
+nostop "hostile and bad keys: no claude stop"
+[ -e "$HOME/pwned" ] || [ -e pwned ] && bad "stop: no command substitution" || ok "stop: no command substitution"
+
 # --- slug as claude makes it: every character but A-Z a-z 0-9 becomes '-' ---
 mkdir -p "$HOME/my_proj x"; P_ODD="$HOME/.claude/projects/$(slug "$HOME/my_proj x")"; mkdir -p "$P_ODD"
 IDF=$(id f); echo '{}' > "$P_ODD/$IDF.jsonl"; touch -d @1700000400 "$P_ODD/$IDF.jsonl"
@@ -350,7 +448,7 @@ yes_ 'new "$(touch pwned)": name verbatim' grep -qxF -- "\$(touch pwned)|$NEWID|
 
 # --- missing tools: the script says so itself (never a bare exit 127) ---
 before=$(md5sum < "$HOME/.claude-sessions")
-for c in "list" "start s:$ID1" "new Gone x"; do
+for c in "list" "start s:$ID1" "new Gone x" "stop s:$ID3"; do
   O=$(ROOTD_CLAUDE_BIN="$T/bin/no-claude" "$SCRIPT" $c 2>>"$T/stderr"); rc=$?
   check "claude missing: $c answers claude missing" "$O" '. == {"ok":false,"error":"claude missing"}'
   [ $rc = 1 ] && ok "claude missing: $c exits 1" || bad "claude missing: $c exits 1" "rc=$rc"

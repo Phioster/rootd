@@ -19,14 +19,19 @@ Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
 - Tipp auf eine Zeile startet die Sitzung im Hintergrund und holt die Claude-App nach vorne; läuft sie schon, nur
   die App. Nie zwei Prozesse auf einer Sitzung, mit einer Lücke: startet das Termux-Widget bzw. ein Shortcut
   dieselbe Sitzung in denselben zwei Sekunden, kennt es RootDs Sperre nicht (siehe `termux/README.md`)
-- Langer Druck: `[terminal]` (die Sitzung im Termux-Fenster) und `[pin]`/`[unpin]`
+- Langer Druck: `[terminal]` (die Sitzung im Termux-Fenster) und `[pin]`/`[unpin]`; bei einer Sitzung, die im
+  Hintergrund läuft, dazwischen `[stop]`: beendet genau diese eine Sitzung ohne Rückfrage (der lange Druck ist die
+  Sicherung), die Zeile zeigt `stopping`, die Liste bleibt offen. Das Gespräch bleibt erhalten, ein Tipp auf die
+  Zeile setzt es fort. Kein `[stop]` für eine Sitzung im Termux-Fenster, für eine Zeile, die gerade startet, und
+  für eine Projektzeile mit mehreren laufenden Sitzungen
 - `[all N]`: die ganze Liste mit Filterzeile (Titel, alter Name aus `~/.claude-sessions`, Ordnername)
 - `[+ new project]`: Name und Beschreibung; legt Ordner, Sitzung und die Zeile in `~/.claude-sessions` an wie
   „Neue Idee“ und öffnet die Claude-App
 - Fehlt etwas (Termux, Berechtigung, `allow-external-apps`, das Skript, `claude`, `jq` oder `flock`), sagt eine
   Zeile oben in der Liste, was; läuft Termux nicht (nach einem Neustart), `open termux once`. Der Rest von
   RootD läuft normal weiter
-- Die Liste schließt sich nach jeder Aktion, bei Tipp daneben, Zurück und Home von selbst
+- Die Liste schließt sich nach jeder Aktion (außer `[pin]` und `[stop]`), bei Tipp daneben, Zurück und Home von
+  selbst
 - Einstellungen, Bereich `claude`: angeheftete Einträge mit `[unpin]` (Anheften ordnet nur; eine abgeheftete
   Projektzeile bleibt in der Liste), darunter `folders`, die Projektordner der Liste, je mit `[remove]`, dann der
   Termux-Zustand mit `[check]`. Anfangs sind es Sanctumd, Glyphsmith und Flaresmith plus jeder vorher angeheftete

@@ -1,10 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # rootd-claude: Claude sessions for the RootD launcher.
 #   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
-#                               {key,kind,id,title,dir,last,running,wait[,alias]}
+#                               {key,kind,id,title,dir,last,running,wait,bg[,alias]}
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions
+#   stop <key>                  `claude stop` of exactly one background session (the key's); never several, never rm
 # key = s:<session id> | p:<absolute folder>. stdout carries exactly one JSON document
 # (except `term`, which becomes claude, or prints one plain line on failure); diagnostics go to stderr.
 # JSON is built only with jq. A missing jq, claude or flock is answered as
@@ -90,12 +91,14 @@ cmd_list() {
       '{key:("p:"+$d),kind:"project",id:$id,title:$t,dir:$d,last:$l}')$'\n'
   done
   # The active entries of an item: by session id, or every one whose cwd is a project's folder. `running`:
-  # any is active; `wait`: any waits for the owner (state/status "blocked"). A session's live name (as the
+  # any is active; `wait`: any waits for the owner (state/status "blocked"); `bg`: exactly one is active and it
+  # runs in the background (what `stop` may end). A session's live name (as the
   # Claude app shows it) replaces the title unless it is blank; `alias`: the map's name where it differs
   # from the title shown (so a filter still finds it).
   printf '%s' "$items" | jq -cs --argjson a "$a" --argjson k "$known" '{v:1,agents:$k,items:map(. as $i
     | [$a[] | select(if $i.kind == "session" then .sessionId == $i.id else .cwd == $i.dir end)] as $es
-    | . + {running: ($es | length > 0), wait: any($es[]; .state == "blocked" or .status == "blocked")}
+    | . + {running: ($es | length > 0), wait: any($es[]; .state == "blocked" or .status == "blocked"),
+           bg: (($es | length) == 1 and $es[0].kind == "background")}
     | (if $i.kind == "session" then ($es[0].name? // "") else "" end) as $live
     | if ($live | type) == "string" and ($live | test("\\S")) then .title = $live else . end
     | ((.map? // "") | if type == "string" then . else "" end) as $m | del(.map)
@@ -198,6 +201,38 @@ cmd_term() {
   exec env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" --session-id "$R_ID"
 }
 
+# stop: ends exactly one background session, the key's, with `claude stop <id>`, under the session lock (busy: a
+# start is under way, refused). The id is the entry's own `id` in `claude agents --json` (the short id claude
+# printed as "backgrounded · <id>", which `claude stop`/`claude attach` take; `term` attaches with it too).
+# A session key: the entry with that session id; a folder key: the background entry among those whose cwd is the
+# folder. Several candidates are never guessed between; an interactive one (a Termux window) is never stopped;
+# nothing active is already stopped. Never `claude rm`.
+cmd_stop() {
+  [ $# = 1 ] || fail usage "stop <key>"
+  resolve "$1"
+  local a es bgs id
+  lock_open
+  lock_take || fail starting "this session is starting right now"
+  a=$(agents) || fail agents "claude agents --json failed; nothing stopped"
+  es=$(jq -c --arg id "$R_ID" --arg dir "$R_DIR" --arg kind "$R_KIND" \
+    'map(select(if $kind == "session" then .sessionId == $id else .cwd == $dir end))' <<<"$a")
+  if [ "$(jq 'length' <<<"$es")" = 0 ]; then
+    stamp_fresh && fail starting "started moments ago, not listed yet"
+    jq -cn '{ok:true,state:"stopped"}'; return 0
+  fi
+  bgs=$(jq -c 'map(select(.kind == "background"))' <<<"$es")
+  case $R_KIND:$(jq 'length' <<<"$bgs"):$(jq 'length' <<<"$es") in
+    session:1:1|project:1:*) ;;
+    session:*:1|project:0:*) fail interactive "not a background session" ;;
+    *) fail several "several active sessions match; nothing stopped" ;;
+  esac
+  id=$(jq -r '.[0].id // ""' <<<"$bgs")
+  is_id "$id" || fail stop "no usable id from claude agents"
+  "$CLAUDE" stop "$id" >&2 2>&1 </dev/null 9>&- || fail stop "claude stop $id failed"
+  stamp_clear   # not starting any more: a start right after is not held back
+  jq -cn '{ok:true,state:"stopped"}'
+}
+
 cmd_new() {
   [ $# = 2 ] || fail usage "new <name> <description>"
   local NAME=$1 IDEE=$2 SLUG DIR ID out short try nl=""
@@ -240,11 +275,12 @@ if ! command -v jq >/dev/null; then
   if [ "$PLAIN" = 1 ]; then echo "rootd-claude: jq missing (pkg install jq)"; else printf '%s\n' '{"ok":false,"error":"jq missing"}'; fi
   exit 1
 fi
-case $cmd in list|start|term|new) command -v "$CLAUDE" >/dev/null || fail "claude missing" "claude missing: no $CLAUDE in PATH" ;; esac
+case $cmd in list|start|term|new|stop) command -v "$CLAUDE" >/dev/null || fail "claude missing" "claude missing: no $CLAUDE in PATH" ;; esac
 case $cmd in
   list) cmd_list "$@" ;;
   start) cmd_start "$@" ;;
   term) cmd_term "$@" ;;
   new) cmd_new "$@" ;;
-  *) fail usage "usage: rootd-claude list|start|term|new" ;;
+  stop) cmd_stop "$@" ;;
+  *) fail usage "usage: rootd-claude list|start|term|new|stop" ;;
 esac

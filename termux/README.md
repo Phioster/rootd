@@ -10,6 +10,7 @@ rootd-claude list [<projektordner>…]   # die Ordner aus RootDs Einstellungen (
 rootd-claude start <key>              # key = s:<sitzungs-id> | p:<ordner>
 rootd-claude term <key>               # Sitzung im Termux-Fenster
 rootd-claude new <name> <beschreibung>
+rootd-claude stop <key>               # beendet genau eine Hintergrund-Sitzung (claude stop)
 ```
 
 ## Einrichten
@@ -30,14 +31,16 @@ obwohl die Zeile schon drinsteht, ist genau das der Grund. Termux nie „Beenden
 beendet alle laufenden Claude-Sitzungen.
 
 `list` gibt `{"v":1,"agents":true|false,"items":[…]}` aus, je Eintrag
-`{key,kind,id,title,dir,last,running,wait}` und wahlweise `alias`. Bei einer aktiven Sitzung kommt
+`{key,kind,id,title,dir,last,running,wait,bg}` und wahlweise `alias`. Bei einer aktiven Sitzung kommt
 `title` aus dem Namen, den `claude agents --json` meldet (wie in der Claude-App; ein leerer oder nur
 aus Leerzeichen bestehender Name zählt nicht), sonst aus `claude-titel` bzw. `~/.claude-sessions`.
 `alias` ist der Name aus `~/.claude-sessions`, wenn er vom gezeigten Titel abweicht (damit der Filter
 in RootD die Sitzung auch unter ihm findet). `running`: die Sitzung ist aktiv, bei einer
 Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf den Besitzer
-(`state`/`status` = `blocked`). `agents:false` heißt: `claude agents --json` hat nicht geantwortet,
-ob etwas läuft, ist unbekannt.
+(`state`/`status` = `blocked`). `bg`: genau eine Sitzung ist aktiv (bei einer
+Projektzeile: genau eine in ihrem Ordner), und sie läuft im Hintergrund – nur dann bietet RootD `[stop]` an
+(ein älteres Skript ohne `bg` heißt für RootD: kein `[stop]`). `agents:false` heißt: `claude agents --json` hat
+nicht geantwortet, ob etwas läuft, ist unbekannt.
 
 `start` antwortet `{"ok":true,"state":"started"|"running"|"starting"}` oder
 `{"ok":false,"error":"…"}` (`unknown`, `dir`, `usage`, `agents`, `unsaved`, `start`, `copy`, `lock`),
@@ -45,6 +48,18 @@ ob etwas läuft, ist unbekannt.
 `mkdir`, `dir`, `start`, `noid`). Fehlt `jq`, `claude` oder (bei `start`/`term`) `flock`, antwortet der
 Befehl `{"ok":false,"error":"jq missing"}` bzw. `"claude missing"` bzw. `"flock missing"` (Exit 1), nie
 mit einem nackten Exit 127.
+
+`stop` antwortet `{"ok":true,"state":"stopped"}` (beendet, oder es lief nichts: dann wird nichts
+aufgerufen) oder `{"ok":false,"error":"…"}`: `interactive` (läuft in einem Termux-Fenster, wird nie beendet),
+`several` (ein Ordner mit mehreren Hintergrund-Sitzungen bzw. eine ID mehrfach gelistet: es wird nie geraten und
+nie mehr als eine beendet), `starting` (die Sperre ist belegt, oder ein Start vor weniger als 30 s ist noch nicht
+gelistet), `agents`, `stop` (`claude stop` schlug fehl oder `claude agents` nannte keine brauchbare ID), dazu
+`unknown`, `dir`, `usage` wie bei `start`. Es läuft unter derselben Sperre wie `start`/`term` und ruft genau
+einmal `claude stop <id>` auf, mit der `id` des Eintrags aus `claude agents --json` (der Kurz-ID, die `claude
+--bg` als `backgrounded · <id>` meldet und mit der `term` sich per `claude attach` anhängt). Bei einem
+Schlüssel `s:` ist es der Eintrag mit dieser Sitzungs-ID, bei `p:` der eine Hintergrund-Eintrag unter denen,
+deren `cwd` der Ordner ist. Nie `claude rm`: das Gespräch bleibt gespeichert. Danach wird der Startstempel
+gelöscht. Ein älteres Skript ohne `stop` antwortet `usage`, RootD zeigt dann `not stopped`.
 
 **Sperre:** `start` hält je Sitzung (bzw. je Ordner bei einem frischen Start) mit `flock -n` eine
 Sperrdatei in `$TMPDIR` (`rootd-claude-<hash>.flock`), und zwar für die ganze Prüfung samt Start. Der
@@ -70,9 +85,10 @@ Sitzung braucht keine Sperre.
 - Es startet nie einen zweiten Prozess auf eine laufende Sitzung, soweit es selbst startet. Die eine
   Lücke: das Termux-Widget bzw. ein Shortcut (`~/.shortcuts/claude`) kennt die Sperre nicht; startet
   es dieselbe Sitzung in denselben zwei Sekunden wie RootD (bevor `claude agents` sie zeigt), laufen
-  zwei. Es stoppt oder löscht nur eine einzige Art von Sitzung: eine Kopie, die Claude beim Fortsetzen
-  gerade selbst angelegt hat und die nachweislich vorher nicht da war (geht `claude agents --all`
-  schief, fehlt der Nachweis, und die Kopie bleibt). Andere Sitzungen fasst es nie an.
+  zwei. Von sich aus stoppt oder löscht es nur eine einzige Art von Sitzung: eine Kopie, die Claude beim
+  Fortsetzen gerade selbst angelegt hat und die nachweislich vorher nicht da war (geht `claude agents --all`
+  schief, fehlt der Nachweis, und die Kopie bleibt). Sonst beendet nur `stop` etwas, und nur die eine
+  Hintergrund-Sitzung, nach der gefragt wurde (ohne sie zu löschen). Andere Sitzungen fasst es nie an.
 
 ## Grenzen
 

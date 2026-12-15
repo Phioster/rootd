@@ -19,11 +19,18 @@ fun claudeRefreshDecision(nowMs: Long, lastRunMs: Long?, force: Boolean, inFligh
 }
 
 /**
- * Review Focus 2: a key is started only when no start of it is under way and the list received in this
+ * Review Focus 2: a key is started only when no start or stop of it is under way and the list received in this
  * process ([freshEntry]; null when only cached rows are known) does not say it runs.
  */
-fun mayStartClaude(key: String, starting: Set<String>, freshEntry: ClaudeEntry?): Boolean =
-    key !in starting && freshEntry?.running != true && freshEntry?.waiting != true
+fun mayStartClaude(key: String, starting: Set<String>, freshEntry: ClaudeEntry?, stopping: Set<String> = emptySet()): Boolean =
+    key !in starting && key !in stopping && freshEntry?.running != true && freshEntry?.waiting != true
+
+/**
+ * `[stop]` is offered (and a stop asked) only for an entry of a list received in this process ([fresh]) that
+ * runs or waits in the background, while no start ([starting]) or stop ([stopping]) of its key is under way.
+ */
+fun canStopClaude(entry: ClaudeEntry, fresh: Boolean, starting: Set<String>, stopping: Set<String> = emptySet()): Boolean =
+    fresh && (entry.running || entry.waiting) && entry.background && entry.key !in starting && entry.key !in stopping
 
 /** `[terminal]` on a row whose start is under way would race it: refused with this message, else null. */
 fun claudeTerminalRefusal(key: String, starting: Set<String>): String? = if (key in starting) "still starting" else null

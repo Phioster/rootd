@@ -52,6 +52,7 @@ import org.phioster.rootd.core.ClaudeNewStep
 import org.phioster.rootd.core.ClaudePanelMode
 import org.phioster.rootd.core.ClaudeProblem
 import org.phioster.rootd.core.ClaudeTap
+import org.phioster.rootd.core.canStopClaude
 import org.phioster.rootd.core.claudeAllList
 import org.phioster.rootd.core.claudeFix
 import org.phioster.rootd.core.claudeHeaderAction
@@ -101,9 +102,10 @@ internal fun ClaudePanelLayer(bottom: Dp, onBack: () -> Unit, onClose: () -> Uni
  *   line `> filter`;
  * - [ClaudePanelMode.NEW]: the fields `name` and `what is it about`, `[create]` `[cancel]`; `[create]` asks
  *   [onNewProject] and acts on its answer ([ClaudeNewStep]); a created project goes to [onCreated].
- * A tap on a row is decided by [claudeRowTap] and forwarded to [onStart] (never for a row that is starting,
- * nor while a row shows its actions); a long press swaps a row's tag for `[terminal]` `[pin]`/`[unpin]`
- * ([onTerminal], [onPin]), one row at a time, and any tap in the panel puts the tag back, as does `[pin]`.
+ * A tap on a row is decided by [claudeRowTap] and forwarded to [onStart] (never for a row that is starting or
+ * stopping, nor while a row shows its actions); a long press swaps a row's tag for `[terminal]`, `[stop]` (only
+ * where [canStopClaude]) and `[pin]`/`[unpin]` ([onTerminal], [onStop], [onPin]), one row at a time, and any tap in
+ * the panel puts the tag back, as do `[pin]` and `[stop]` (the panel stays open; the row shows `stopping`).
  * A tap on a row never saved shows its actions right away. The panel takes
  * every touch inside it. The keyboard opens only on a tap into a field, and goes with the field (another
  * mode, the panel closing). Nothing typed is kept across a mode change or process death.
@@ -116,6 +118,7 @@ fun ClaudePanel(
     onMode: (ClaudePanelMode) -> Unit,
     onStart: (ClaudeEntry, ClaudeTap) -> Unit,
     onTerminal: (ClaudeEntry) -> Unit,
+    onStop: (ClaudeEntry) -> Unit,
     onPin: (ClaudeEntry) -> Unit,
     onFix: (ClaudeFix) -> Unit,
     onNewProject: suspend (name: String, description: String) -> ClaudeNewStep,
@@ -167,7 +170,7 @@ fun ClaudePanel(
         Header(claudeHeaderAction(mode), if (mode == ClaudePanelMode.LIST) onClose else onBack)
         val rowList: @Composable () -> Unit = {
             Rows(
-                state, pins, rows, shownActions, nowSeconds, onStart, onTerminal, onPin,
+                state, pins, rows, shownActions, nowSeconds, onStart, onTerminal, onStop, onPin,
                 setActions = { actionsKey = it },
             )
         }
@@ -241,6 +244,7 @@ private fun Rows(
     nowSeconds: Long,
     onStart: (ClaudeEntry, ClaudeTap) -> Unit,
     onTerminal: (ClaudeEntry) -> Unit,
+    onStop: (ClaudeEntry) -> Unit,
     onPin: (ClaudeEntry) -> Unit,
     setActions: (String?) -> Unit,
 ) {
@@ -248,11 +252,12 @@ private fun Rows(
         key(entry.key) {
             ClaudeRow(
                 entry = entry,
-                tag = claudeRowTag(entry, pins, state.starting, nowSeconds),
+                tag = claudeRowTag(entry, pins, state.starting, nowSeconds, state.stopping),
                 pinned = entry.key in pins,
                 showActions = shownActions == entry.key,
+                canStop = canStopClaude(entry, state.fresh, state.starting, state.stopping),
                 onTap = {
-                    when (val tap = claudeRowTap(entry, state.starting, shownActions)) {
+                    when (val tap = claudeRowTap(entry, state.starting, shownActions, state.stopping)) {
                         ClaudeTap.CLOSE_ACTIONS -> setActions(null)
                         ClaudeTap.IGNORE -> Unit
                         // A row never saved can only go to the terminal: its actions at once, plus the message.
@@ -262,6 +267,7 @@ private fun Rows(
                 },
                 onLongPress = { setActions(entry.key) },
                 onTerminal = { setActions(null); onTerminal(entry) },
+                onStop = { setActions(null); onStop(entry) },
                 onPin = { setActions(null); onPin(entry) },
             )
         }

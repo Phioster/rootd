@@ -17,6 +17,8 @@ data class ClaudeEntry(
     val waiting: Boolean = false,
     /** The name from `~/.claude-sessions` where the list shows another title (`alias`; missing = ""). */
     val alias: String = "",
+    /** Its one active session runs in the background (`bg`; missing = false): only then may `[stop]` end it. */
+    val background: Boolean = false,
 )
 
 /** [agentsKnown] false: the script could not tell what runs, so every `running` is unknown (and false). */
@@ -41,6 +43,7 @@ private fun decodeEntry(o: JSONObject): ClaudeEntry? {
         running = o.opt("running") as? Boolean ?: false,
         waiting = o.opt("wait") as? Boolean ?: false,
         alias = o.str("alias") ?: "",
+        background = o.opt("bg") as? Boolean ?: false,
     )
 }
 
@@ -55,8 +58,8 @@ fun decodeClaudeList(text: String?): ClaudeListDoc? {
     return ClaudeListDoc(entries, o.opt("agents") as? Boolean ?: true)
 }
 
-/** Cached lists never claim `running` or `waiting` (Review Focus 3). */
-fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> = map { it.copy(running = false, waiting = false) }
+/** Cached lists never claim `running`, `waiting` or `background` (Review Focus 3). */
+fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> = map { it.copy(running = false, waiting = false, background = false) }
 
 private val byRecent = compareByDescending<ClaudeEntry> { it.lastUsed }.thenBy { it.title }
 
@@ -207,6 +210,19 @@ fun claudeNewMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (a
     "name" -> "name needs letters or digits"
     "noid" -> "started, but not listed yet"
     else -> "project not created"
+}
+
+/**
+ * The prompt panel's text for a `stop` answer: none for success (the row's tag changing is the answer).
+ * [timedOut]: no answer in time (30 s), but the script may still be stopping it.
+ */
+fun claudeStopMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (ack.ok) null else if (timedOut) {
+    "still stopping, check the list"
+} else when (ack.error) {
+    "interactive" -> "runs in a termux window"
+    "several" -> "several sessions here, use terminal"
+    "starting" -> "still starting"
+    else -> "not stopped"
 }
 
 fun pinKey(entry: ClaudeEntry): String = entry.key

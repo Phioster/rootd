@@ -8,24 +8,33 @@ enum class ClaudeTap {
     OPEN_ONLY,
     /** Never saved: ask the repository anyway (it sends its hint); the panel stays open with the row's actions shown. */
     STAY_WITH_MESSAGE,
-    /** A start of it is under way: nothing. */
+    /** A start or a stop of it is under way: nothing. */
     IGNORE,
     /** A row shows its long-press actions: the tap only puts its tag back. */
     CLOSE_ACTIONS,
 }
 
-/** [actionsKey]: the row that shows `[terminal]` `[pin]` instead of its tag, if any. */
-fun claudeRowTap(entry: ClaudeEntry, starting: Set<String>, actionsKey: String?): ClaudeTap = when {
+/** [actionsKey]: the row that shows `[terminal]` `[stop]` `[pin]` instead of its tag, if any. */
+fun claudeRowTap(entry: ClaudeEntry, starting: Set<String>, actionsKey: String?, stopping: Set<String> = emptySet()): ClaudeTap = when {
     actionsKey != null -> ClaudeTap.CLOSE_ACTIONS
-    entry.key in starting -> ClaudeTap.IGNORE
+    entry.key in starting || entry.key in stopping -> ClaudeTap.IGNORE
     entry.running || entry.waiting -> ClaudeTap.OPEN_ONLY
     !entry.canStartInBackground() -> ClaudeTap.STAY_WITH_MESSAGE
     else -> ClaudeTap.START_AND_OPEN
 }
 
-/** The tag on the right of a row: `starting` while its start is under way, else [claudeTag]. */
-fun claudeRowTag(entry: ClaudeEntry, pins: List<String>, starting: Set<String>, nowSeconds: Long): String =
-    if (entry.key in starting) "starting" else claudeTag(entry, pins, nowSeconds)
+/** The tag on the right of a row: `starting` / `stopping` while its start / stop is under way, else [claudeTag]. */
+fun claudeRowTag(
+    entry: ClaudeEntry,
+    pins: List<String>,
+    starting: Set<String>,
+    nowSeconds: Long,
+    stopping: Set<String> = emptySet(),
+): String = when (entry.key) {
+    in starting -> "starting"
+    in stopping -> "stopping"
+    else -> claudeTag(entry, pins, nowSeconds)
+}
 
 /** The rows of the panel's short (LIST) mode. */
 fun claudeShortList(entries: List<ClaudeEntry>, pins: List<String>): List<ClaudeEntry> =

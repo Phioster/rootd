@@ -26,7 +26,8 @@ import org.phioster.rootd.ui.theme.Term
 /**
  * `>` title … tag. Tap and long press come from one detector, so a long press never also fires the tap on
  * release, and a press that moves past the touch slop (sideways too) is neither; the callbacks are read at the moment they fire, so a row that moved under the finger (a refresh,
- * a pin) acts on its own entry. With [showActions] the tag gives way to `[terminal]` and `[pin]`/`[unpin]`.
+ * a pin) acts on its own entry. With [showActions] the tag gives way to `[terminal]`, `[stop]` (only with
+ * [canStop]) and `[pin]`/`[unpin]`.
  */
 @Composable
 internal fun ClaudeRow(
@@ -34,9 +35,11 @@ internal fun ClaudeRow(
     tag: String,
     pinned: Boolean,
     showActions: Boolean,
+    canStop: Boolean,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onTerminal: () -> Unit,
+    onStop: () -> Unit,
     onPin: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -93,6 +96,7 @@ internal fun ClaudeRow(
         if (showActions) {
             Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TerminalButton("terminal", onTerminal, Modifier.heightIn(min = ClaudeRowHeight))
+                if (canStop) TerminalButton("stop", onStop, Modifier.heightIn(min = ClaudeRowHeight))
                 TerminalButton(if (pinned) "unpin" else "pin", onPin, Modifier.heightIn(min = ClaudeRowHeight))
             }
         } else {

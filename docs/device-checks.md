@@ -202,9 +202,21 @@ Eine Liste in der Reihenfolge, in der getestet wird: Einrichtung, Kachel, Liste,
 
 **Terminal**
 
-- [ ] Langer Druck auf eine Zeile: statt der Zeit stehen `[terminal]` `[pin]` in der Zeile; beim Loslassen startet nichts. `[terminal]` öffnet Termux mit der Sitzung, die Liste ist zu.
+- [ ] Langer Druck auf eine Zeile: statt der Zeit stehen `[terminal]` `[pin]` in der Zeile (bei einer im Hintergrund laufenden Zeile `[terminal]` `[stop]` `[pin]`, siehe unten); beim Loslassen startet nichts. `[terminal]` öffnet Termux mit der Sitzung, die Liste ist zu.
 - [ ] `[terminal]` nacheinander auf: eine im Hintergrund laufende Sitzung (Termux hängt sich an sie an), eine in einem anderen Termux-Fenster laufende (Termux zeigt eine Zeile `rootd-claude: this session is open in another terminal`, nichts startet), eine gespeicherte nicht laufende (Claude öffnet sie) und eine `new`-Zeile (Claude startet sie neu unter ihrer ID).
 - [ ] Tipp auf eine nicht laufende Zeile, sofort Home, Liste öffnen, langer Druck auf die Zeile (`starting`), `[terminal]`: in der Befehlszeile `still starting`, Termux öffnet nichts.
+
+**Beenden (`[stop]`)**
+
+Nur mit einer Sitzung testen, die beendet werden darf (z. B. vorher über die Liste eine gespeicherte Sitzung im Hintergrund starten).
+
+- [ ] Langer Druck auf eine im Hintergrund laufende Zeile (`running` oder `waiting`): in der Zeile stehen `[terminal]` `[stop]` `[pin]`, in dieser Reihenfolge, alles ohne seitliches Wischen sichtbar.
+- [ ] `[stop]` antippen (keine Rückfrage): die Knöpfe gehen weg, die Zeile zeigt `stopping`, die Liste bleibt offen. Ein Tipp auf die Zeile währenddessen tut nichts. Nach ein paar Sekunden zeigt die Zeile statt `stopping` die Zeitangabe (z. B. `now`), die Kachel zählt eine Sitzung weniger (`N run`), in `claude agents` fehlt sie; in der Befehlszeile erscheint dabei nichts.
+- [ ] Danach Tipp auf dieselbe Zeile: die Claude-App kommt nach vorne und setzt dasselbe Gespräch fort (der bisherige Verlauf ist da, keine neue leere Sitzung).
+- [ ] Gleich nach dem ersten `[stop]` (Liste noch offen) eine zweite Hintergrund-Sitzung beenden: geht genauso, ohne die Liste neu zu öffnen.
+- [ ] Eine Sitzung, die in einem Termux-Fenster läuft (`[terminal]` oder Termux-Widget): langer Druck zeigt nur `[terminal]` `[pin]`, kein `[stop]`.
+- [ ] Eine Zeile, die gerade `starting` zeigt (Tipp, sofort Home, Liste öffnen): langer Druck zeigt kein `[stop]`.
+- [ ] Ein angeheftetes Projekt, in dessen Ordner mehrere Sitzungen laufen (z. B. Sanctumd): langer Druck zeigt kein `[stop]`.
 
 **Anheften**
 

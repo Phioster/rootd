@@ -579,6 +579,9 @@ fun HomeScreen(
                         app.claudeRepository.terminal(entry)?.let(say)
                         setClaudeOpen(false)
                     },
+                    // The panel stays open (the owner may stop another); the row's actions close and it shows
+                    // `stopping` until the answer (ClaudePanel); a failure comes as a note.
+                    onStop = { entry -> app.claudeRepository.stop(entry) },
                     // Arranging, not an action done: the panel stays open (the owner may pin several); the row's
                     // actions close (ClaudePanel).
                     onPin = { entry -> store.update { it.toggleClaudePin(entry.key) } },

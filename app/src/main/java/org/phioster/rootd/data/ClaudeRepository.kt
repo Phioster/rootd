@@ -30,12 +30,14 @@ import org.phioster.rootd.core.RefreshDecision
 import org.phioster.rootd.core.TermuxOutcome
 import org.phioster.rootd.core.asCached
 import org.phioster.rootd.core.canStartInBackground
+import org.phioster.rootd.core.canStopClaude
 import org.phioster.rootd.core.claudeNewFormlessMessage
 import org.phioster.rootd.core.claudeNewPromptMessage
 import org.phioster.rootd.core.claudeNewStep
 import org.phioster.rootd.core.claudeProblem
 import org.phioster.rootd.core.claudeRefreshDecision
 import org.phioster.rootd.core.claudeStartMessage
+import org.phioster.rootd.core.claudeStopMessage
 import org.phioster.rootd.core.claudeThrottleMark
 import org.phioster.rootd.core.decodeClaudeAck
 import org.phioster.rootd.core.decodeClaudeList
@@ -52,7 +54,8 @@ import org.phioster.rootd.core.plusNote
 /**
  * [fresh]: [entries] come from a list received in this process (only then can an entry say `running`);
  * false while the cached list is shown. [agentsKnown] is the fresh list's flag, true while only cached rows
- * are shown. [starting]: keys whose start is under way (ignored for a second start).
+ * are shown. [starting]: keys whose start is under way (ignored for a second start). [stopping]: keys whose stop
+ * is under way (neither started nor stopped again meanwhile).
  */
 data class ClaudeState(
     val entries: List<ClaudeEntry> = emptyList(),
@@ -61,6 +64,7 @@ data class ClaudeState(
     val loading: Boolean = false,
     val starting: Set<String> = emptySet(),
     val agentsKnown: Boolean = true,
+    val stopping: Set<String> = emptySet(),
 )
 
 /**
@@ -196,7 +200,7 @@ class ClaudeRepository(
         }
         val now = state.value
         val freshEntry = if (now.fresh) now.entries.firstOrNull { it.key == entry.key } else null
-        if (!mayStartClaude(entry.key, now.starting, freshEntry)) return false
+        if (!mayStartClaude(entry.key, now.starting, freshEntry, now.stopping)) return false
         mutable.update { it.copy(starting = it.starting + entry.key) }
         scope.launch {
             try {
@@ -211,6 +215,31 @@ class ClaudeRepository(
                 withTimeoutOrNull(2 * LIST_TIMEOUT_MS + 1_000) { mutable.first { !it.loading } }
             } finally {
                 mutable.update { it.copy(starting = it.starting - entry.key) }
+            }
+        }
+        return true
+    }
+
+    /**
+     * Stops [entry]'s background session (`rootd-claude stop`): false when ignored ([canStopClaude] on the fresh
+     * list's entry: not a fresh background entry that runs, or a start or stop of it is under way). A failed stop
+     * sends its message ([claudeStopMessage]); a successful one none (the row's tag is the answer). The key stays
+     * in `stopping` until a forced list has answered, as `starting` does for a start.
+     */
+    fun stop(entry: ClaudeEntry): Boolean {
+        val now = state.value
+        val freshEntry = if (now.fresh) now.entries.firstOrNull { it.key == entry.key } else null
+        if (freshEntry == null || !canStopClaude(freshEntry, now.fresh, now.starting, now.stopping)) return false
+        mutable.update { it.copy(stopping = it.stopping + entry.key) }
+        scope.launch {
+            try {
+                val outcome = bridge.run(listOf("stop", entry.key), STOP_TIMEOUT_MS)
+                val message = claudeStopMessage(decodeClaudeAck(outcome.stdout), outcome.timedOut)
+                if (message != null) post(message) else delay(START_REFRESH_DELAY_MS)
+                refresh(force = true)
+                withTimeoutOrNull(2 * LIST_TIMEOUT_MS + 1_000) { mutable.first { !it.loading } }
+            } finally {
+                mutable.update { it.copy(stopping = it.stopping - entry.key) }
             }
         }
         return true
@@ -302,6 +331,8 @@ class ClaudeRepository(
         const val START_TIMEOUT_MS = 30_000L
         /** `new` starts claude and waits up to ~3 s for its id: longer than list or start. */
         const val NEW_TIMEOUT_MS = 30_000L
+        /** `claude stop` holds the session lock like a start; the same wait. */
+        const val STOP_TIMEOUT_MS = 30_000L
         const val START_REFRESH_DELAY_MS = 2_000L
     }
 }
