@@ -398,7 +398,7 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
 **Aufbau:**
 - Die Seite liegt links von Seite 1 und ist mit einem Wisch nach rechts erreichbar. Sie gehört nicht zum Raster: keine Widgets, kein Bearbeiten-Modus, sie zählt nicht als Widget-Seite. Home und Zurück führen auf Seite 1.
 - Kopf: `> news`, rechts `updated HH:MM` (bzw. `loading…`, `offline`). Darunter die Themenzeile mit `[all]` und je einem Knopf pro Thema, das mindestens eine eingeschaltete Quelle hat. Passen die Knöpfe nicht in eine Zeile, umbrechen sie (kein seitliches Scrollen, 7.13). Das gewählte Thema bleibt gemerkt.
-- Liste: senkrecht scrollend, neueste zuerst, über alle eingeschalteten Quellen des gewählten Themas gemischt. Je Meldung Quelle, Alter (`12 min`, `3 h`, `2 d`), Schlagzeile (höchstens 3 Zeilen). Eine Meldung ohne Bild zeigt nur Text über die volle Breite; die oberste Meldung bekommt das große Format nur, wenn sie ein Bild hat.
+- Liste: senkrecht scrollend, neueste zuerst, über alle eingeschalteten Quellen des gewählten Themas gemischt. Je Meldung Quelle, Alter (`12 min`, `3 h`, `2 d`), Schlagzeile (bis zu 6 Zeilen, das Bild bleibt oben rechts). Eine Meldung ohne Bild zeigt nur Text über die volle Breite; die oberste Meldung bekommt das große Format nur, wenn sie ein Bild hat.
 - Tipp auf eine Meldung öffnet ihren Link im Standard-Browser. Kein eigener Leser.
 - Dieselbe Meldung aus zwei Quellen (gleicher Link oder gleiche Schlagzeile, z. B. Ruhr Nachrichten und Hellweger Anzeiger) erscheint einmal.
 
@@ -445,6 +445,10 @@ Bekannt: Die Polizei-Feeds haben fast nie Bilder (ohne Standardbild reine Textze
 **Wege, die zur Wahl standen:** (a) Feeds in RootD selbst laden und lesen (gewählt: läuft ohne Termux, ein Teil weniger, der ausfallen kann); (b) ein Termux-Skript lädt und RootD zeigt nur an (verworfen: Termux ist nach einem Neustart oft nicht erreichbar, siehe 7.14); (c) Google-News-Stichwortsuche (verworfen für den ersten Wurf: liefert keine Bilder).
 
 **Nicht in dieser Version:** Stichwort-Suchen, Gelesen-Markierung, Benachrichtigungen, eigener Artikel-Leser, Laden im Hintergrund.
+
+### 7.16 Doppeltipp sperrt (Wunsch des Besitzers, 2026-12-15)
+
+Ein Doppeltipp auf eine freie Stelle einer Startseite sperrt das Handy und schaltet das Display aus, so dass Fingerabdruck und Gesichtserkennung danach entsperren (Bedienungshilfe-Dienst „RootD lock“ mit `GLOBAL_ACTION_LOCK_SCREEN`, nicht `lockNow`, das die PIN erzwingt; keine neue Berechtigung). Der Dienst verlangt nichts: keinen Fensterinhalt, keine Gesten, keine Tasten, keine Ereignisse. Er wird nur zum Sperren benutzt, hält keinen Zustand, und RootD hängt nie von ihm ab (sicherer Start und Absturz-Rückfall bleiben unberührt). Gehört wird nur auf der freien Fläche (derselbe Tipp-Erkenner wie der lange Druck, mit denselben Sperren): nicht auf Widgets, Kacheln, Dock und Befehlszeile, nicht im Bearbeiten-Modus, nicht bei offenem Homemenü, Drawer, Einstellungen oder Claude-Bereich, nicht auf der Nachrichtenseite. Ist der Dienst nicht eingeschaltet, öffnet der Doppeltipp die Bedienungshilfen von Android, ohne Rückfrage (7.13); danach sperrt der nächste Doppeltipp. Schalter `double tap locks` im Bereich `home` der Einstellungen, an ab Werk; aus heißt: der Doppeltipp tut nichts.
 
 ## 8. Technik – meine Festlegungen [V]
 

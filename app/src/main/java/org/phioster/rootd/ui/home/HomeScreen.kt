@@ -2,6 +2,7 @@ package org.phioster.rootd.ui.home
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,7 +48,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.phioster.rootd.LockService
 import org.phioster.rootd.RootdApp
+import org.phioster.rootd.core.DoubleTapAction
+import org.phioster.rootd.core.doubleTapAction
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
 import org.phioster.rootd.core.GridItem
@@ -266,6 +270,9 @@ fun HomeScreen(
     val setWidgetPickerOpen by rememberUpdatedState(onWidgetPickerOpenChange)
     val overlayOpen by rememberUpdatedState(drawerOpen || settingsOpen || pickerOpen || widgetPickerOpen || claudeOpen)
     val latestDrawerOpen by rememberUpdatedState(drawerOpen)
+    // For the double tap on free space (read inside the keyed tap detector, which outlives compositions).
+    val latestMenuOpen by rememberUpdatedState(menuOpen)
+    val doubleTapLocks by rememberUpdatedState(settings.doubleTapLocks)
     val homeRole = rememberHomeRole()
 
     // The drawer's one position: the swipe up here, the pull down in the drawer and every settle move it.
@@ -408,15 +415,38 @@ fun HomeScreen(
                 // or a drag consumes its moves, which cancels the tap. Idle while the news layer shows: its long
                 // press would do nothing there and, once timed out, take every move from the news list. Keyed, never
                 // left out: the chain keeps its modifiers, so the drag detector below is never replaced mid-pull.
+                // A double tap there (same guards as the long press, and not with the home menu open) locks the
+                // phone (doubleTapAction). With onDoubleTap the detector reports onTap only after the double-tap
+                // timeout, so the edit mode's tap runs from onPress at the release instead: as immediate as before.
                 .pointerInput(newsControl.composed) {
                     if (newsControl.composed) return@pointerInput
+                    var longPressed = false
                     detectTapGestures(
-                        onLongPress = { if (!overlayOpen && !edit.active && news.shown == 0f) setMenuOpen(true) },
-                        onTap = {
-                            when {
-                                !edit.active || edit.dragging || edit.settling -> Unit
-                                edit.selectedId != null -> edit.selectedId = null
-                                else -> { edit.exit(); setEditOpen(false) }
+                        onLongPress = {
+                            longPressed = true
+                            if (!overlayOpen && !edit.active && news.shown == 0f) setMenuOpen(true)
+                        },
+                        onPress = {
+                            longPressed = false
+                            // True only for a press that ended as a tap or after a long press (not cancelled by a
+                            // swipe or a drag); the long press is excluded by the flag.
+                            if (tryAwaitRelease() && !longPressed) {
+                                when {
+                                    !edit.active || edit.dragging || edit.settling -> Unit
+                                    edit.selectedId != null -> edit.selectedId = null
+                                    else -> { edit.exit(); setEditOpen(false) }
+                                }
+                            }
+                        },
+                        onDoubleTap = {
+                            if (!overlayOpen && !latestMenuOpen && !edit.active && news.shown == 0f) {
+                                when (doubleTapAction(doubleTapLocks, LockService.isConnected)) {
+                                    DoubleTapAction.NONE -> Unit
+                                    DoubleTapAction.LOCK -> LockService.lock()
+                                    DoubleTapAction.OPEN_ACCESS_SETTINGS -> runCatching {
+                                        context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    }
+                                }
                             }
                         },
                     )

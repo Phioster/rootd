@@ -511,6 +511,15 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Ein Widget, das selbst seitlich scrollt, behält auf Seite 1 seine Geste (nur prüfen, wenn so ein Widget vorhanden ist).
 - [ ] Nur wenn TalkBack ohnehin benutzt wird: auf der offenen Nachrichtenseite liest TalkBack nichts von Seite 1 vor (keine Kacheln, keine Widgets).
 
+**Doppeltipp sperrt**
+
+- [ ] Erster Doppeltipp auf eine freie Stelle von Seite 1: die Bedienungshilfen von Android öffnen sich, ohne Rückfrage. Dort „RootD lock“ einschalten (meldet Android „eingeschränkte Einstellung“: App-Infos von RootD, ⋮, „eingeschränkte Einstellungen zulassen“, dann noch einmal). Zurück zu RootD.
+- [ ] Doppeltipp auf eine freie Stelle von Seite 1 und Seite 2: das Display geht aus, das Handy ist gesperrt. Der Fingerabdruck entsperrt danach wie gewohnt (keine PIN erzwungen).
+- [ ] Doppeltipp auf ein Widget, eine Statuskachel, das Dock und die Befehlszeile: es wird nicht gesperrt.
+- [ ] Doppeltipp im Bearbeiten-Modus, bei offenem Homemenü, Drawer, Einstellungen oder Claude-Bereich und auf der Nachrichtenseite: es wird nicht gesperrt.
+- [ ] Ein einzelner Tipp und der lange Druck auf eine freie Stelle wirken wie vorher: der lange Druck öffnet das Homemenü, ein Doppeltipp öffnet es nie und wechselt keine Seite. Im Bearbeiten-Modus hebt ein Tipp auf eine freie Stelle die Auswahl sofort auf (keine spürbare Verzögerung).
+- [ ] `:settings`, Bereich `home`, Schalter `DOUBLE TAP LOCKS` aus: ein Doppeltipp tut nichts. Wieder an: er sperrt.
+
 **Sonderfälle**
 
 - [ ] Flugmodus an und die Nachrichtenseite öffnen: der gespeicherte Stand bleibt stehen. Nach dem Herunterziehen zeigt der Kopf `offline HH:MM` mit der Uhrzeit des Stands; es erscheint kein Fehlerdialog. Schon geladene Bilder kommen aus dem Speicher, die übrigen Zeilen werden zu Textzeilen, es bleiben keine grauen Kästen.

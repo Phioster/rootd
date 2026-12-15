@@ -40,6 +40,8 @@ data class RootdSettings(
     val newsSources: List<NewsSource> = DEFAULT_NEWS_SOURCES,
     /** The chosen topic of the news page, `all` or a topic name. */
     val newsTopic: String = "all",
+    /** A double tap on free space of a home page locks the phone ([doubleTapAction]); on unless switched off. */
+    val doubleTapLocks: Boolean = true,
 )
 
 private const val TERMUX_HOME = "/data/data/com.termux/files/home"
@@ -67,6 +69,7 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
         })
     })
     put("newsTopic", s.newsTopic)
+    put("doubleTapLocks", s.doubleTapLocks)
 }.toString()
 
 /**
@@ -139,6 +142,7 @@ fun decodeSettings(text: String?): RootdSettings {
         newsEnabled = runCatching { o.opt("newsEnabled") as? Boolean }.getOrNull() ?: d.newsEnabled,
         newsSources = runCatching { (o.opt("newsSources") as? JSONArray)?.let(::decodeNewsSources) }.getOrNull() ?: d.newsSources,
         newsTopic = runCatching { (o.opt("newsTopic") as? String)?.trim()?.takeIf { it.isNotEmpty() } }.getOrNull() ?: d.newsTopic,
+        doubleTapLocks = runCatching { o.opt("doubleTapLocks") as? Boolean }.getOrNull() ?: d.doubleTapLocks,
     )
 }
 

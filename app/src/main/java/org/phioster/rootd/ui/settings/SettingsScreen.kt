@@ -230,6 +230,8 @@ fun SettingsScreen(
                                 SettingsSection.DOCK -> DockSection(settings, ::nameOf, onChange)
                                 SettingsSection.DRAWER -> DrawerSection(settings, ::nameOf, onChange)
                                 SettingsSection.HOME -> HomeSection(
+                                    settings = settings,
+                                    onChange = onChange,
                                     layout = layout,
                                     armed = armed,
                                     onArmedChange = { armed = it },

@@ -254,12 +254,16 @@ private fun AppName(name: String, modifier: Modifier) {
  */
 @Composable
 internal fun HomeSection(
+    settings: RootdSettings,
+    onChange: SettingsChange,
     layout: HomeLayout,
     armed: Boolean,
     onArmedChange: (Boolean) -> Unit,
     onReset: () -> Unit,
     buttonModifier: Modifier,
 ) {
+    // A double tap on free space of a home page locks the phone (needs RootD lock in Android's accessibility settings).
+    TerminalToggle("double tap locks", settings.doubleTapLocks, { v -> onChange { it.copy(doubleTapLocks = v) } })
     Text(
         "pages: ${layout.pageCount} · items: ${layout.items.size}",
         color = Term.InkDim,

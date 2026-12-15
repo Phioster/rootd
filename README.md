@@ -81,6 +81,16 @@ sonst kommt `not a feed` oder `not reachable`, und das Formular bleibt offen. Ei
 **Abschalten:** `:settings`, Bereich `news`, Schalter `NEWS PAGE` aus. Dann gibt es die Seite nicht, der Wisch
 nach rechts auf Seite 1 tut nichts, und RootD lädt keine Feeds und keine Bilder.
 
+**Doppeltipp sperrt:** Ein Doppeltipp auf eine freie Stelle einer Startseite sperrt das Handy und schaltet das
+Display aus; Fingerabdruck und Gesichtserkennung entsperren danach wie gewohnt. Nicht auf Widgets, Kacheln,
+Dock oder Befehlszeile, nicht im Bearbeiten-Modus, nicht bei offenem Menü, Drawer, Einstellungen,
+Claude-Bereich oder auf der Nachrichtenseite. Einmalig nötig: in den Android-Einstellungen unter
+Bedienungshilfen „RootD lock“ einschalten. Der erste Doppeltipp öffnet diese Seite selbst; meldet Android dort
+„eingeschränkte Einstellung“, zuerst in den App-Infos von RootD über ⋮ „eingeschränkte Einstellungen
+zulassen“. Abschalten: `:settings`, Bereich `home`, Schalter `DOUBLE TAP LOCKS`. Datenschutz: Der Dienst
+„RootD lock“ wird nur zum Sperren benutzt; er liest nichts vom Bildschirm, bekommt keine Ereignisse und
+keine Tasten.
+
 ## Stand 0.3.0
 
 0.3.0 bringt den Claude-Bereich: eine Statuskachel `claude` und eine Liste der Claude-Code-Sitzungen, die über

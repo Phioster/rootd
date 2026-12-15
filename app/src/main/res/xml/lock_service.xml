@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RootD lock: asks for nothing. No window content, no gestures, no key filtering, no flags; the event mask is
+     cleared again when the service connects. It is only used to lock the phone on a double tap. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/lock_service_description"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false" />

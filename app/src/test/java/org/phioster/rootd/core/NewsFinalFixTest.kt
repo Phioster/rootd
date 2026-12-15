@@ -274,6 +274,7 @@ class NewsFinalFixTest {
         assertTrue(s.claudeTileOffered)
         assertFalse(s.newsEnabled)
         assertEquals("tech", s.newsTopic)
+        assertTrue(s.doubleTapLocks) // not in that build's files: on
         val defaults = DEFAULT_NEWS_SOURCES.associateBy { it.id }
         val expected = listOf(defaults.getValue("heise")) +
             DEFAULT_NEWS_SOURCES.filter { it.id != "heise" }.map { if (it.id == "spiegel" || it.id == "golem") it.copy(enabled = false) else it } +

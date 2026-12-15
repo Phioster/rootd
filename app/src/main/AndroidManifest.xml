@@ -41,6 +41,21 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.RootD">
 
+        <!-- The double tap on a home page locks the phone through this service (GLOBAL_ACTION_LOCK_SCREEN, so
+             fingerprint and face unlock keep working). It reads nothing; see res/xml/lock_service.xml. -->
+        <service
+            android:name=".LockService"
+            android:label="@string/lock_service_label"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lock_service" />
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
