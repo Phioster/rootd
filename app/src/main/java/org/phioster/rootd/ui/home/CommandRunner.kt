@@ -52,7 +52,9 @@ private const val SP_PACKAGE = "com.spotify.music"
 private const val TERMUX_API_PACKAGE = "com.termux.api"
 private const val SHOT_DELAY_MS = 450L
 private const val WIFI_BRIDGE_TIMEOUT_MS = 20_000L
-private const val WIFI_SETTLE_MS = 3_000L
+/** After the script: Android is asked every [WIFI_POLL_MS] until Wi-Fi is on, for at most [WIFI_POLL_TOTAL_MS]. */
+private const val WIFI_POLL_MS = 500L
+private const val WIFI_POLL_TOTAL_MS = 5_000L
 
 /** One `:wifi restart` per process at a time (also across a recreated activity). */
 private val wifiRestartRunning = AtomicBoolean(false)
@@ -127,8 +129,9 @@ internal class CommandRunner(
         true
     } catch (e: ActivityNotFoundException) {
         false
-    } catch (e: SecurityException) {
-        Log.w(TAG, "refused: ${intent.action}")
+    } catch (e: RuntimeException) {
+        // SecurityException, a broken receiving app: the next form is tried, the owner gets the failure line.
+        Log.w(TAG, "refused: ${intent.action} ${e.javaClass.name}")
         false
     }
 
@@ -161,10 +164,7 @@ internal class CommandRunner(
                         bridge.run(listOf("wifi-restart"), WIFI_BRIDGE_TIMEOUT_MS, TermuxBridge.SYS_SCRIPT)
                     }
                     // Android has the last word: the script's answer only says a command was sent.
-                    delay(WIFI_SETTLE_MS)
-                    wifiOn = withContext(Dispatchers.IO) {
-                        runCatching { context.getSystemService(WifiManager::class.java)?.isWifiEnabled }.getOrNull()
-                    }
+                    wifiOn = wifiOnAfterRestart()
                 }
                 val line = wifiRestartLine(installed, permission, api, outcome, wifiOn)
                 say(line, line in WIFI_OK_LINES)
@@ -176,6 +176,29 @@ internal class CommandRunner(
             } finally {
                 wifiRestartRunning.set(false)
             }
+        }
+    }
+
+    /**
+     * Asks Android every 500 ms, for up to 5 s, until Wi-Fi is on. At the end `ENABLING` counts as on (it is coming
+     * back), `DISABLED`/`DISABLING` as off; a state that cannot be read is null (`wifi restart sent`).
+     */
+    private suspend fun wifiOnAfterRestart(): Boolean? {
+        val wifi = runCatching { context.getSystemService(WifiManager::class.java) }.getOrNull() ?: return null
+        fun state(): Int? = runCatching { wifi.wifiState }.getOrNull()
+        var waited = 0L
+        while (true) {
+            val now = withContext(Dispatchers.IO) { state() }
+            if (now == WifiManager.WIFI_STATE_ENABLED) return true
+            if (waited >= WIFI_POLL_TOTAL_MS) {
+                return when (now) {
+                    WifiManager.WIFI_STATE_ENABLING -> true
+                    WifiManager.WIFI_STATE_DISABLED, WifiManager.WIFI_STATE_DISABLING -> false
+                    else -> null
+                }
+            }
+            delay(WIFI_POLL_MS)
+            waited += WIFI_POLL_MS
         }
     }
 
@@ -263,7 +286,7 @@ internal class CommandRunner(
             true
         } catch (e: ActivityNotFoundException) {
             false
-        } catch (e: SecurityException) {
+        } catch (e: RuntimeException) {
             false
         }
         if (!sent) dial(number)
@@ -302,6 +325,10 @@ internal class CommandActions(
     /** The address book once used, else empty; a stable instance between reads. */
     val contacts: List<Contact>,
     val contactsGranted: Boolean,
+    /** A contacts read has finished and none is running (else `:call <name>` shows `loading contacts`). */
+    val contactsReady: Boolean,
+    /** `:call <name>` is typed: the first read starts now if none was done (the owner's own action). */
+    val needContacts: () -> Unit,
     /** Whether YouTube Morphe is installed (`:yt`'s hint); true until the prompt's first focus looked. */
     val morpheInstalled: Boolean,
     /** `allow contacts`: Android's question, or RootD's app page once Android will not ask any more. */
@@ -348,7 +375,20 @@ internal fun rememberCommandRunner(
 
     val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         contactsGranted = granted
-        if (granted) grantedNow() else contactsRefused = true
+        if (granted) {
+            grantedNow()
+        } else {
+            contactsRefused = true
+            // Android will not ask again: say what the next tap does.
+            val rationale = (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) ?: false
+            if (!rationale) latestSay("contacts denied: tap again for settings", false)
+        }
+    }
+
+    /** The permission is gone (taken back in the settings): the read list goes too, so no call hit stays. */
+    fun revoked() {
+        contactsGranted = false
+        if (contactsUsed) app.contactsSource.clear()
     }
     // The runner, for the call launcher's answer (the launcher is registered before the runner exists).
     val runnerBox = remember { arrayOfNulls<CommandRunner>(1) }
@@ -383,7 +423,7 @@ internal fun rememberCommandRunner(
             if (event == Lifecycle.Event.ON_RESUME) {
                 val now = contactsAllowed()
                 if (now && !contactsGranted && contactsRefused) grantedNow()
-                contactsGranted = now
+                if (now) contactsGranted = true else revoked()
             }
         }
         lifecycle.lifecycle.addObserver(observer)
@@ -391,10 +431,20 @@ internal fun rememberCommandRunner(
     }
 
     val contacts = if (contactsUsed) app.contactsSource.contacts.collectAsState().value else emptyList()
+    val contactsReady = if (contactsUsed) app.contactsSource.ready.collectAsState().value else false
     return CommandActions(
         runner = runner,
         contacts = contacts,
         contactsGranted = contactsGranted,
+        contactsReady = contactsReady,
+        needContacts = {
+            if (contactsAllowed()) {
+                contactsUsed = true
+                app.contactsSource.callUsed()
+            } else {
+                revoked()
+            }
+        },
         morpheInstalled = morpheInstalled,
         askContacts = {
             val activity = context as? Activity
@@ -411,6 +461,8 @@ internal fun rememberCommandRunner(
                 contactsGranted = true
                 contactsUsed = true
                 app.contactsSource.promptFocused()
+            } else {
+                revoked()
             }
             app.appScope.launch {
                 morpheInstalled = withContext(Dispatchers.IO) {

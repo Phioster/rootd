@@ -705,6 +705,8 @@ fun HomeScreen(
                         onTile = targetActions.tileTarget,
                         morpheInstalled = commands.morpheInstalled,
                         contactsGranted = commands.contactsGranted,
+                        contactsReady = commands.contactsReady,
+                        onNeedContacts = commands.needContacts,
                         onAskContacts = commands.askContacts,
                         onDirectCall = commands.runner::directCall,
                     )

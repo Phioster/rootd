@@ -31,12 +31,16 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
     private val app = context.applicationContext
     private val state = MutableStateFlow<List<Contact>>(emptyList())
     private val loading = AtomicBoolean(false)
+    private val readyState = MutableStateFlow(false)
 
     /** When the last read ended (elapsedRealtime), also a failed one; 0 before the first. */
     private val loadedAtMs = AtomicLong(0L)
 
     /** Empty without READ_CONTACTS or before the first read; a stable instance between reads. */
     val contacts: StateFlow<List<Contact>> = state.asStateFlow()
+
+    /** A read has finished (also a failed one) and none is running: what [contacts] holds is the answer. */
+    val ready: StateFlow<Boolean> = readyState.asStateFlow()
 
     val granted: Boolean
         get() = runCatching { app.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED }
@@ -55,8 +59,21 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
         if (granted) load()
     }
 
+    /** `:call <name>` typed: the owner's own action, so a first read starts even during the safe-start pause. */
+    fun callUsed() {
+        if (granted && loadedAtMs.get() <= 0L) load()
+    }
+
+    /** The permission was taken back: nothing of the old list stays shown. */
+    fun clear() {
+        state.value = emptyList()
+        loadedAtMs.set(0L)
+        readyState.value = false
+    }
+
     private fun load() {
         if (!loading.compareAndSet(false, true)) return
+        readyState.value = false
         scope.launch(Dispatchers.IO) {
             try {
                 val rows = read()
@@ -70,6 +87,7 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
             } finally {
                 loadedAtMs.set(SystemClock.elapsedRealtime())
                 loading.set(false)
+                readyState.value = true
             }
         }
     }

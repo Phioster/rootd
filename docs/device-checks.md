@@ -618,7 +618,7 @@ Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der E
 - [ ] `:sc` gibt es nicht mehr: `:sc` + Enter leert nur die Zeile.
 - [ ] Langer Druck auf `mama` → `[untile]` → unten `tile removed: mama` (normale Schrift), die Kachel oben ist weg.
 - [ ] Einen Chat, der als Kachel oder mit Namen angelegt ist, in WhatsApp löschen (oder die App deinstallieren), dann auf die Kachel oder den Treffer tippen → unten rot `gone: …` bzw. `app missing: …`; RootD stürzt nicht ab.
-- [ ] Während ein Ordner aus einem langsamen Speicher noch öffnet, ein zweiter Tipp auf einen Treffer oder eine Kachel → unten `busy`, nichts anderes passiert.
+- [ ] Während ein Ordner aus einem langsamen Speicher noch öffnet, ein zweiter Tipp auf einen Treffer oder eine Kachel → unten rot `busy`, die Zeile schließt sich, sonst passiert nichts.
 - [ ] Startseiten-Gesten bei geschlossener Tastatur: langer Druck auf eine freie Stelle öffnet das Menü, Doppeltipp auf eine freie Stelle sperrt.
 - [ ] Dasselbe, während `ma` getippt ist und die Treffer zu sehen sind: langer Druck auf eine freie Stelle öffnet weiter das Menü, Doppeltipp auf eine freie Stelle sperrt weiter.
 - [ ] Zurück im Namensmodus bei offener Tastatur: das erste Zurück schließt die Tastatur, das zweite bringt `> ma` mit seinen Treffern zurück; der Name ist unverändert.
@@ -628,10 +628,15 @@ Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der E
 
 ### Befehle
 
+Dauert etwa 25 Minuten.
+
 Vorher einmal in Termux: `bash ~/rootd/termux/install.sh` (legt `rootd-sys` neben `rootd-claude`; meldet `fehlt: termux-wifi-enable`, falls Termux:API fehlt).
 
-Die Tabelle der Befehle, in ihrer Reihenfolge:
+Achtung: die `:call`-Prüfungen rufen wirklich an (eine eigene Zweitnummer oder Mailbox nehmen, gleich auflegen); `:wifi restart` und `:r` trennen kurz das WLAN (nichts laden, kein WLAN-Anruf).
+
+Die Tabelle der Befehle, in ihrer Reihenfolge (die Berechtigungs-Prüfungen für `:call` stehen davor, weil sie nach dem Erlauben nicht mehr gehen):
 - [ ] `:wifi` + Enter: Androids WLAN-Feld geht auf (unten am Bildschirm), die Zeile ist leer und die Tastatur zu.
+- [ ] In Termux einmal `bash ~/rootd/termux/install.sh` laufen lassen (legt `rootd-sys` an); ohne das steht bei `:wifi restart` `run termux/install.sh in termux`.
 - [ ] `:wifi restart` + Enter: unten `wifi restarting…` (normale Schrift), das WLAN-Symbol geht aus und nach etwa 2 Sekunden wieder an, nach ein paar Sekunden mehr unten `wifi back on`.
 - [ ] `:bt` + Enter: die Bluetooth-Einstellungen gehen auf.
 - [ ] `:torch` + Enter: die Taschenlampe geht an; noch einmal `:torch`: sie geht aus. Mit offener Kamera-App (Bild im Splitscreen) sagt `:torch` rot `flashlight busy`.
@@ -640,6 +645,12 @@ Die Tabelle der Befehle, in ihrer Reihenfolge:
 - [ ] `:shot` + Enter: die Zeile leert sich, die Tastatur geht zu, dann macht Android ein Bildschirmfoto. Auf dem Bild sind weder Tastatur noch getippter Text.
 - [ ] `:timer 5` + Enter: unten `timer: 5 min` (normale Schrift); in der Uhr-App läuft ein Timer über 5 Minuten, ohne dass die Uhr-App sich öffnet. `:timer 0` + Enter: rot `usage: :timer 1-1440` über der Liste, der Text bleibt im Feld.
 - [ ] `:alarm 7:30` + Enter: unten `alarm: 07:30`; in der Uhr-App steht ein Wecker auf 7:30. `:alarm 730`, `:alarm 07.30` und `:alarm 7` (= 7:00) gehen genauso. `:alarm 25` + Enter: rot `usage: :alarm 7:30`, der Text bleibt.
+- [ ] Ohne Kontakte-Berechtigung zeigt die normale Suche keine Kontakte und keinen Hinweis; `:call 0231…` mit Nummer geht trotzdem.
+- [ ] Noch ohne Kontakte-Berechtigung: `:call ma` zeigt nur die Zeile `allow contacts`. Tipp darauf → Androids Frage → „Nicht zulassen“: die Zeile `allow contacts` bleibt.
+- [ ] Noch einmal Tipp auf `allow contacts` → „Nicht zulassen“: unten rot `contacts denied: tap again for settings`. Der nächste Tipp öffnet RootDs Seite in den Android-Einstellungen; dort Kontakte erlauben und zurück: die Kontakte stehen sofort da, und `ma` in der normalen Suche zeigt jetzt auch Kontakte mit `call` rechts.
+- [ ] Gleich nach dem Erlauben (oder nach einem Neustart von RootD) `:call ma`: kurz kann blass `loading contacts` stehen (nicht antippbar), dann kommen die Kontakte. Enter in diesem Moment wartet höchstens eine Sekunde und ruft dann den Kontakt an, der danach oben steht.
+- [ ] Erster Anruf über `:call` (mit der Zweitnummer): Android fragt nach der Anruf-Berechtigung; „Nicht zulassen“ → statt eines Anrufs öffnet sich die Telefon-App mit der Nummer; man drückt dort selbst (oder nicht).
+- [ ] Danach noch einmal `:call` mit der Zweitnummer: Android fragt wieder; nach „Zulassen“ geht der Anruf sofort hinaus, ohne zweites Tippen.
 - [ ] `:call ma` zeigt die passenden Kontakte, rechts `mobile`, `home`, `work` oder `other`; Enter ruft den obersten gezeigten direkt an. `:call 0231…` (eine Nummer) + Enter wählt diese Nummer.
 - [ ] `:call zzz` (kein solcher Kontakt) + Enter: unten rot `no contact: zzz`, niemand wird angerufen.
 - [ ] `:maps dortmund hbf` + Enter: die Karten-App zeigt die Suche.
@@ -656,20 +667,21 @@ Die Tabelle der Befehle, in ihrer Reihenfolge:
 Dazu:
 - [ ] `:` zeigt die Liste aller Befehle mit der Erklärung rechts; sechs Zeilen sind zu sehen, die Liste rollt nur senkrecht (nichts seitlich). `:` + Enter leert nur die Zeile.
 - [ ] `:to` + Enter schaltet die Lampe.
-- [ ] Kurze Wege, bitte sagen, ob das zu eifrig ist: `:s` + Enter macht sofort ein Bildschirmfoto, `:t` + Enter schaltet die Lampe, `:r` + Enter startet das WLAN neu, `:p` + Enter öffnet das Ausschalt-Menü.
+- [ ] Kurze Wege, bitte sagen, ob das zu eifrig ist: `:s` + Enter macht sofort ein Bildschirmfoto, `:t` + Enter schaltet die Lampe, `:r` + Enter startet das WLAN neu, `:p` + Enter öffnet das Ausschalt-Menü, `:l` + Enter sperrt den Bildschirm.
 - [ ] `:cr` + Enter schreibt nur `:crash` ins Feld (Cursor am Ende, Tastatur bleibt offen); es stürzt nichts ab. Ein Tipp auf die Zeile `:crash` ebenso.
+- [ ] `:cr` + Enter und sofort noch einmal Enter (schnell hintereinander): es stürzt nichts ab, im Feld steht `:crash`. Erst ein Enter nach einer kurzen Pause löst den Absturz-Test aus.
 - [ ] `:c` + Enter öffnet die Claude-Liste (nicht `:call`, nicht `:crash`).
 - [ ] `:timer` + Enter schreibt `:timer ` (mit Leerzeichen) und lässt die Tastatur offen, der Cursor steht am Ende; ein Tipp auf die Zeile `:timer 5` ebenso.
 - [ ] Ein Tipp auf `:torch` in der Liste schaltet die Lampe, die Zeile leert sich und die Tastatur geht zu.
-- [ ] `:call` ohne Kontakte-Berechtigung: `:call ma` zeigt nur die Zeile `allow contacts`. Tipp darauf → Androids Frage; „Zulassen“ → die Kontakte stehen sofort da (und `ma` in der normalen Suche zeigt jetzt auch Kontakte mit `call` rechts).
-- [ ] Bei der Kontakte-Frage zweimal „Nicht zulassen“: die Zeile `allow contacts` bleibt, der nächste Tipp öffnet RootDs Seite in den Android-Einstellungen. Dort erlauben und zurück: die Kontakte erscheinen.
-- [ ] Ohne Kontakte-Berechtigung zeigt die normale Suche keine Kontakte und keinen Hinweis; `:call 0231…` mit Nummer geht trotzdem.
-- [ ] Der erste Anruf über `:call` fragt nach der Anruf-Berechtigung; nach „Zulassen“ geht der Anruf sofort hinaus, ohne zweites Tippen.
-- [ ] Mit „Nicht zulassen“ bei der Anruf-Berechtigung öffnet sich stattdessen die Telefon-App mit der Nummer; man drückt dort selbst.
+- [ ] Die Liste mit `:` öffnen, nach unten rollen, dann `w` tippen und wieder löschen: die Liste steht jedes Mal oben, die Zeile mit `▸` ist zu sehen. Beim ersten Öffnen springt die Höhe der Liste nicht.
+- [ ] `:wifi` als Name im Namens-Modus eingeben (langer Druck auf einen Chat → `[name]` → `:wifi` → Enter): benennt um, führt nichts aus.
 - [ ] `mama` in der normalen Suche: der Treffer mit `call` rechts öffnet die Telefon-App mit der Nummer und wählt nicht (auch mit Enter nicht).
+- [ ] Kontakte in den Android-Einstellungen wieder entziehen, zurück zu RootD: `ma` in der normalen Suche zeigt keine Kontakte mehr, `:call ma` wieder `allow contacts`.
 - [ ] `:wifi restart` nach einem Neustart des Handys, ohne Termux zu öffnen: unten rot `open termux once`, das WLAN bleibt an. Mit laufendem Termux: `wifi restarting…`, dann `wifi back on`.
 - [ ] Ein zweites `:wifi restart`, während das erste läuft: rot `wifi restart is running`.
 - [ ] Ohne Termux:API (falls zum Probieren deinstalliert): `termux:api app missing`, das WLAN bleibt an.
 - [ ] `:shot`, `:lock`, `:power` bei ausgeschaltetem Dienst „RootD lock“: Androids Bedienungshilfen gehen auf, ohne Rückfrage.
 - [ ] In den Android-Bedienungshilfen steht bei „RootD lock“ der neue Satz („Lets RootD lock the phone (double tap, :lock), take a screenshot (:shot) and open the power menu (:power) when you ask for it. RootD does not read the screen.“), und der Dienst ist nach dem Update noch eingeschaltet.
 - [ ] Die Befehle gehen auch, während die Nachrichtenseite offen ist.
+- [ ] `:wifi restart` mit laufendem Termux: die Zeile `wifi back on` kommt spätestens etwa 5 Sekunden nach dem Wiedereinschalten; kommt rot `wifi is still off: use :wifi`, obwohl das WLAN-Symbol an ist, bitte melden.
+- [ ] `:yt katzen` mit deinstalliertem oder deaktiviertem Morphe: öffnet die Suche im Browser oder der YouTube-App; geht gar nichts, steht rot `nothing opens youtube` (nie gar nichts).
