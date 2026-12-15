@@ -410,7 +410,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als einem Achtel (oder schnell wischen): die Seite geht ganz auf. Weniger und langsam: sie geht wieder zu. Ebenso beim Schließen.
 - [ ] Hoch wischen mit leicht seitlichem Anfang öffnet den Drawer und blättert nicht.
 - [ ] In der Liste eines Widgets (z. B. Kalender, Mail) hoch und runter scrollen blättert nicht; erst ein deutlich seitlicher Wisch über das Widget blättert.
-- [ ] Ein langsamer, kurzer seitlicher Wisch quer über ein Widget (nur ein, zwei Zentimeter) blättert nicht.
+- [ ] Ein langsamer, sehr kurzer seitlicher Wisch quer über ein Widget (weniger als ein Achtel der Breite, also unter knapp 1 cm) blättert nicht. Ab etwa 1 cm blättert auch ein langsamer Wisch – das ist gewollt.
 - [ ] Kurzer schneller Daumenwisch von der rechten Bildschirmhälfte nach rechts (nur ein paar Zentimeter, am Ende fast stehen bleiben, auch quer über ein Widget) blättert jedes Mal (Seite 2 → 1); auf Seite 1 öffnet derselbe Wisch die Nachrichten. Ein langsamer Wisch über ein Achtel der Breite blättert ebenso. Hin und zurück ziehen (erst ein Stück, dann zurück zum Anfang) lässt alles, wie es war.
 - [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg, nicht plötzlich.
 - [ ] Auf der offenen Nachrichtenseite nach links wischen, auch mitten auf der Liste: sie schließt sich mit dem Finger, Seite 1 kommt zurück.
