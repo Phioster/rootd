@@ -15,7 +15,7 @@ class NewsImageMathTest {
         nowMs: Long,
         blocked: (String, PictureKind) -> Boolean,
     ): Pair<String, PictureKind>? =
-        firstPicture(pictureCandidates(item, source, logo, nowMs)) { u, k -> if (blocked(u, k)) MissState.DEFINITE else MissState.NONE }.pick
+        firstPicture(pictureCandidates(item, source, logo, nowMs)) { u, k -> if (blocked(u, k)) MissState.DEFINITE else MissState.NONE }
 
     // --- sampleSize
 

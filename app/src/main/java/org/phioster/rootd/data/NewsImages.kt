@@ -46,11 +46,11 @@ import org.phioster.rootd.core.PICTURE_DISK_MAX_FILES
 import org.phioster.rootd.core.PICTURE_MAX_BYTES
 import org.phioster.rootd.core.PICTURE_MAX_DECODED_BYTES
 import org.phioster.rootd.core.PICTURE_MEMORY_CAP_BYTES
-import org.phioster.rootd.core.MissState
-import org.phioster.rootd.core.PictureChoice
 import org.phioster.rootd.core.PictureKind
 import org.phioster.rootd.core.PictureMisses
+import org.phioster.rootd.core.PictureTry
 import org.phioster.rootd.core.addDenied
+import org.phioster.rootd.core.blockedTry
 import org.phioster.rootd.core.cacheFileName
 import org.phioster.rootd.core.decodePlan
 import org.phioster.rootd.core.evictOrder
@@ -69,17 +69,16 @@ import org.phioster.rootd.core.pictureRequestUrl
  * each started no sooner than 150 ms after memory and disk missed (a row that leaves the list meanwhile is
  * cancelled and asks nothing); at most 2 decodes at once, each planned from the bounds ([decodePlan]).
  * Misses per address and kind: a failure blocks 10 minutes, an unusable picture this process. A picture whose
- * first decode never returned (a native crash) is put on a deny list on disk and never downloaded again. Also
- * remembers, for the process, what each news row ended with. Nothing here throws but cancellation; nothing runs
- * unless asked.
+ * first decode never returned (a native crash) is put on a deny list on disk and never downloaded again. The
+ * [misses] are the app's (`PictureVisits`), which outlive the page. Nothing here throws but cancellation; nothing
+ * runs unless asked.
  */
-class NewsImages(context: Context, private val scope: CoroutineScope) {
+class NewsImages(context: Context, private val scope: CoroutineScope, private val misses: PictureMisses) {
     private val dir = File(context.applicationContext.cacheDir, "news-img")
     private val denyFile = File(dir, DENY_FILE)
     private val memory = object : LruCache<String, ImageBitmap>(PICTURE_MEMORY_CAP_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.asAndroidBitmap().allocationByteCount
     }
-    private val misses = PictureMisses()
     private val downloads = Semaphore(MAX_DOWNLOADS)
     private val decodes = Semaphore(MAX_DECODES)
     private val diskLock = Mutex()
@@ -88,10 +87,6 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
     private var prepared = false
     @Volatile
     private var denied: Set<String> = emptySet()
-    private val rows = object : LinkedHashMap<String, PictureChoice>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PictureChoice>?): Boolean = size > MAX_ROWS
-    }
-
     // Redirects are followed here, not by OkHttp, and only to an address pictureRedirectHop takes (https, a real
     // host name, no IP literal); any other is not followed and the 3xx counts as a failure.
     private val client by lazy {
@@ -121,28 +116,13 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
     /** The decoded picture if it is in memory; no IO, safe to call while composing. */
     fun peek(url: String, wantW: Int, wantH: Int): ImageBitmap? = memory.get(memoryKey(url, wantW, wantH))
 
-    /** True while [url] as [kind] is remembered as failed (10 minutes) or unusable (this process). */
-    fun blocked(url: String, kind: PictureKind): Boolean = misses.blocks(url, kind, System.currentTimeMillis())
-
-    /** Whether [url] as [kind] is blocked now, and whether definitely (see [PictureMisses]). */
-    fun missState(url: String, kind: PictureKind): MissState = misses.state(url, kind, System.currentTimeMillis())
-
-    /** A row tried again on a new visit asks its inconclusive candidates again. */
-    fun forgetMiss(url: String, kind: PictureKind) {
-        misses.forget(url, kind)
-    }
-
-    /** What row [rowKey] with its own picture [image] ended with in this process, or null. */
-    fun settledRow(rowKey: String, image: String?): PictureChoice? = synchronized(rows) { rows[rowKey + "\n" + image] }
-
-    fun settleRow(rowKey: String, image: String?, choice: PictureChoice) {
-        synchronized(rows) { rows[rowKey + "\n" + image] = choice }
-    }
-
-    /** Pull to refresh: failed addresses are asked again (unusable pictures stay refused). */
-    fun clearFailures() {
-        misses.clearTransient()
-    }
+    /** A remembered miss answers without asking: a definite one as [Outcome.Gone], any other as [Outcome.Unavailable]. */
+    private fun blocked(url: String, kind: PictureKind): Outcome? =
+        when (blockedTry(misses.state(url, kind, System.currentTimeMillis()))) {
+            null -> null
+            PictureTry.GONE -> Outcome.Gone
+            else -> Outcome.Unavailable
+        }
 
     /** Drops the decoded pictures (the files stay). */
     fun trim() {
@@ -156,7 +136,7 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
     suspend fun fetch(url: String, kind: PictureKind, wantW: Int, wantH: Int, hero: Boolean): Outcome {
         val key = memoryKey(url, wantW, wantH)
         memory.get(key)?.let { return Outcome.Ok(it) }
-        if (blocked(url, kind)) return Outcome.Unavailable
+        blocked(url, kind)?.let { return it }
         return try {
             withContext(Dispatchers.IO) { oneAtATime(url) { fetchLocked(url, key, kind, wantW, wantH, hero) } }
         } catch (e: CancellationException) {
@@ -171,7 +151,7 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
     private suspend fun fetchLocked(url: String, key: String, kind: PictureKind, wantW: Int, wantH: Int, hero: Boolean): Outcome {
         // Another row may have brought it in while this one waited for the address.
         memory.get(key)?.let { return Outcome.Ok(it) }
-        if (blocked(url, kind)) return Outcome.Unavailable
+        blocked(url, kind)?.let { return it }
         prepareOnce()
         val name = cacheFileName(url)
         val file = File(dir, name)
@@ -501,7 +481,6 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         const val READ_CHUNK = 8_192
         const val STALE_TMP_MS = 60_000L
         const val REQUEST_DELAY_MS = 150L
-        const val MAX_ROWS = 2_000
         const val DENY_FILE = "deny-list"
         const val DENY_FILE_MAX_BYTES = 64_000L
     }

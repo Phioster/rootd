@@ -35,6 +35,7 @@ import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.data.TermuxResults
 import org.phioster.rootd.data.WeatherRepository
 import org.phioster.rootd.data.WidgetHost
+import org.phioster.rootd.core.PictureVisits
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
 import org.phioster.rootd.core.afterHealthyRun
 import org.phioster.rootd.core.healthyRunDue
@@ -71,7 +72,10 @@ class RootdApp : Application() {
      */
     val newsRepository by lazy { NewsRepository(this, appScope) { settingsStore.settings.value } }
 
-    private val newsImagesLazy = lazy { NewsImages(this, appScope) }
+    /** The news pictures' visits, misses and last row results: for the process; pure memory, loads nothing. */
+    val newsVisits = PictureVisits()
+
+    private val newsImagesLazy = lazy { NewsImages(this, appScope, newsVisits.misses) }
 
     /** The news page's pictures: created by the first picture a visible news row asks for, never before. */
     val newsImages: NewsImages by newsImagesLazy

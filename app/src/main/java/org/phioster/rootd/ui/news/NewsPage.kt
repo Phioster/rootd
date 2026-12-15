@@ -55,9 +55,7 @@ import org.phioster.rootd.core.NewsItem
 import org.phioster.rootd.core.NewsSource
 import org.phioster.rootd.core.newsAge
 import org.phioster.rootd.core.newsListModel
-import org.phioster.rootd.core.HeldPicture
 import org.phioster.rootd.core.NewsRowKind
-import org.phioster.rootd.core.heldPicture
 import org.phioster.rootd.core.pictureRowKind
 import org.phioster.rootd.core.newsSelectedTopic
 import org.phioster.rootd.core.newsTopics
@@ -114,7 +112,7 @@ fun NewsPage(
     val shown = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && !covered
     val allowed = rememberUpdatedState(shown && !paused)
     val pictures = remember(app, listState) { NewsPictures(app, listState, allowed) }
-    // Each time the page is shown again, rows that met an inconclusive failure last time are tried again.
+    // A visit starts each time the page becomes shown (and on a pull): rows that are not final are tried again.
     LaunchedEffect(shown) { if (shown) pictures.newVisit() }
     // After a safe start without paused widgets the pictures come back once the run passed the crash window.
     // Checked again every few seconds while shown: the owner may remove the last paused widget meanwhile.
@@ -149,7 +147,7 @@ fun NewsPage(
     }
     val pullPx = with(LocalDensity.current) { PullDistance.toPx() }
     val refresh by rememberUpdatedState {
-        pictures.refresh()
+        pictures.newVisit()
         onRefresh()
     }
     val pull = remember(pullPx) { PullToRefresh(pullPx) { refresh() } }
@@ -200,15 +198,11 @@ fun NewsPage(
                 if (row != null) {
                     // The handed-on bitmap is held only while the row is composed.
                     DisposableEffect(row) { onDispose { row.held = null } }
-                    val held = heldPicture(row.held?.hero, slotSize.hero)
-                    // A memory hit hands the bitmap on at once; a hero bitmap in a thumbnail is replaced (released).
-                    val needsWork = slot != null && (!slot.settled || held != HeldPicture.USE)
-                    if (needsWork) {
-                        // Keyed on the slot size too: a row moved to the top loads its picture at the hero's size.
-                        LaunchedEffect(row, slotSize.hero) {
-                            pictures.work(row, key, item, source, logo, { index }) { k ->
-                                if (pictureRowKind(index, k) == NewsRowKind.HERO) heroSize else thumbSize
-                            }
+                    // Run when the row is composed, at each visit, and for the slot's size (a row moved to the top
+                    // loads its picture at the hero's size); what is there to do is decided by the visits.
+                    LaunchedEffect(row, slotSize.hero, pictures.visit) {
+                        pictures.work(row, key, item, source, logo, { index }) { k ->
+                            if (pictureRowKind(index, k) == NewsRowKind.HERO) heroSize else thumbSize
                         }
                     }
                 }

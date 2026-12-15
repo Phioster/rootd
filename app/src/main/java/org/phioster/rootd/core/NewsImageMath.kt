@@ -313,30 +313,22 @@ enum class CandidateEnd { PICTURE, DEFINITE, INCONCLUSIVE }
  */
 fun keepRowForProcess(ends: List<CandidateEnd>): Boolean = ends.none { it == CandidateEnd.INCONCLUSIVE }
 
-/** The placeholder a row starts with: [pick] (null: a text row), and the candidates skipped for an inconclusive miss. */
-class FirstPicture(val pick: Pair<String, PictureKind>?, val inconclusive: List<Pair<String, PictureKind>>, val keep: Boolean)
+/** The placeholder of a row never seen before: the first candidate [miss] does not block; null: a text row. */
+fun firstPicture(candidates: List<Pair<String, PictureKind>>, miss: (String, PictureKind) -> MissState): Pair<String, PictureKind>? =
+    candidates.firstOrNull { miss(it.first, it.second) == MissState.NONE }
 
-/** The first candidate [miss] does not block; a text row ([FirstPicture.pick] null) is kept only by [keepRowForProcess]. */
-fun firstPicture(candidates: List<Pair<String, PictureKind>>, miss: (String, PictureKind) -> MissState): FirstPicture {
-    val ends = ArrayList<CandidateEnd>()
-    val inconclusive = ArrayList<Pair<String, PictureKind>>()
-    for (c in candidates) when (miss(c.first, c.second)) {
-        MissState.NONE -> return FirstPicture(c, inconclusive, keepRowForProcess(ends))
-        MissState.DEFINITE -> ends += CandidateEnd.DEFINITE
-        MissState.INCONCLUSIVE -> {
-            ends += CandidateEnd.INCONCLUSIVE
-            inconclusive += c
-        }
-    }
-    return FirstPicture(null, inconclusive, keepRowForProcess(ends))
+/** What a try gives without asking while a miss is remembered: a definite miss is a definite no. Null: ask. */
+fun blockedTry(state: MissState): PictureTry? = when (state) {
+    MissState.NONE -> null
+    MissState.DEFINITE -> PictureTry.GONE
+    MissState.INCONCLUSIVE -> PictureTry.UNAVAILABLE
 }
 
 /**
- * How a row's chain ended: the picture shown ([url] null: a text row), whether that is kept for the process
- * ([keepRowForProcess]), and the candidates that ended inconclusively (their misses are dropped when the row is
- * tried again on the next visit).
+ * How a row's chain ended: the picture that loaded ([url] null: none), whether that is final ([keepRowForProcess]),
+ * and how each candidate it came to ended, in the candidates' order.
  */
-class ChainEnd(val url: String?, val kind: PictureKind?, val keep: Boolean, val inconclusive: List<Pair<String, PictureKind>>)
+class ChainEnd(val url: String?, val kind: PictureKind?, val keep: Boolean, val ends: List<CandidateEnd>)
 
 /**
  * A row's chain: each candidate in order, skipped when [miss] blocks it, else [fetch]ed (the caller waits there
@@ -349,26 +341,31 @@ suspend fun runPictureChain(
     fetch: suspend (String, PictureKind) -> PictureTry,
 ): ChainEnd {
     val ends = ArrayList<CandidateEnd>()
-    val inconclusive = ArrayList<Pair<String, PictureKind>>()
-    for (c in candidates) {
-        val (url, kind) = c
-        val end = when (miss(url, kind)) {
-            MissState.DEFINITE -> CandidateEnd.DEFINITE
-            MissState.INCONCLUSIVE -> CandidateEnd.INCONCLUSIVE
-            MissState.NONE -> when (fetch(url, kind)) {
-                PictureTry.OK -> return ChainEnd(url, kind, keepRowForProcess(ends), inconclusive)
-                PictureTry.GONE -> CandidateEnd.DEFINITE
-                PictureTry.UNAVAILABLE -> CandidateEnd.INCONCLUSIVE
-                PictureTry.DISK -> {
-                    inconclusive += c
-                    return ChainEnd(null, null, false, inconclusive)
-                }
-            }
+    for ((url, kind) in candidates) {
+        val got = blockedTry(miss(url, kind)) ?: fetch(url, kind)
+        when (got) {
+            PictureTry.OK -> return ChainEnd(url, kind, keepRowForProcess(ends), ends + CandidateEnd.PICTURE)
+            PictureTry.GONE -> ends += CandidateEnd.DEFINITE
+            PictureTry.UNAVAILABLE -> ends += CandidateEnd.INCONCLUSIVE
+            PictureTry.DISK -> return ChainEnd(null, null, false, ends + CandidateEnd.INCONCLUSIVE)
         }
-        ends += end
-        if (end == CandidateEnd.INCONCLUSIVE) inconclusive += c
     }
-    return ChainEnd(null, null, keepRowForProcess(ends), inconclusive)
+    return ChainEnd(null, null, keepRowForProcess(ends), ends)
+}
+
+/** What a row shows after a chain, and whether that is [final] (kept for the process) or tried again next visit. */
+class RowResult(val choice: PictureChoice, val final: Boolean)
+
+/**
+ * A row that showed [prev] (a picture, or text) and whose chain ran again over [candidates]: it takes the chain's
+ * [end] when that is a picture and [prev]'s own candidate did not end with nothing known (so: a better one
+ * loaded, or the shown one is definitely gone), or when the end is final, or when it is text and the shown
+ * picture is definitely gone. Else it stays exactly as it is, not final: nothing visible happens.
+ */
+fun retriedRow(prev: PictureChoice, candidates: List<Pair<String, PictureKind>>, end: ChainEnd): RowResult {
+    val prevEnd = end.ends.getOrNull(candidates.indexOfFirst { it.first == prev.url && it.second == prev.kind })
+    val stays = prevEnd == CandidateEnd.INCONCLUSIVE || (end.url == null && !end.keep && prevEnd != CandidateEnd.DEFINITE)
+    return if (stays) RowResult(prev, false) else RowResult(PictureChoice(end.url, end.kind), end.keep)
 }
 
 /**
@@ -403,7 +400,7 @@ class PictureMisses(private val maxEntries: Int = 2_000) {
 
     fun blocks(url: String, kind: PictureKind, nowMs: Long): Boolean = state(url, kind, nowMs) != MissState.NONE
 
-    /** Pull to refresh: the inconclusive failures are asked again; definite ones stay. */
+    /** A visit start: the inconclusive failures are asked again; definite ones stay. */
     @Synchronized
     fun clearTransient() {
         map.values.removeAll { !it.definite }
@@ -416,6 +413,73 @@ class PictureMisses(private val maxEntries: Int = 2_000) {
 
     private fun key(url: String, kind: PictureKind) = kind.name + " " + url
 
+}
+
+/**
+ * The visits of the news page and what each row last showed, for the process (the page object comes and goes).
+ * A visit starts each time the page becomes shown and on a pull ([newVisit]): every inconclusive miss is
+ * dropped. A row's last result is final (every candidate before it ended definitely) or not; a row that is not
+ * final is drawn as last time and its chain runs again once per visit, from the top ([retriedRow]). While the
+ * page simply stays open nothing is tried again. At most [maxRows] rows, the least recently used dropped. Safe
+ * from any thread.
+ */
+class PictureVisits(
+    val misses: PictureMisses = PictureMisses(),
+    private val maxRows: Int = 2_000,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private class Last(val choice: PictureChoice, val final: Boolean, val visit: Int)
+
+    private val rows = object : LinkedHashMap<String, Last>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Last>?): Boolean = size > maxRows
+    }
+    private var visit = 0
+
+    @Synchronized
+    fun newVisit() {
+        misses.clearTransient()
+        visit++
+    }
+
+    /**
+     * What row [rowKey] with its own picture [image] draws when it is built: what it showed last, else (never
+     * seen) its first candidate without a miss as the placeholder. Changes nothing.
+     */
+    fun shown(rowKey: String, image: String?, candidates: List<Pair<String, PictureKind>>): PictureChoice {
+        last(rowKey, image)?.let { return it.choice }
+        val first = firstPicture(candidates, ::miss)
+        return PictureChoice(first?.first, first?.second)
+    }
+
+    /**
+     * The row's work, each time it is composed and at each visit; returns what it shows from now on. The picture
+     * it shows is [fetch]ed first (from memory or disk at once). The chain runs for a row never seen, for one
+     * that is not final once per visit, and when the shown picture is definitely gone now.
+     */
+    suspend fun load(
+        rowKey: String,
+        image: String?,
+        candidates: List<Pair<String, PictureKind>>,
+        fetch: suspend (String, PictureKind) -> PictureTry,
+    ): PictureChoice {
+        val last = last(rowKey, image)
+        var run = last == null || (!last.final && last.visit != visitNow())
+        val prev = last?.choice
+        if (prev?.url != null && prev.kind != null && fetch(prev.url, prev.kind) == PictureTry.GONE) run = true
+        if (prev != null && !run) return prev
+        val end = runPictureChain(candidates, ::miss, fetch)
+        val result = if (prev == null) RowResult(PictureChoice(end.url, end.kind), end.keep) else retriedRow(prev, candidates, end)
+        synchronized(this) { rows[rowKey + "\n" + image] = Last(result.choice, result.final, visit) }
+        return result.choice
+    }
+
+    private fun miss(url: String, kind: PictureKind): MissState = misses.state(url, kind, now())
+
+    @Synchronized
+    private fun last(rowKey: String, image: String?): Last? = rows[rowKey + "\n" + image]
+
+    @Synchronized
+    private fun visitNow(): Int = visit
 }
 
 /** What a row's bitmap held from an earlier load means for the slot it is in now. */

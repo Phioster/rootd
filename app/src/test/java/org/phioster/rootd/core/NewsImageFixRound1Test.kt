@@ -15,7 +15,7 @@ class NewsImageFixRound1Test {
         nowMs: Long,
         blocked: (String, PictureKind) -> Boolean,
     ): Pair<String, PictureKind>? =
-        firstPicture(pictureCandidates(item, source, logo, nowMs)) { u, k -> if (blocked(u, k)) MissState.DEFINITE else MissState.NONE }.pick
+        firstPicture(pictureCandidates(item, source, logo, nowMs)) { u, k -> if (blocked(u, k)) MissState.DEFINITE else MissState.NONE }
 
     private val now = 100L * 24 * 3_600_000L
     private val police = NewsSource("p", "P", "polizei", "https://p.example/rss", fallbackImage = "https://img.example/logo")

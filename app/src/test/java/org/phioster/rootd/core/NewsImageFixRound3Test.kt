@@ -39,19 +39,13 @@ class NewsImageFixRound3Test {
         for ((ends, keep) in table) assertEquals(ends.toString(), keep, keepRowForProcess(ends))
     }
 
-    @Test fun firstPictureSkipsMissesAndNamesTheInconclusiveOnes() {
+    @Test fun firstPictureSkipsMisses() {
         val c = pictureCandidates(item, source, logo, t0)
         assertEquals(listOf(ownUrl to PictureKind.OWN, logoUrl to PictureKind.FEED_LOGO, iconUrl to PictureKind.SITE_ICON), c)
-        val f = firstPicture(c) { u, _ -> if (u == ownUrl) MissState.INCONCLUSIVE else MissState.NONE }
-        assertEquals(logoUrl to PictureKind.FEED_LOGO, f.pick)
-        assertEquals(listOf(ownUrl to PictureKind.OWN), f.inconclusive)
-        val none = firstPicture(c) { _, _ -> MissState.INCONCLUSIVE }
-        assertNull(none.pick)
-        assertFalse(none.keep)
-        val gone = firstPicture(c) { _, _ -> MissState.DEFINITE }
-        assertNull(gone.pick)
-        assertTrue(gone.keep)
-        assertTrue(firstPicture(emptyList()) { _, _ -> MissState.NONE }.keep)
+        assertEquals(logoUrl to PictureKind.FEED_LOGO, firstPicture(c) { u, _ -> if (u == ownUrl) MissState.INCONCLUSIVE else MissState.NONE })
+        assertNull(firstPicture(c) { _, _ -> MissState.INCONCLUSIVE })
+        assertNull(firstPicture(c) { _, _ -> MissState.DEFINITE })
+        assertNull(firstPicture(emptyList()) { _, _ -> MissState.NONE })
     }
 
     @Test fun missesTellDefiniteFromInconclusive() {
@@ -98,33 +92,30 @@ class NewsImageFixRound3Test {
         return out!!.getOrThrow()
     }
 
-    /** One visit as the page runs it: the row's first pick, then its chain unless nothing is left. */
-    private class Visit(val pick: Pair<String, PictureKind>?, val end: ChainEnd?, val keep: Boolean, val inconclusive: List<Pair<String, PictureKind>>)
+    /** One run of the chain: the row's first pick, then how it ended. */
+    private class Visit(val pick: Pair<String, PictureKind>?, val end: ChainEnd) {
+        val keep get() = end.keep
+    }
 
     private fun visit(l: FakeLoader): Visit {
         val c = pictureCandidates(item, source, logo, l.nowMs)
-        val first = firstPicture(c, l::miss)
-        if (first.pick == null) return Visit(null, null, first.keep, first.inconclusive)
-        val end = runNow { runPictureChain(c, l::miss, l::fetch) }
-        return Visit(first.pick, end, end.keep, end.inconclusive)
+        return Visit(firstPicture(c, l::miss), runNow { runPictureChain(c, l::miss, l::fetch) })
     }
 
-    /** What the page does to a row kept for one visit only when it is shown again. */
-    private fun newVisit(l: FakeLoader, last: Visit) {
-        if (!last.keep) for ((u, k) in last.inconclusive) l.misses.forget(u, k)
-    }
+    /** A visit start: every inconclusive miss goes (the walks with the page's own functions: fix round 4's tests). */
+    private fun newVisit(l: FakeLoader) = l.misses.clearTransient()
 
     @Test fun offlineOpenThenBackWithin10MinutesWithNetworkShowsTheOwnPicture() {
         val l = FakeLoader(t0)
         val first = visit(l)
-        assertNull(first.end!!.url)
+        assertNull(first.end.url)
         assertFalse(first.keep)
         l.nowMs = t0 + 3 * 60_000L
         l.script = mapOf(ownUrl to PictureTry.OK, logoUrl to PictureTry.OK)
-        newVisit(l, first)
+        newVisit(l)
         val second = visit(l)
         assertEquals(ownUrl to PictureKind.OWN, second.pick)
-        assertEquals(ownUrl, second.end!!.url)
+        assertEquals(ownUrl, second.end.url)
         assertTrue(second.keep)
     }
 
@@ -132,14 +123,14 @@ class NewsImageFixRound3Test {
         val l = FakeLoader(t0)
         l.script = mapOf(ownUrl to PictureTry.UNAVAILABLE, logoUrl to PictureTry.OK)
         val first = visit(l)
-        assertEquals(logoUrl, first.end!!.url)
-        assertEquals(PictureKind.FEED_LOGO, first.end!!.kind)
+        assertEquals(logoUrl, first.end.url)
+        assertEquals(PictureKind.FEED_LOGO, first.end.kind)
         assertFalse(first.keep)
         l.nowMs = t0 + 60_000L
         l.script = mapOf(ownUrl to PictureTry.OK, logoUrl to PictureTry.OK)
-        newVisit(l, first)
+        newVisit(l)
         val second = visit(l)
-        assertEquals(ownUrl, second.end!!.url)
+        assertEquals(ownUrl, second.end.url)
         assertTrue(second.keep)
     }
 
@@ -150,12 +141,12 @@ class NewsImageFixRound3Test {
         val first = visit(l)
         assertNull(first.pick)
         assertFalse(first.keep)
-        assertEquals(3, first.inconclusive.size)
+        assertEquals(List(3) { CandidateEnd.INCONCLUSIVE }, first.end.ends)
         assertTrue(l.asked.isEmpty())
         l.script = mapOf(ownUrl to PictureTry.OK)
-        newVisit(l, first)
+        newVisit(l)
         val second = visit(l)
-        assertEquals(ownUrl, second.end!!.url)
+        assertEquals(ownUrl, second.end.url)
         assertTrue(second.keep)
     }
 
@@ -163,7 +154,7 @@ class NewsImageFixRound3Test {
         val l = FakeLoader(t0)
         l.script = mapOf(ownUrl to PictureTry.GONE, logoUrl to PictureTry.OK)
         val first = visit(l)
-        assertEquals(logoUrl, first.end!!.url)
+        assertEquals(logoUrl, first.end.url)
         assertTrue(first.keep)
         assertEquals(listOf(ownUrl, logoUrl), l.asked)
     }
@@ -172,7 +163,7 @@ class NewsImageFixRound3Test {
         val l = FakeLoader(t0)
         l.script = mapOf(ownUrl to PictureTry.DISK, logoUrl to PictureTry.OK)
         val first = visit(l)
-        assertNull(first.end!!.url)
+        assertNull(first.end.url)
         assertFalse(first.keep)
         assertEquals(listOf(ownUrl), l.asked)
     }
@@ -181,7 +172,6 @@ class NewsImageFixRound3Test {
         val bare = NewsItem("x", "X", "tech", "t", "https://x.example/a", t0, null)
         val c = pictureCandidates(bare, null, null, t0)
         assertTrue(c.isEmpty())
-        assertTrue(firstPicture(c) { _, _ -> MissState.NONE }.keep)
         val end = runNow { runPictureChain(c, { _, _ -> MissState.NONE }) { _, _ -> PictureTry.OK } }
         assertNull(end.url)
         assertTrue(end.keep)
