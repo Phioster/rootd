@@ -26,15 +26,16 @@ class PageSwipeTest {
         assertEquals(DragAxis.Vertical, dragAxis(-8f, 8f, slop))
     }
 
-    // settlePage(position, start, …): the drags below begin at rest on page 2 (owner decision 2026-12-15: a quarter).
-    private fun settle(page: Int, fraction: Float, v: Float, count: Int) = settlePage(page + fraction, page.toFloat(), v, fling, count)
+    // settlePage(position, start, …) without the timing (width 0): the drags begin at rest on page 2 (12 % goes).
+    private fun settle(page: Int, fraction: Float, v: Float, count: Int) = settlePage(page + fraction, page.toFloat(), v, fling, count, widthPx = 0f, elapsedMs = 0L)
 
-    @Test fun slowReleaseGoesPastAQuarter() {
+    @Test fun slowReleaseGoesPastTwelvePercent() {
         assertEquals(3, settle(2, 0.4f, 0f, 5))   // was: back to 2 (nearest page)
         assertEquals(3, settle(2, 0.6f, 0f, 5))
         assertEquals(1, settle(2, -0.6f, 0f, 5))
         assertEquals(1, settle(2, -0.4f, 50f, 5)) // below the fling speed, past a quarter
-        assertEquals(2, settle(2, 0.2f, 0f, 5))
+        assertEquals(3, settle(2, 0.2f, 0f, 5))
+        assertEquals(2, settle(2, 0.1f, 0f, 5))
     }
 
     @Test fun flingLeftGoesToTheNextPage() {

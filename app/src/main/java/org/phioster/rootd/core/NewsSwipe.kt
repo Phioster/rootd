@@ -25,17 +25,21 @@ fun newsDragStarts(
 }
 
 /**
- * Where the news layer settles once released (true = open). The drag began at [startShown]. Faster than
- * [flingThreshold] rightwards it opens, leftwards it closes; slower, a travel of a quarter width ([swipeGoes])
- * opens or closes; less keeps where it was going ([wasOpen]), so a drag back towards the start stays.
+ * Where the news layer settles once released (true = open). The drag began at [startShown] [elapsedMs] ago on a
+ * layer [widthPx] wide. Faster than [flingThreshold] rightwards it opens, leftwards it closes; slower,
+ * [swipeGoes] on the net travel opens or closes; otherwise it keeps where it was going ([wasOpen]), so a drag
+ * back towards the start stays. The same rules as [settlePage].
  */
-fun settleNews(shown: Float, startShown: Float, velocityX: Float, flingThreshold: Float, wasOpen: Boolean): Boolean {
+fun settleNews(
+    shown: Float, startShown: Float, velocityX: Float, flingThreshold: Float, wasOpen: Boolean,
+    widthPx: Float, elapsedMs: Long,
+): Boolean {
     val travel = shown - startShown
     return when {
         velocityX > flingThreshold -> true
         velocityX < -flingThreshold -> false
-        swipeGoes(travel) -> true
-        swipeGoes(-travel) -> false
+        swipeGoes(travel, widthPx, elapsedMs, flingThreshold) -> true
+        swipeGoes(-travel, widthPx, elapsedMs, flingThreshold) -> false
         else -> wasOpen
     }
 }

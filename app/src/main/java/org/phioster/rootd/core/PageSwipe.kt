@@ -20,27 +20,43 @@ fun dragAxis(dx: Float, dy: Float, touchSlop: Float): DragAxis? {
 /** Page and news release speed (dp per second), one value for both (owner decision 2026-12-15). */
 const val SWIPE_FLING_DP_PER_S = 400f
 
-/** The share of the width a slow swipe must travel to go (owner decision 2026-12-15: a quarter is enough). */
-const val SWIPE_GO_FRACTION = 0.25f
+/** A slow release goes on after this share of the width (owner decision 2026-12-15 after his recording). */
+const val SWIPE_GO_FRACTION = 0.12f
 
-/** Whether a slow release that travelled [travel] widths in its direction goes on (pages and news alike). */
-fun swipeGoes(travel: Float): Boolean = travel >= SWIPE_GO_FRACTION
+/** A quick flick goes on after this share of the width when the whole drag averaged more than the fling speed. */
+const val SWIPE_FLICK_FRACTION = 0.06f
+
+/**
+ * Whether a release that travelled [travel] widths in its direction goes on without a release fling: at least
+ * [SWIPE_GO_FRACTION], or at least [SWIPE_FLICK_FRACTION] when the drag's average speed (travel over
+ * [elapsedMs], with the width [widthPx]) beat [flingThreshold] (px per second). Pages and news alike.
+ */
+fun swipeGoes(travel: Float, widthPx: Float, elapsedMs: Long, flingThreshold: Float): Boolean {
+    if (travel >= SWIPE_GO_FRACTION) return true
+    if (travel < SWIPE_FLICK_FRACTION || elapsedMs <= 0L || widthPx <= 0f) return false
+    return travel * widthPx * 1000f / elapsedMs > flingThreshold
+}
 
 /**
  * Where a page swipe settles once released. The pager stands at [position] (page + fraction; growing towards the
- * next page), the drag began at [startPosition]. [velocityX] is the finger's speed (negative = leftwards, towards
- * the next page): faster than [flingThreshold] it goes on to the page on that side of where it stands. Slower, a
- * travel of a quarter width ([swipeGoes]) in either direction goes to the page on that side; less snaps back to
- * where the drag began (a drag back towards the start therefore stays). Always a page in 0 until [pageCount].
+ * next page), the drag began at [startPosition] [elapsedMs] ago on a pager [widthPx] wide. [velocityX] is the
+ * finger's release speed (negative = leftwards, towards the next page): faster than [flingThreshold] it goes on
+ * to the page on that side of where it stands (also against the travel). Slower, [swipeGoes] on the net travel
+ * decides: on to the next page that way from the start's page, else back to the start's page (a drag back
+ * towards the start stays). Always a page in 0 until [pageCount].
  */
-fun settlePage(position: Float, startPosition: Float, velocityX: Float, flingThreshold: Float, pageCount: Int): Int {
+fun settlePage(
+    position: Float, startPosition: Float, velocityX: Float, flingThreshold: Float, pageCount: Int,
+    widthPx: Float, elapsedMs: Long,
+): Int {
     val travel = position - startPosition
+    val anchor = startPosition.roundToInt()
     val target = when {
         velocityX < -flingThreshold -> ceil(position).toInt()
         velocityX > flingThreshold -> floor(position).toInt()
-        swipeGoes(travel) -> floor(position + (1f - SWIPE_GO_FRACTION)).toInt()
-        swipeGoes(-travel) -> ceil(position - (1f - SWIPE_GO_FRACTION)).toInt()
-        else -> startPosition.roundToInt()
+        swipeGoes(travel, widthPx, elapsedMs, flingThreshold) -> maxOf(anchor + 1, position.roundToInt())
+        swipeGoes(-travel, widthPx, elapsedMs, flingThreshold) -> minOf(anchor - 1, position.roundToInt())
+        else -> anchor
     }
     return target.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
 }

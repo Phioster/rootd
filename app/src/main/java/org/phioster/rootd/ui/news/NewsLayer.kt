@@ -92,27 +92,34 @@ class NewsControl internal constructor(val motion: NewsMotion) {
         tracker.resetTracking()
         motion.stop()
         startShown = motion.shown
+        startMs = -1L
     }
 
-    /** Where the current pull began (for the quarter-width rule of [settleNews]). */
+    /** Where and when the current pull began (the first move's uptime), for [settleNews]'s rules. */
     private var startShown = 0f
+    private var startMs = -1L
+
+    /** The release time, on the same clock as the moves' uptime. */
+    internal var now: () -> Long = SystemClock::uptimeMillis
 
     /** The release speed for the layer: the pages' ([SWIPE_FLING_DP_PER_S]), set by [rememberNewsControl]. */
     internal var flingPx = 0f
 
     fun drag(change: PointerInputChange, dx: Float) {
+        if (startMs < 0L) startMs = change.uptimeMillis
         tracker.addPosition(change.uptimeMillis, change.position)
         motion.dragBy(dx, widthPx)
     }
 
     /**
-     * Released: settles by [settleNews] (a quarter width, or a fling) and says where it went. [callerFlingPx] is
-     * the home detector's (the drawer's 600 dp/s); the layer uses the pages' speed instead once it is known (owner
-     * decision 2026-12-15: one value for pages and news).
+     * Released: settles by [settleNews] (12 % of the width, a quick flick or a fling) and says where it went.
+     * [callerFlingPx] is what the home drag block passes (the drawer's 600 dp/s; the block stays as it is): used only
+     * before [rememberNewsControl] set the pages' speed, which the layer uses (owner decision 2026-12-15).
      */
     fun dragEnd(callerFlingPx: Float) {
         val fling = if (flingPx > 0f) flingPx else callerFlingPx
-        val to = settleNews(motion.shown, startShown, tracker.calculateVelocity().x, fling, open)
+        val elapsed = if (startMs < 0L) 0L else now() - startMs
+        val to = settleNews(motion.shown, startShown, tracker.calculateVelocity().x, fling, open, widthPx, elapsed)
         motion.settle(to)
         setOpen(to)
     }

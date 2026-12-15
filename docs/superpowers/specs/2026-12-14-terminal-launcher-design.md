@@ -99,9 +99,10 @@ so bleibt das Projekt frei von deren Lizenzen, wie es Glyphsmith gegenüber Dith
 
 ### 7.1 Seiten
 
-Waagerechtes Wischen zwischen Seiten. [V] Entscheidung des Besitzers 2026-12-15: ein Viertel der Breite reicht
-(langsam losgelassen nach mindestens einem Viertel geht es weiter, sonst zurück; schneller als 400 dp/s auch
-kürzer), gleich für Seiten und die Nachrichtenseite (öffnen wie schließen).
+Waagerechtes Wischen zwischen Seiten. [V] Entscheidung des Besitzers 2026-12-15 nach Video: ein Wisch geht
+weiter, wenn er beim Loslassen schneller als 400 dp/s ist, oder wenn er 12 % der Breite zurückgelegt hat, oder
+wenn er 6 % zurückgelegt hat und im Ganzen schneller als 400 dp/s war; sonst geht er zurück; gleich für Seiten
+und die Nachrichtenseite (öffnen wie schließen).
 
 **Seite 1 (Start)**, von oben nach unten:
 

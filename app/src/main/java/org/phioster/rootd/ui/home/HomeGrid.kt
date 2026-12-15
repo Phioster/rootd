@@ -1,5 +1,6 @@
 package org.phioster.rootd.ui.home
 
+import android.os.SystemClock
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
@@ -512,28 +513,40 @@ internal suspend fun PointerInputScope.detectHomeDrags(
 
 /**
  * Turns the pages by hand from [detectHomeDrags] (the pager's own gesture is off): the page follows the
- * finger, and on release snaps to the nearest page, or to the next one in the fling's direction.
+ * finger, and on release settles by settlePage (a fling, 12 % of the width, or a quick flick of 6 %).
  */
-class PageSwipe internal constructor(private val pager: PagerState, private val scope: CoroutineScope, private val flingPx: Float) {
+class PageSwipe internal constructor(
+    private val pager: PagerState,
+    private val scope: CoroutineScope,
+    private val flingPx: Float,
+    private val now: () -> Long = SystemClock::uptimeMillis,
+) {
     private val tracker = VelocityTracker()
-    // Where the pull began (page + fraction), for the quarter-width rule of settlePage.
+    // Where and when the pull began (page + fraction; the first move's uptime), for settlePage's rules.
     private var startPosition = 0f
+    private var startMs = -1L
 
     fun start() {
         tracker.resetTracking()
         startPosition = pager.currentPage + pager.currentPageOffsetFraction
+        startMs = -1L
         // Stops a snap still running, so it does not fight the finger.
         scope.launch(start = CoroutineStart.UNDISPATCHED) { pager.stopScroll() }
     }
 
     fun drag(change: PointerInputChange, dx: Float) {
+        if (startMs < 0L) startMs = change.uptimeMillis
         tracker.addPosition(change.uptimeMillis, change.position)
         pager.dispatchRawDelta(-dx)
     }
 
     fun end(fling: Boolean) {
         val velocity = if (fling) tracker.calculateVelocity().x else 0f
-        val target = settlePage(pager.currentPage + pager.currentPageOffsetFraction, startPosition, velocity, flingPx, pager.pageCount)
+        val elapsed = if (startMs < 0L) 0L else now() - startMs
+        val target = settlePage(
+            pager.currentPage + pager.currentPageOffsetFraction, startPosition, velocity, flingPx, pager.pageCount,
+            widthPx = pager.layoutInfo.viewportSize.width.toFloat(), elapsedMs = elapsed,
+        )
         scope.launch { pager.animateScrollToPage(target) }
     }
 }

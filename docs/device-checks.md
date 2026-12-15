@@ -318,7 +318,7 @@ Sanctumd-Kachel ohne Auswahl). Die Widgets aus dem Nothing-Launcher müssen einm
 
 ### Seiten und Apps
 
-- [ ] Seitlich wischen: ohne Elemente gibt es nur Seite 1; liegt etwas auf Seite 2, folgt die Seite dem Finger, Schnippen wechselt; langsam losgelassen nach mehr als einem Viertel der Breite blättert es weiter, weniger springt zurück. Statuskacheln nur auf Seite 1 (wandern mit weg), Dock und Befehlszeile bleiben stehen. Kein Pfeil unter der Befehlszeile.
+- [ ] Seitlich wischen: ohne Elemente gibt es nur Seite 1; liegt etwas auf Seite 2, folgt die Seite dem Finger, Schnippen wechselt; langsam losgelassen nach mehr als einem Achtel der Breite blättert es weiter, weniger springt zurück. Statuskacheln nur auf Seite 1 (wandern mit weg), Dock und Befehlszeile bleiben stehen. Kein Pfeil unter der Befehlszeile.
 - [ ] Auf jeder Seite: hoch = Drawer (folgt dem Finger), runter = Benachrichtigungen, langer Druck auf freie Stelle = Homemenü. Schräg wischen: nur eines passiert, je nach anfangs überwiegender Richtung.
 - [ ] `[+ app]` im Homemenü: App-Liste im Drawer-Look, Suche unten; Tipp legt die App auf die erste freie Zelle der aktuellen Seite und schließt die Liste. Zurück oder Home schließen ohne Hinzufügen.
 - [ ] Drawer, langer Druck auf eine App: alle fünf Aktionen ohne Wischen sichtbar (`[info]`, `[uninstall]`, `[to dock]`/`[from dock]`, `[to home]`, `[hide]`/`[show]`, bei Bedarf zwei Zeilen). `[to home]`: Aktionsfeld und Drawer schließen sich, die Seite, auf der die App gelandet ist, wird angezeigt. `[to dock]`/`[hide]`: nur das Aktionsfeld schließt sich.
@@ -407,8 +407,8 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 
 - [ ] Auf Seite 1 nach rechts ziehen und loslassen: die Nachrichtenseite öffnet sich und bleibt offen.
 - [ ] Nachrichtenseite schließen; sobald Seite 1 wieder steht, lange auf eine freie Stelle drücken: das Menü öffnet sich.
-- [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als einem Viertel (oder schnell wischen): die Seite geht ganz auf. Weniger als ein Viertel und langsam: sie geht wieder zu. Ebenso beim Schließen.
-- [ ] Kurzer langsamer Wisch über ein Viertel der Breite blättert (Seite 2 → 1 und zurück); ein Wisch, der in der rechten Bildschirmhälfte beginnt, öffnet auf Seite 1 die Nachrichten (auch ohne bis über die Mitte zu ziehen). Hin und zurück ziehen (erst ein Stück, dann zurück zum Anfang) lässt alles, wie es war.
+- [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als einem Achtel (oder schnell wischen): die Seite geht ganz auf. Weniger und langsam: sie geht wieder zu. Ebenso beim Schließen.
+- [ ] Kurzer schneller Daumenwisch von der rechten Bildschirmhälfte nach rechts (nur ein paar Zentimeter, am Ende fast stehen bleiben, auch quer über ein Widget) blättert jedes Mal (Seite 2 → 1); auf Seite 1 öffnet derselbe Wisch die Nachrichten. Ein langsamer Wisch über ein Achtel der Breite blättert ebenso. Hin und zurück ziehen (erst ein Stück, dann zurück zum Anfang) lässt alles, wie es war.
 - [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg, nicht plötzlich.
 - [ ] Auf der offenen Nachrichtenseite nach links wischen, auch mitten auf der Liste: sie schließt sich mit dem Finger, Seite 1 kommt zurück.
 - [ ] Zurück auf der Nachrichtenseite führt auf Seite 1. Home auf der Nachrichtenseite führt auf Seite 1, die Befehlszeile ist leer.
@@ -567,7 +567,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] `:spike` gibt es nicht mehr: `:spike` zeigt keine Zeile, Enter leert nur das Feld.
 
 **Verknüpfungen der Apps in der Befehlszeile**
-- [ ] `ma` zeigt Apps zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
+- [ ] `ma` zeigt Apps, deren Name mit `ma` beginnt (oder ein Wort darin) oder `ma` enthält, zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
 - [ ] `engel` (eine Person, die in WhatsApp, Nachrichten, Kontakte und Telefon vorkommt): oben steht der WhatsApp-Chat (`whatsapp chat`, Enter öffnet ihn), darunter die Kontaktzeile (`call`), dann `messages chat`; keine App steht zweimal da.
 - [ ] Versteckte Apps sind ganz raus (ändert 0.4.1): im Drawer `[hide]` auf einer App, dann ihren Namen im Drawer-Suchfeld und in der Befehlszeile tippen: sie erscheint nirgends, Enter startet sie nicht (ohne andere Treffer: Websuche), auch nicht unter `+ app` im Startbildschirm-Menü. Lag sie im Dock, geht sie dort weiter. Zurück holt sie `settings → drawer → hidden apps` → `[show]`.
 - [ ] `enge` (mit Apps wie MeinMagenta oder NextDNS Manager, die nur über verstreute Buchstaben passen): oben der WhatsApp-Chat „Engel“, dann `call`, erst danach diese Apps; Enter öffnet den Chat. `spo` zeigt Spotify weiter vor einem Chat „Sport“.
