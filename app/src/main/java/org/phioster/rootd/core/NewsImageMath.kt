@@ -16,7 +16,11 @@ const val PICTURE_DISK_MAX_FILES = 600
 const val PICTURE_DENY_MAX = 200
 /** A picture that failed to download is not asked again for this long. */
 const val PICTURE_RETRY_MS = 10 * 60_000L
-/** Rows below the last visible one whose pictures may load already. */
+/**
+ * Rows below the last visible one whose pictures may load already, if the list has composed them at all (it
+ * composes only what is in view and the next row or so it prepares while scrolling; a row it never composes
+ * asks nothing).
+ */
 const val PICTURE_AHEAD = 3
 private const val MAX_EDGE = 8_000
 // Progressive JPEG needs buffers for the whole picture whatever the sampling.
@@ -156,6 +160,17 @@ fun pictureRequestUrl(url: String?): String? {
     val host = rest.substring(0, end).substringBefore(':')
     if (host.split('.').all { label -> label.isNotEmpty() && label.all { it in '0'..'9' } }) return null
     return u
+}
+
+/**
+ * Where a picture request may be redirected to (the resolved `Location`): an `https` address that
+ * [pictureRequestUrl] takes as it is, so never `http`, an IPv4 or IPv6 literal, or a host without a dot
+ * (`localhost`, a name of the home network); else null and the redirect is not followed.
+ */
+fun pictureRedirectUrl(location: String?): String? {
+    val u = location ?: return null
+    if (!u.startsWith("https://", ignoreCase = true)) return null
+    return u.takeIf { pictureRequestUrl(it) == it }
 }
 
 /** Whether a file of the picture folder is a cached picture (its name a [cacheFileName]). */

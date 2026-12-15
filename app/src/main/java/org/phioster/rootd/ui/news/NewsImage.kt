@@ -76,8 +76,9 @@ internal class RowPicture(val image: String?, private val first: Pair<String, Pi
 
 /**
  * The pictures of the composed news page. A row's chain (own picture, then [nextPicture]'s fallbacks) is tried
- * off-screen; every try waits for [allowed] (page in front, no safe start) and for the row to be in view or up
- * to 3 rows below. What a row ended with is kept for the process by the loader, so a row settled as text stays
+ * off-screen; every try waits for [allowed] (page in front, no safe start) and for the row to be in view
+ * or at most 3 rows below the last visible one ([picturesMayLoad]); only rows the list has composed try at all,
+ * and a row that leaves the list is cancelled. What a row ended with is kept for the process by the loader, so a row settled as text stays
  * text. The loader is created by the first load, never by composing.
  */
 @Stable

@@ -133,6 +133,21 @@ class NewsHardeningTest {
         assertEquals("allerlei", cleanSourceLabels("Mine", "allerlei")!!.second)
     }
 
+    // --- picture redirects: only to https addresses with a real host name ---
+
+    @Test fun aPictureRedirectGoesOnlyToAnHttpsName() {
+        assertEquals("https://cdn.example.com/a.jpg", pictureRedirectUrl("https://cdn.example.com/a.jpg"))
+        assertEquals("https://cdn.example.com:8443/a.jpg?w=1", pictureRedirectUrl("https://cdn.example.com:8443/a.jpg?w=1"))
+        assertNull(pictureRedirectUrl("http://cdn.example.com/a.jpg"))
+        assertNull(pictureRedirectUrl("https://10.0.0.1/a.jpg"))
+        assertNull(pictureRedirectUrl("https://192.168.178.1:8080/a.jpg"))
+        assertNull(pictureRedirectUrl("https://localhost/a.jpg"))
+        assertNull(pictureRedirectUrl("https://intranet/a.jpg"))
+        assertNull(pictureRedirectUrl("https://[::1]/a.jpg"))
+        assertNull(pictureRedirectUrl("ftp://cdn.example.com/a.jpg"))
+        assertNull(pictureRedirectUrl(null))
+    }
+
     // --- refresh gate: a page show that is not due does not swallow a queued request ---
 
     @Test fun anUnforcedStartLeavesTheQueuedRequest() {

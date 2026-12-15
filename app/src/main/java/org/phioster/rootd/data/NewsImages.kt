@@ -34,6 +34,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
 import okhttp3.Dispatcher
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -55,14 +56,16 @@ import org.phioster.rootd.core.isCacheEntryName
 import org.phioster.rootd.core.markerHash
 import org.phioster.rootd.core.markerName
 import org.phioster.rootd.core.parseDenyList
+import org.phioster.rootd.core.pictureRedirectUrl
 import org.phioster.rootd.core.pictureRequestUrl
 
 /**
  * The news page's pictures (spec 7.15): decoded pictures in memory (LRU, 12 MB by bitmap bytes, none over 8 MB),
  * the downloaded files in `cacheDir/news-img/` (≤ 30 MB and ≤ 600 files with the temp files counted, least
  * recently used deleted after each write, touched on read). Downloads: `https` only (`http` asked as `https`, no
- * IPv4 hosts), `User-Agent` only, no cookies, 10 s, ≤ 4 MB, at most 3 at once, each 150 ms after it was asked
- * (a row scrolled past asks nothing); at most 2 decodes at once, each planned from the bounds ([decodePlan]).
+ * IPv4 hosts, redirects only to such addresses), `User-Agent` only, no cookies, 10 s, ≤ 4 MB, at most 3 at once,
+ * each started no sooner than 150 ms after memory and disk missed (a row that leaves the list meanwhile is
+ * cancelled and asks nothing); at most 2 decodes at once, each planned from the bounds ([decodePlan]).
  * Misses per address and kind: a failure blocks 10 minutes, an unusable picture this process. A picture whose
  * first decode never returned (a native crash) is put on a deny list on disk and never downloaded again. Also
  * remembers, for the process, what each news row ended with. Nothing here throws but cancellation; nothing runs
@@ -87,14 +90,16 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PictureChoice>?): Boolean = size > MAX_ROWS
     }
 
-    // Redirects within https only: an https -> http redirect is not followed and counts as a failure.
+    // Redirects are followed here, not by OkHttp, and only to an address pictureRedirectUrl takes (https, a real
+    // host name, no IP literal); any other is not followed and the 3xx counts as a failure.
     private val client by lazy {
         OkHttpClient.Builder()
             .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
             .cache(null)
             .cookieJar(CookieJar.NO_COOKIES)
-            .followRedirects(true)
+            .followRedirects(false)
             .followSslRedirects(false)
+            .addInterceptor { chain -> followSafeRedirects(chain) }
             .dispatcher(Dispatcher().apply { maxRequests = MAX_DOWNLOADS; maxRequestsPerHost = MAX_DOWNLOADS })
             .build()
     }
@@ -182,7 +187,8 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
             }
         }
         val target = pictureRequestUrl(url) ?: return miss(url, kind, permanent = true, Outcome.Gone)
-        // Asked only by a row in view: one scrolled past within this time asks nothing (the caller is cancelled).
+        // Asked by a composed row in view or just below it; one that leaves the list within this time is
+        // cancelled here and asks nothing.
         delay(REQUEST_DELAY_MS)
         val tmp = File(dir, name + "." + tmpCount.incrementAndGet() + ".tmp")
         try {
@@ -316,6 +322,20 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
     }
 
     private enum class Fetched { SAVED, NOT_FOUND, REFUSED, FAILED, NOT_WRITTEN }
+
+    /** At most [MAX_REDIRECTS] redirects, each checked by [pictureRedirectUrl] before anything connects to it. */
+    private fun followSafeRedirects(chain: Interceptor.Chain): Response {
+        var response = chain.proceed(chain.request())
+        var hops = 0
+        while (response.isRedirect && hops < MAX_REDIRECTS) {
+            val next = response.header("Location")?.let { response.request.url.resolve(it)?.toString() }
+                ?.let(::pictureRedirectUrl) ?: return response
+            response.close()
+            response = chain.proceed(response.request.newBuilder().url(next).build())
+            hops++
+        }
+        return response
+    }
 
     /** Queued on OkHttp's dispatcher; cancelling the coroutine cancels the call. */
     private suspend fun download(url: String, to: File): Fetched {
@@ -459,6 +479,7 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         const val READ_CHUNK = 8_192
         const val STALE_TMP_MS = 60_000L
         const val REQUEST_DELAY_MS = 150L
+        const val MAX_REDIRECTS = 5
         const val MAX_ROWS = 2_000
         const val DENY_FILE = "deny-list"
         const val DENY_FILE_MAX_BYTES = 64_000L
