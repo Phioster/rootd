@@ -29,11 +29,17 @@ internal fun matchTier(name: String, q: String): Int? {
     return 3
 }
 
+/**
+ * The apps for [query], best match first. A [hidden] app is never in the result, blank query or not (owner
+ * decision 2026-12-15; 0.4.1 found hidden apps by search): drawer, prompt and pickers never offer it; only
+ * `settings → drawer → hidden apps` lists it, with `show`.
+ */
 fun rankApps(query: String, apps: List<AppEntry>, hidden: Set<String> = emptySet()): List<AppEntry> {
     val q = query.trim().lowercase(Locale.ROOT)
     val byName = compareBy<AppEntry>({ it.displayName.lowercase(Locale.ROOT) }, { it.key })
     if (q.isEmpty()) return apps.filter { it.key !in hidden }.sortedWith(byName)
     return apps
+        .filter { it.key !in hidden }
         .mapNotNull { app -> matchTier(app.displayName.lowercase(Locale.ROOT), q)?.let { it to app } }
         .sortedWith(compareBy<Pair<Int, AppEntry>> { it.first }.thenBy(byName) { it.second })
         .map { it.second }

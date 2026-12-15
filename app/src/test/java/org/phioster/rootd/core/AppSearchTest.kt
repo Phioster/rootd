@@ -25,10 +25,15 @@ class AppSearchTest {
         assertEquals(listOf("Brave", "Claude", "Play Store", "Sanctumd", "Spotify", "Termux", "WhatsApp", "YouTube"),
             rankApps("  ", apps).map { it.label })
 
-    @Test fun hiddenOnlyAffectsBlankQuery() {
+    // Owner decision 2026-12-15 (was 0.4.1: hidden only from the blank list): a hidden app is out of every list
+    // and every search; it comes back only by `show` in settings → drawer → hidden apps.
+    @Test fun hiddenIsOutOfEverySearch() {
         val h = setOf(app("Termux").key)
         assertFalse(rankApps("", apps, h).any { it.label == "Termux" })
-        assertEquals("Termux", rankApps("ter", apps, h).first().label)
+        assertFalse(rankApps("ter", apps, h).any { it.label == "Termux" })
+        assertFalse(rankApps("termux", apps, h).any { it.label == "Termux" })
+        assertFalse(rankApps("tx", apps, h).any { it.label == "Termux" }) // letters in order too
+        assertTrue(rankApps("ter", apps).any { it.label == "Termux" })    // not hidden: found as before
     }
 
     @Test fun sameLabelKeepsBoth() {

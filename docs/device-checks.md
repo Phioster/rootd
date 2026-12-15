@@ -569,6 +569,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 **Verknüpfungen der Apps in der Befehlszeile**
 - [ ] `ma` zeigt Apps zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
 - [ ] `engel` (eine Person, die in WhatsApp, Nachrichten, Kontakte und Telefon vorkommt): oben steht der WhatsApp-Chat (`whatsapp chat`, Enter öffnet ihn), darunter die Kontaktzeile (`call`), dann `messages chat`; keine App steht zweimal da.
+- [ ] Versteckte Apps sind ganz raus (ändert 0.4.1): im Drawer `[hide]` auf einer App, dann ihren Namen im Drawer-Suchfeld und in der Befehlszeile tippen: sie erscheint nirgends, Enter startet sie nicht (ohne andere Treffer: Websuche), auch nicht unter `+ app` im Startbildschirm-Menü. Lag sie im Dock, geht sie dort weiter. Zurück holt sie `settings → drawer → hidden apps` → `[show]`.
 - [ ] `enge` (mit Apps wie MeinMagenta oder NextDNS Manager, die nur über verstreute Buchstaben passen): oben der WhatsApp-Chat „Engel“, dann `call`, erst danach diese Apps; Enter öffnet den Chat. `spo` zeigt Spotify weiter vor einem Chat „Sport“.
 - [ ] Ein Tipp auf einen Chat öffnet genau diesen Chat.
 - [ ] `pla` + Enter öffnet weiter den Play Store, auch wenn später ein Ziel `fahrplan` heißt.

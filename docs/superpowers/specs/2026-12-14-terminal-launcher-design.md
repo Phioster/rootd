@@ -175,6 +175,10 @@ Ein Widget, das beim Laden einen Fehler wirft, zeigt eine Platzhalter-Kachel
 Hochwischen irgendwo auf dem Startbildschirm. Alphabetische Liste `> appname`, oben ein
 Suchfeld, das sofort filtert. Kleine App-Symbole neben dem Namen, abschaltbar. [V]
 Langer Druck auf eine App: `[info] [deinstallieren] [ans dock] [verstecken]`.
+Entscheidung des Besitzers 2026-12-15 (ändert 0.4.1): Eine versteckte App ist ganz raus: nicht im Drawer, nicht
+in dessen Suche, nicht in den Treffern der Befehlszeile (Enter startet sie nie), nicht in der App-Auswahl für
+den Startbildschirm. Zurück holt sie nur `settings → drawer → hidden apps` mit `[show]`. Liegt sie schon im Dock
+oder auf einer Seite, bleibt sie dort und geht weiter; ihre Verknüpfungen und Kontakte bleiben wie in 7.17.
 Neu installierte und entfernte Apps erscheinen bzw. verschwinden ohne Neustart.
 
 Geändert am 2026-12-14 (Entscheidung des Besitzers): Der Drawer ist jetzt ein Raster mit vier

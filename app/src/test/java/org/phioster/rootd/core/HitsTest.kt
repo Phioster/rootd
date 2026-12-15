@@ -268,6 +268,17 @@ class HitsTest {
         val h = promptHits("ma", listOf(app("Camera"), whatsapp), setOf(whatsapp.key), emptyList(), listOf(pub("Mama")), listOf(contact("Mama", "1")))
         assertEquals(listOf("Mama", "Camera"), titles(h)); assertTrue(h[0] is CallHit)
     }
+    @Test fun hiddenAppNeverInThePromptAndEnterNeverLaunchesIt() {
+        val term = app("Termux")
+        val h = promptHits("term", listOf(term, app("Terminal")), setOf(term.key), emptyList(), emptyList(), emptyList())
+        assertEquals(listOf("Terminal"), titles(h))
+        assertEquals(PromptAction.Launch(app("Terminal")), resolveHits("term", h))
+        // Only the hidden app matches: nothing to launch, Enter searches the web.
+        val only = promptHits("termux", listOf(term), setOf(term.key), emptyList(), emptyList(), emptyList())
+        assertTrue(only.isEmpty()); assertEquals(PromptAction.WebSearch("termux"), resolveHits("termux", only))
+        // A contact of the same name is not affected.
+        assertEquals(1, promptHits("termux", listOf(term), setOf(term.key), emptyList(), emptyList(), listOf(contact("Termux Tom", "1"))).size)
+    }
     @Test fun contactsFromDedupesSameNameAndNumberAcrossIds() {
         val cs = contactsFrom(listOf(row(1, "Mama", "0231 1"), row(2, "Mama", "0231-1"), row(3, "Mama", "0231 2")))
         assertEquals(listOf(listOf("0231 1"), listOf("0231 2")), cs.map { c -> c.numbers.map { it.number } })
