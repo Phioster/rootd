@@ -616,6 +616,10 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 
 **Befehle** (die Berechtigungs-Prüfungen für `:call` stehen vor den Anrufen, weil sie nach dem Erlauben nicht mehr gehen)
 - [ ] `:` zeigt die Liste aller Befehle mit der Erklärung rechts; sechs Zeilen sind zu sehen, die Liste rollt nur senkrecht (nichts seitlich). `:` + Enter leert nur die Zeile.
+- [ ] Solange über der Zeile eine Liste steht (`:`, Treffer wie bei `ma` oder `[name] [tile]`), sind die Dock-Symbole weg; sie kommen zurück, sobald die Liste zu ist. Ein Tipp in eine Lücke zwischen zwei Zeilen startet nie eine Dock-App.
+- [ ] Die Liste reicht nie in die Statuskacheln oder unter die Statusleiste: passen keine sechs Zeilen dazwischen, sind es weniger, und die Liste rollt.
+- [ ] Zurück-Geste schließt die Liste und leert das Feld: `:` tippen (Tastatur offen), einmal Zurück → Tastatur zu, Liste zu, Feld leer. Ebenso mit `ma` und seinen Treffern. Mit leerem Feld tut Zurück wie bisher nichts.
+- [ ] Gegenprobe: `:call ma` ohne Kontakte-Berechtigung, Tipp auf `allow contacts` → Androids Frage erscheint → „Nicht zulassen“: danach steht `:call ma` noch im Feld (die Frage zählt nicht als Zurück).
 - [ ] Die Liste mit `:` öffnen, nach unten rollen, dann `w` tippen und wieder löschen: die Liste steht jedes Mal oben, die Zeile mit `▸` ist zu sehen. Beim ersten Öffnen springt die Höhe der Liste nicht.
 - [ ] `:wifi` + Enter: Androids WLAN-Feld geht auf (unten am Bildschirm), die Zeile ist leer und die Tastatur zu. `:w` + Enter ebenso.
 - [ ] `:r` + Enter schreibt nur `:wifi restart` ins Feld (Cursor am Ende, Tastatur offen), das WLAN bleibt an; ein Tipp auf die Zeile `:wifi restart` ebenso.

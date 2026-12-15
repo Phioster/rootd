@@ -35,6 +35,7 @@ import org.phioster.rootd.core.CommandStep
 import org.phioster.rootd.core.PromptCommand
 import org.phioster.rootd.core.commandHint
 import org.phioster.rootd.core.commandRowTap
+import org.phioster.rootd.core.commandRowsThatFit
 import org.phioster.rootd.core.contactRowTap
 import org.phioster.rootd.crash.triggerCrash
 import org.phioster.rootd.ui.theme.Term
@@ -100,6 +101,8 @@ internal fun CommandRows(
     line: String?,
     lineIsError: Boolean,
     morpheInstalled: Boolean,
+    /** Room for the panel's rows between the status tiles and the field (px; NaN: not measured yet). */
+    listRoomPx: Float,
     fill: androidx.compose.ui.graphics.Color,
     onCommand: (PromptCommand) -> Unit,
 ) {
@@ -132,7 +135,11 @@ internal fun CommandRows(
         }
         when (panel) {
             is CommandPanel.Commands -> {
-                val cap = with(density) { ((if (rowPx > 0) rowPx else seedPx) * COMMAND_ROWS_SHOWN).toDp() }
+                // At most six rows, fewer when they would reach into the status tiles (the list scrolls past them).
+                val row = if (rowPx > 0) rowPx else seedPx
+                val room = if (line != null) listRoomPx - row else listRoomPx
+                val fit = commandRowsThatFit(room, row.toFloat(), COMMAND_ROWS_SHOWN)
+                val cap = with(density) { (row * fit).toDp() }
                 // Back to the top whenever the first row changes (filtering, backspacing to ":"): the ▸ row is always seen.
                 val listState = rememberLazyListState()
                 val firstId = panel.input.hits.firstOrNull()?.id
