@@ -711,9 +711,16 @@ darin). Enter führt den obersten aus; ein Tipp auf eine Zeile führt diese aus.
 - **Entscheidung des Besitzers 2026-12-15: eine getippte Nummer öffnet nur die Wähltaste.** `:call` mit einer
   Nummer (auch kurz, Notruf oder MMI-Code wie `*100#`) + Enter öffnet die Telefon-App mit genau der getippten
   Nummer (`ACTION_DIAL`) und wählt nie; keine Anruf-Berechtigung, kein Kontakt, gleich ob Kontakte gelesen oder
-  erlaubt sind. Direkt gewählt wird nur ein per Namen gewählter Kontakt (ausgeschriebener Name + Enter oder
-  Tipp auf die Zeile). Ein Kontakt, dessen Name nur aus Ziffern besteht, ist über `:call` nicht per Namen
-  erreichbar.
+  erlaubt sind. Als Nummer gilt (Festlegung 2026-12-15, Task 9), was nur aus Ziffern, `*`, `#`, einem `+` am
+  Anfang und den Trennzeichen Leerzeichen `-` `/` `(` `)` `.` besteht und mindestens eine Ziffer enthält,
+  höchstens 30 Zeichen: also auch `:call 1`, `:call 12`, `:call *#06#`, `:call #31#`; `:call +` oder `:call -`
+  allein sind keine Nummer. Direkt gewählt wird nur ein per Namen gewählter Kontakt (ausgeschriebener Name +
+  Enter oder Tipp auf die Zeile). Ein Kontakt, dessen Name nur aus solchen Zeichen besteht (`110`, `0800 123`):
+  Enter auf diesen Namen öffnet nur die Wähltaste mit dem Namen als Nummer; seine Zeile mit der gespeicherten
+  Nummer erscheint hinter `:call` nicht (das Getippte ist eine Nummer), wohl aber in der normalen Suche, wo ein
+  Tipp die Wähltaste mit der gespeicherten Nummer öffnet (nie ein Anruf).
+- Ein Tipp auf die Befehlszeile `:call …`, während schon `:call` mit Angabe im Feld steht (`:call 0171…`), tut
+  dasselbe wie Enter und löscht die Angabe nicht; ebenso bei `:timer 5`, `:alarm 7:30`, `:yt …` usw.
 - Unbekannter Text hinter `:` und Enter: das Feld leert sich, sonst nichts (wie bisher).
 - Erfolg sagt eine kurze Zeile in normaler Farbe, ein Fehler eine in der Warnfarbe (wie `app not found`).
 - Befehle gehen auch auf der Nachrichtenseite.
@@ -850,7 +857,7 @@ kleinen Testbefehl `:spike`, den der Besitzer einmal durchgeht: (1) liefert Andr
 Verknüpfungen, wie viele, wie schnell, mit welchen Kategorien; (2) kommt „Zum Startbildschirm hinzufügen“ an
 und bleibt die fremde App dabei vorn; (3) welche Form öffnet einen Ordner in der Dateien-App; (4) welche Form
 öffnet die Suche in Morphe und in Spotify; (5) schaltet `termux-wifi-enable` über die Brücke das WLAN. Der
-Test liest nur und nimmt nichts an; nur (5) ändert etwas, und nur auf Tipp. Er verschwindet vor 0.5.0 wieder.
+Test liest nur und nimmt nichts an; nur (5) ändert etwas, und nur auf Tipp. Er verschwindet vor 0.5.0 wieder. (Erledigt: die Antworten stehen im Plan unter „Spike results“; `:spike` ist in 0.5.0 entfernt.)
 
 #### Dem Bauenden überlassen
 

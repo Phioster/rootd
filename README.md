@@ -6,6 +6,105 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
+## Stand 0.5.0
+
+0.5.0 macht die Befehlszeile zu mehr als einer App-Suche: sie findet auch, was die Apps selbst an den
+Launcher veröffentlichen (Chats, Playlists, …), eigene Links, Dateien und Ordner, und mit `:` kleine
+Handgriffe am Gerät. Die Prüfpunkte stehen in `docs/device-checks.md` unter `0.5.0`; vorher in Termux einmal
+`bash ~/rootd/termux/install.sh` (legt das neue Skript `rootd-sys` an, siehe `termux/README.md`).
+
+**Was die Befehlszeile findet:** Apps wie bisher; die Verknüpfungen, die Apps veröffentlichen (WhatsApp-Chats
+samt Gruppen, Spotify-Playlists und anderes; höchstens 40 je App, 600 zusammen), rechts klein der App-Name und,
+wo es sich ableiten lässt, ein Wort (`whatsapp chat`, `spotify playlist`); eigene Ziele aus `settings →
+shortcuts` (`link`, `file`, `folder`); mit erteilter Kontakte-Berechtigung auch Kontakte (`call`). Ein Tipp
+oder Enter öffnet den obersten Treffer; ein Kontakt aus der normalen Suche öffnet nur die Telefon-App mit der
+Nummer und wählt nie. Ohne Treffer öffnet Enter die Websuche wie bisher, `:web <text>` immer.
+
+**Reihenfolge:** Ganz oben stehen Ziele, denen der Besitzer selbst einen Namen gegeben hat, aber nur, wenn
+dieser Name (oder ein Wort darin) mit dem Getippten beginnt. Danach kommen die Apps genau in der Reihenfolge
+von 0.4.1. Alles andere – fremde Verknüpfungen, Kontakte, Ziele, die nur irgendwo passen – steht darunter und
+passt nie über bloße Buchstabenfolge, sodass ohne eigene Ziele und Kontakte die Liste dieselbe ist wie in 0.4.1.
+
+**Langer Druck auf einen Treffer** (Verknüpfung, Link, Datei, Ordner): nur diese Zeile bleibt, darunter
+`[name] [tile]`. `[name]` gibt ihm einen eigenen Namen (höchstens 24 Zeichen; leer lassen nimmt einer
+App-Verknüpfung den Namen wieder), `[tile]` legt ihn als Kachel oben in die Kachelreihe (höchstens 6
+Ziel-Kacheln, sortierbar in `settings → tiles`). Zurück, Weitertippen oder Home schließen das Feld ohne
+Änderung.
+
+**`settings → shortcuts`:** listet, was benannt, auf eine Kachel gelegt oder selbst hinzugefügt ist (höchstens
+100 Einträge), je Zeile `[name] [tile] [remove]`; darunter `[+ link] [+ file] [+ folder]`. Links mit
+gefährlichen Schemata (`javascript:`, `file:`, `content:`, `intent:` und ähnliche) werden abgelehnt; ein
+unsichtbares Zeichen am Ende einer eingefügten Adresse fällt weg. „Zum Startbildschirm hinzufügen“ aus jeder
+App wird ohne Rückfrage angenommen und landet hier; unten erscheint kurz `added: <name>` über der App, in der man
+gerade ist.
+
+**Ordner:** öffnen die Dateien-App direkt in diesem Ordner (so auf dem Gerät des Besitzers geprüft). Nimmt
+keine App den Ordner an, öffnet sich ersatzweise Androids Dateiauswahl in diesem Ordner; die gewählte Datei
+öffnet RootD dann wie eine Datei.
+
+**Befehle:** `:` allein zeigt die Liste (sechs Zeilen sichtbar, rollt senkrecht), Weitertippen filtert, Enter
+führt den obersten aus. Braucht ein Befehl eine Angabe, schreibt Enter nur seinen Namen ins Feld.
+
+| Befehl | Was er tut |
+|---|---|
+| `:wifi` | öffnet Androids WLAN-Feld |
+| `:wifi restart` | WLAN aus, 2 s, wieder an, über Termux (`rootd-sys`); nur ganz ausgeschrieben |
+| `:bt` | Bluetooth-Einstellungen |
+| `:torch` | Taschenlampe an/aus |
+| `:lock` | sperrt wie der Doppeltipp |
+| `:shot` | Androids Bildschirmfoto (ohne Tastatur und Text) |
+| `:timer 5` | Timer in der Uhr-App, 1 bis 1440 Minuten |
+| `:alarm 7:30` | Wecker in der Uhr-App |
+| `:call name` | ruft einen Kontakt an (Name ganz ausgeschrieben + Enter oder Tipp auf die Zeile); eine getippte Nummer öffnet nur die Wähltaste |
+| `:maps ort` | Kartensuche |
+| `:yt suche` | Suche in YouTube Morphe, sonst als YouTube-Adresse |
+| `:sp suche` | Suche in Spotify |
+| `:web text` | Websuche |
+| `:claude` (`:c`), `:news`, `:settings` | wie bisher |
+| `:power` | Androids Ausschalt-Menü |
+| `:crash`, `:crashloop` | Absturz-Test wie bisher, nur ganz ausgeschrieben |
+
+`:lock`, `:shot` und `:power` brauchen den Dienst „RootD lock“ (ist er aus, öffnen sie die Bedienungshilfen).
+
+**Berechtigungen:** zwei neue, beide erst beim ersten Gebrauch gefragt, nicht beim Start: *Kontakte lesen*
+beim ersten Tipp auf `allow contacts` hinter `:call name`; *Anrufen* beim ersten Anruf eines Kontakts über
+`:call` (abgelehnt: die Telefon-App öffnet sich mit der Nummer, man wählt selbst). Dazu ohne Frage
+*WLAN-Zustand lesen*, nur für die ehrliche Rückmeldung nach `:wifi restart`.
+
+**Datenschutz:** Nichts davon verlässt das Handy. Die Funktion öffnet keine Netzverbindung und schreibt keine
+Namen, Nummern, Links oder Kennungen ins Protokoll. Verknüpfungen und Kontakte liegen nur im Arbeitsspeicher;
+gespeichert werden nur die eigenen Einträge in `settings.json` (privater App-Speicher). `:yt`, `:sp`,
+`:maps`, `:web` und Links übergeben den getippten Text an die jeweilige App. Der Dienst „RootD lock“ liest
+weiterhin nichts vom Bildschirm.
+
+**Wann gelesen wird:** nie beim Start und nie bei jedem Tastendruck. Die Verknüpfungen werden gelesen, wenn die
+Befehlszeile den Fokus bekommt oder `settings → shortcuts` aufgeht, und nur, wenn noch nie gelesen wurde, eine
+App Änderungen gemeldet hat oder der Stand älter als 10 Minuten ist (eine Abfrage, höchstens 5 Sekunden);
+Kontakte ebenso, aber ohne die Änderungsmeldung. Nach einem Absturz-Neustart liest RootD beides nicht von
+selbst, solange die Pause gilt, die auch die Widgets und Nachrichtenbilder anhält (sie endet mit `[load widgets]`;
+ohne pausierte Widgets, wenn die Nachrichtenseite nach den ersten 10 Sekunden aufgeht; sonst mit dem nächsten
+Start des Prozesses). Ein `:call name` liest die Kontakte trotzdem, weil man sie dann will.
+
+**Wenn RootD nicht die Standard-Start-App ist:** Android gibt die Verknüpfungen der Apps nur der Start-App. Die
+nicht benannten Verknüpfungen fallen dann beim nächsten Lesen aus den Treffern, und „Zum Startbildschirm
+hinzufügen“ kommt bei RootD nicht an. Apps, Links, Dateien, Ordner, Kontakte und alle Befehle gehen weiter.
+Benannte oder auf eine Kachel gelegte Verknüpfungen sollen laut Android-Dokumentation weiter öffnen (auf dem
+Gerät noch zu prüfen); sonst steht `set rootd as home app first`. `settings → shortcuts` sagt oben `not the
+home app: app shortcuts are off`.
+
+**Bekannte Grenzen:**
+
+- Jede App kann RootD eine Anfrage „Zum Startbildschirm hinzufügen“ schicken, und RootD nimmt sie ohne
+  Rückfrage an. Eine gefälschte Anfrage kann also Einträge anlegen, bis die Liste voll ist (100); solche
+  Einträge in `settings → shortcuts` mit `[remove]` entfernen. Kommen zwei Anfragen innerhalb eines Augenblicks,
+  sagt die zweite `could not add` (noch einmal hinzufügen).
+- Verknüpfungen, die im Nothing-Launcher angeheftet waren, sieht RootD nicht (Android zeigt jedem Launcher nur
+  die eigenen); sie werden einmal neu hinzugefügt.
+- Groß- und Kleinschreibung zählt beim Suchen nicht, Umlaute werden aber nicht gleichgesetzt (`a` findet
+  kein `ä`).
+- Ein Kontakt, dessen Name nur aus Ziffern besteht, ist hinter `:call` nicht per Namen erreichbar (das Getippte
+  gilt als Nummer und öffnet die Wähltaste); in der normalen Suche ist er zu finden.
+
 ## Stand 0.4.1
 
 0.4.1 ist ein kleines Nachfolge-Release: Statuskacheln mit kleiner Einheit (Akku in %, Speicher als freier Platz in GB), `hide ads` für die Nachrichtenseite, `[+ folder]` in den Claude-Einstellungen und eine schnellere Claude-Liste. Die Prüfpunkte stehen in `docs/device-checks.md` unter `0.4.1`.
@@ -193,6 +292,10 @@ Aus 0.1.1 bleibt:
 
 ## Was folgt
 
+- 0.5.0 (Verknüpfungen und Befehle) wartet auf den Gerätetest des Besitzers (`docs/device-checks.md`, Abschnitt
+  `0.5.0`); erst danach Tag und Release
+- Nicht in 0.5.0: Ziele im Dock oder als Feld auf den Seiten, Kontakte als Kacheln (dafür einen Link
+  `tel:+49…` anlegen), eigene Kurznamen für Apps, Symbole in der Trefferliste, ein Flugmodus-Befehl
 - 0.4.1 (kleine Reste): die Claude-Liste kommt schneller (Titel der Transkripte zwischengespeichert, gleiche
   Ausgabe); Namen in `~/.claude-sessions` ohne Leerzeichen an den Enden; gleiche Abstände zwischen `[terminal]`
   `[stop]` `[pin]`; die Nachrichten laden einmal nach, wenn die Pause nach einem sicheren Start bei offener Seite

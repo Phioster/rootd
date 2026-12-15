@@ -550,142 +550,128 @@ Vorher in Termux `bash ~/rootd/termux/install.sh` laufen lassen (neues Skript mi
 
 ## 0.5.0
 
-### Vorab-Test (:spike)
+Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 
-Nur ein Test vor dem Bau: RootD nimmt dabei nichts an und speichert nichts. Nur `[wifi off + on]` schaltet etwas (WLAN kurz aus und wieder an). Den Bereich öffnet `:spike` in der Eingabezeile; Zurück oder Home schließt ihn. Jede Frage mit einem Wort beantworten.
+- [ ] Vorher einmal in Termux: `bash ~/rootd/termux/install.sh` (legt `rootd-sys` neben `rootd-claude`; meldet `fehlt: termux-wifi-enable`, falls Termux:API fehlt).
 
-- [ ] (1) `[shortcuts]` tippen: steht dort `host yes`? Wie viele (`total`)? Wie viele Millisekunden (`ms`)? Stehen WhatsApp (`com.whatsapp`) und Spotify (`com.spotify.music`) in der Liste? Ein Foto der Ausgabe genügt (sie zeigt keine Namen, Nummern oder Kennungen, nur Zahlen und Formen wie `9999…`).
-- [ ] (2) In Chrome eine Seite öffnen, Menü → „Zum Startbildschirm hinzufügen“ → „Hinzufügen“: erscheint unten `spike: would add …` (etwa 1,5 Sekunden; ein Tipp oder Zurück schließt es sofort)? Bleibt Chrome dabei sichtbar? Kommt RootDs Startseite **nicht** nach vorn? Ist nach dem Home-Druck alles wie vorher (Widgets da, Seite 1)? Es wird keine Verknüpfung angelegt; das ist hier richtig so.
-- [ ] (3) `[folder]` tippen, einen Unterordner wählen und „Zugriff erlauben“, dann nacheinander `[view tree]`, `[view document]`, `[picker here]` (nach jedem mit Zurück zu RootD): welcher landet in genau diesem Ordner? Unter den Knöpfen steht jeweils `started` oder ein Fehlername.
-- [ ] (4) `[yt a]`, `[yt b]`, `[yt c]`, `[sp a]`, `[sp b]` nacheinander (nach jedem mit Zurück zu RootD): welcher öffnet die Suche nach „rootd test“ in Morphe bzw. in Spotify?
-- [ ] (5) `[wifi off + on]` tippen (Termux und Termux:API müssen installiert sein): geht das WLAN-Symbol aus und nach etwa 2 Sekunden wieder an? Nach etwa 5 bis 15 Sekunden stehen vier Zeilen da: `wifi before`, `off: …`, `on: …`, `wifi after`. Was steht in den Zeilen `off` und `on`? Falls das WLAN aus bleibt: von Hand wieder einschalten und das melden.
+**Achtung:** `:call` mit einem Kontaktnamen ruft wirklich an (einen Kontakt mit der eigenen Zweitnummer oder Mailbox nehmen, gleich auflegen); eine getippte Nummer öffnet nur die Wähltaste und wählt nie. `:wifi restart` (ausgeschrieben, Enter) trennt kurz das WLAN (währenddessen nichts laden, kein WLAN-Anruf). `:r` und `:call ma` schreiben nur ins Feld; erst das zweite Enter handelt.
 
-### Verknüpfungen lesen und annehmen
+**Wie in 0.4.1**
+- [ ] `spo` + Enter öffnet Spotify wie immer.
+- [ ] Ein Wort ohne jeden Treffer + Enter öffnet die Websuche.
+- [ ] `:settings`, `:claude` und `:news` öffnen wie in 0.4.1.
+- [ ] Startseiten-Gesten bei geschlossener Tastatur: langer Druck auf eine freie Stelle öffnet das Menü, Doppeltipp auf eine freie Stelle sperrt.
+- [ ] Dasselbe, während `ma` getippt ist und die Treffer zu sehen sind: langer Druck auf eine freie Stelle öffnet weiter das Menü, Doppeltipp auf eine freie Stelle sperrt weiter.
+- [ ] `:spike` gibt es nicht mehr: `:spike` zeigt keine Zeile, Enter leert nur das Feld.
 
-- [ ] `:sc` in der Eingabezeile: unten steht `shortcuts: <Zahl>`, eine Zahl nahe der aus dem Vorab-Test (dort 190; RootD behält höchstens 40 je App, Einträge ohne Namen fallen weg, also etwas weniger ist richtig).
-- [ ] Gleich danach noch einmal `:sc`: die Zeile ist sofort da (kein neues Lesen).
+**Verknüpfungen der Apps in der Befehlszeile**
+- [ ] `ma` zeigt Apps zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
+- [ ] Ein Tipp auf einen Chat öffnet genau diesen Chat.
+- [ ] `pla` + Enter öffnet weiter den Play Store, auch wenn später ein Ziel `fahrplan` heißt.
+- [ ] Ein Wort, das zufällig einen Chat-Namen trifft (aber keine App), öffnet mit Enter diesen Chat statt der Websuche. Für die Websuche dann `:web <wort>`. Bitte sagen, ob das im Alltag stört.
+- [ ] `:sc` gibt es nicht mehr: `:sc` + Enter leert nur die Zeile.
+
+**„Zum Startbildschirm hinzufügen“**
 - [ ] In Chrome eine Seite öffnen, Menü → „Zum Startbildschirm hinzufügen“ → „Hinzufügen“: unten erscheint etwa 1,5 Sekunden `added: <name>`, Chrome bleibt vorn, RootDs Startseite kommt **nicht** nach vorn. Ein Tipp oder Zurück schließt die Zeile sofort.
 - [ ] Dasselbe mit derselben Seite noch einmal: `already there: <name>`.
 - [ ] In den Kontakten oder in WhatsApp (Chat → Menü → „Verknüpfung hinzufügen“): `added: …`.
-- [ ] Das Handy neu starten und die Startseite öffnen: sie ist sofort da, nichts hängt. Danach `:sc` wie oben.
-- [ ] Den Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `:sc` → `not the home app`. Danach RootD wieder als Start-App einstellen.
-- [ ] RootD wieder als Start-App setzen, `:sc` noch einmal: die Zahl ist wieder da.
-- [ ] Nach `:crash` (sicherer Start): in Chrome noch einmal „Zum Startbildschirm hinzufügen“ mit einer neuen Seite → `added: <name>` wie sonst; die App, in der man ist, bleibt vorn.
+- [ ] Zwei Seiten sehr schnell nacheinander hinzufügen (innerhalb einer Sekunde): die erste sagt `added: …`; die zweite darf `could not add` sagen (dann einfach noch einmal hinzufügen). RootD stürzt nicht ab, die Startseite kommt nicht nach vorn.
+- [ ] Das Hinzugefügte steht in `settings → shortcuts` und mit `ma`/seinem Namen in der Befehlszeile.
 
-### Eigene Ziele
-
-Alles unter `settings → shortcuts`. Die Kachel selbst und die Treffer in der Eingabezeile kommen erst mit dem nächsten Schritt: `[tile]` merkt sich die Kachel nur, oben in der Kachelreihe bleibt dafür vorerst eine leere Lücke.
-
-- [ ] `settings → shortcuts` öffnen ohne Einträge: blass `nothing yet: long press a hit, or add below`, darunter `[+ link] [+ file] [+ folder]`. Die Tastatur geht nicht von selbst auf.
+**Eigene Ziele (`settings → shortcuts`)**
+- [ ] `settings → shortcuts` öffnen ohne Einträge: blass `nothing yet: long press a hit, or add below`, darunter `[+ link] [+ file] [+ folder]`. Die Tastatur geht nicht von selbst auf. (Stehen schon Einträge aus dem Hinzufügen oben da, fehlt diese Zeile; das ist richtig.)
 - [ ] `[+ link]` klappt `name`, `link` mit `[paste]` daneben und `[add]` auf; ein zweiter Tipp auf `[+ link]` klappt es ohne Hinzufügen wieder zu; Zurück auch.
 - [ ] `[+ link]` mit `bahn.de` und Namen `fahrplan` → `[add]`: das Formular klappt zu, die Zeile `fahrplan` steht in der Liste, darunter blass `link`.
 - [ ] Dieselbe Adresse noch einmal (anderer Name) → im Formular `already there`, der Text bleibt stehen.
 - [ ] `javascript:alert(1)` als Link → `this kind of link is not allowed`; `a b.de` → `links cannot contain spaces`; leerer Name → `name and link needed`.
-- [ ] Eine Adresse kopieren, `[+ link]` → `[paste]`: die Adresse steht im Feld `link`. (Android zeigt dabei kurz seine eigene Meldung zum Einfügen; das ist richtig so.)
+- [ ] Eine Adresse kopieren, `[+ link]` → `[paste]`: die Adresse steht im Feld `link`. (Android zeigt dabei kurz seine eigene Meldung zum Einfügen; das ist richtig so.) Auch eine aus einer App kopierte Adresse mit unsichtbarem Zeichen am Ende (etwa aus einem Messenger) wird angenommen.
 - [ ] `[+ file]` → ein Video wählen: die Zeile erscheint mit dem Dateinamen ohne Endung, darunter blass `file`; darunter ist das Feld mit dem Namen aufgeklappt, der Name markiert, die Tastatur offen. Enter lässt den Namen stehen und klappt zu.
 - [ ] `[+ file]` und in der Auswahl Zurück: nichts ändert sich.
-- [ ] `[+ folder]` → einen Unterordner wählen und „Zugriff erlauben“: Zeile mit dem Ordnernamen, darunter `folder`, Namensfeld wie bei der Datei. Den Download-Ordner selbst (und die oberste Ebene des Speichers) bietet Android nicht zur Auswahl an – das ist erwartet; ein Unterordner von Download geht.
 - [ ] Dieselbe Datei noch einmal mit `[+ file]` wählen → unter den Knöpfen `already there`.
+- [ ] `[+ folder]` → einen Unterordner wählen und „Zugriff erlauben“: Zeile mit dem Ordnernamen (wie im Dateimanager), darunter `folder`, Namensfeld wie bei der Datei. Den Download-Ordner selbst (und die oberste Ebene des Speichers) bietet Android nicht zur Auswahl an – das ist erwartet; ein Unterordner von Download geht.
+- [ ] Einstellungen schließen, `shortcuts` neu öffnen: die neue Datei- und die neue Ordnerzeile zeigen kein `· no access`.
 - [ ] `[name]` an einer Zeile: ein Feld mit dem jetzigen Namen klappt auf (Tastatur erst nach Tipp ins Feld); neuen Namen tippen, Enter → die Zeile heißt so, das Feld ist zu. Noch einmal `[name]`, dann Zurück: das Feld klappt zu, der Name bleibt.
-- [ ] `[tile]` an einer Zeile: der Knopf ist danach gefüllt (Akzentfarbe); oben in der Kachelreihe erscheint vorerst nur eine leere Lücke (die echte Kachel kommt im nächsten Schritt). Noch ein Tipp: wieder leer. Bei sechs belegten Ziel-Kacheln sagt ein siebter Tipp `tiles full (6)`.
+- [ ] `[tile]` an einer Zeile: der Knopf ist danach gefüllt (Akzentfarbe), oben erscheint die Kachel. Noch ein Tipp: wieder leer, die Kachel ist weg.
 - [ ] `[remove]` nimmt die Zeile sofort weg, ohne Rückfrage.
-- [ ] Auf schmalem Bildschirm oder mit großer Schrift (Android → Anzeige → Schriftgröße) und einem langen Namen: die Knöpfe rutschen unter den Namen, nichts scrollt seitlich.
-- [ ] Die gewählte Datei in der Dateien-App umbenennen oder löschen, Einstellungen schließen und `shortcuts` neu öffnen → an der Zeile steht ` · gone` oder ` · no access`.
+- [ ] Auf schmalem Bildschirm oder mit großer Schrift (Android → Anzeige → Schriftgröße) und einem langen Namen: die Knöpfe rutschen unter den Namen, nichts scrollt seitlich. Bitte sagen, ob es stört, dass Zeilen mal ein-, mal zweizeilig sind.
 - [ ] Mit einem Ordner aus einem Cloud-Speicher (falls vorhanden): der Bereich öffnet sich trotzdem sofort; ein Zustand erscheint höchstens nach ein paar Sekunden.
-- [ ] Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `settings → shortcuts`: oben `not the home app: app shortcuts are off` mit `[set as home]`; der Knopf führt zur Auswahl der Start-App, danach ist die Zeile weg.
-- [ ] Hinweis für später (Öffnen eines Ordners, nächster Schritt): in der Dateien-App geht Zurück erst die Ordner hinauf, bevor es zu RootD zurückkommt; Home kommt sofort zurück. Das ist das Verhalten der Dateien-App, kein Fehler.
-- [ ] Einstellungen schließen, `shortcuts` neu öffnen: die neue Datei- und die neue Ordnerzeile zeigen kein `· no access`, der Ordner heißt wie im Dateimanager.
-- [ ] Einen als Ziel angelegten Ordner im Dateimanager löschen: in den Einstellungen steht `· gone`; beim Öffnen meldet die Dateien-App das Fehlen.
 
-### Befehlszeile und Kacheln
-- [ ] `spo` + Enter öffnet Spotify wie immer.
-- [ ] `ma` zeigt Apps zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
-- [ ] Ein Tipp auf einen Chat öffnet genau diesen Chat.
-- [ ] Langer Druck auf den Chat → nur noch diese Zeile, darunter `[name] [tile]`.
+**Langer Druck, Namen und Kacheln in der Befehlszeile**
+- [ ] Langer Druck auf einen Chat → nur noch diese Zeile, darunter `[name] [tile]`. Langer Druck auf einen Treffer öffnet nicht das Menü der Startseite.
+- [ ] Langer Druck auf eine App-Zeile tut nichts (kein Menü, kein `[name] [tile]`).
 - [ ] `[name]`, `mama`, Enter → links steht dabei `name>`, im leeren Feld blass der bisherige Name; nach Enter unten `named: mama` (in normaler Schrift, nicht rot), das Feld ist zu.
 - [ ] Jetzt steht `mama` bei `ma` ganz oben, und Enter öffnet den Chat.
-- [ ] `pla` + Enter öffnet weiter den Play Store, auch wenn ein Ziel `fahrplan` heißt.
-- [ ] Langer Druck auf `mama` → `[tile]` → unten `tile: mama`; oben erscheint die Kachel `whatsapp` / `mama`, ein Tipp darauf öffnet den Chat. Noch einmal langer Druck: der Knopf heißt jetzt `[untile]`.
-- [ ] In `settings → tiles` steht die Kachel als `whatsapp: mama` in der Liste, lässt sich mit ↑ nach oben schieben und ausschalten (dann ist sie aus der Liste und von oben weg).
-- [ ] Bei sechs Ziel-Kacheln sagt ein siebtes `[tile]` rot `tiles full (6)`; das Feld schließt sich trotzdem.
-- [ ] Ein Wort ohne jeden Treffer + Enter öffnet die Websuche.
-- [ ] Langer Druck auf eine App-Zeile tut nichts (kein Menü, kein `[name] [tile]`).
+- [ ] Bei einem Chat mit Namen: langer Druck → `[name]`, das Feld leer lassen, Enter → unten `name removed`; der Chat heißt wieder wie in WhatsApp. (Danach wieder `mama` nennen.)
+- [ ] `:wifi` als Name im Namens-Modus eingeben (langer Druck auf einen Chat → `[name]` → `:wifi` → Enter): benennt um, führt nichts aus. (Danach zurückbenennen.)
 - [ ] Zurück schließt das Feld `[name] [tile]`; die Eingabe und die Treffer sind wieder da. Weitertippen schließt es auch.
-- [ ] Nach `:crash` (sicherer Start) findet die Zeile Apps und `mama`, aber keine anderen Chats, bis `[load widgets]` getippt ist.
-- [ ] Doppeltipp auf die Ziel-Kachel sperrt nicht, Doppeltipp daneben sperrt.
-- [ ] Langer Druck auf einen Treffer öffnet nicht das Menü der Startseite.
-- [ ] Ordner-Kachel/Treffer öffnet den Ordner in der Dateien-App.
-- [ ] `:sc` gibt es nicht mehr: `:sc` + Enter leert nur die Zeile.
-- [ ] Langer Druck auf `mama` → `[untile]` → unten `tile removed: mama` (normale Schrift), die Kachel oben ist weg.
-- [ ] Einen Chat, der als Kachel oder mit Namen angelegt ist, in WhatsApp löschen (oder die App deinstallieren), dann auf die Kachel oder den Treffer tippen → unten rot `gone: …` bzw. `app missing: …`; RootD stürzt nicht ab.
-- [ ] Während ein Ordner aus einem langsamen Speicher noch öffnet, ein zweiter Tipp auf einen Treffer oder eine Kachel → unten rot `busy`, die Zeile schließt sich, sonst passiert nichts.
-- [ ] Startseiten-Gesten bei geschlossener Tastatur: langer Druck auf eine freie Stelle öffnet das Menü, Doppeltipp auf eine freie Stelle sperrt.
-- [ ] Dasselbe, während `ma` getippt ist und die Treffer zu sehen sind: langer Druck auf eine freie Stelle öffnet weiter das Menü, Doppeltipp auf eine freie Stelle sperrt weiter.
 - [ ] Zurück im Namensmodus bei offener Tastatur: das erste Zurück schließt die Tastatur, das zweite bringt `> ma` mit seinen Treffern zurück; der Name ist unverändert.
 - [ ] Im Namensmodus die Tastatur mit Zurück schließen und dann warten: links steht weiter `name>`, bis Zurück oder Home gedrückt wird. Bitte sagen, ob das hängend wirkt.
-- [ ] Bei einem Chat mit Namen: langer Druck → `[name]`, das Feld leer lassen, Enter → unten `name removed`; der Chat heißt wieder wie in WhatsApp.
-- [ ] `:settings`, `:claude` und `:news` öffnen wie in 0.4.1.
+- [ ] Langer Druck auf `mama` → `[tile]` → unten `tile: mama`; oben erscheint die Kachel `whatsapp` / `mama`, ein Tipp darauf öffnet den Chat. Noch einmal langer Druck: der Knopf heißt jetzt `[untile]`.
+- [ ] In `settings → tiles` steht die Kachel als `whatsapp: mama` in der Liste, lässt sich mit ↑ nach oben schieben und ausschalten (dann ist sie aus der Liste und von oben weg).
+- [ ] Langer Druck auf `mama` → `[untile]` → unten `tile removed: mama` (normale Schrift), die Kachel oben ist weg.
+- [ ] Bei sechs Ziel-Kacheln sagt ein siebtes `[tile]` rot `tiles full (6)`; das Feld schließt sich trotzdem.
+- [ ] Doppeltipp auf eine Ziel-Kachel sperrt nicht, Doppeltipp daneben sperrt.
+- [ ] Ordner-Kachel oder -Treffer öffnet den Ordner in der Dateien-App. In der Dateien-App geht Zurück erst die Ordner hinauf, bevor es zu RootD zurückkommt; Home kommt sofort zurück. Das ist das Verhalten der Dateien-App, kein Fehler.
+- [ ] Während ein Ordner aus einem langsamen Speicher noch öffnet, ein zweiter Tipp auf einen Treffer oder eine Kachel → unten rot `busy`, die Zeile schließt sich, sonst passiert nichts.
 
-### Befehle
-
-Dauert etwa 25 Minuten.
-
-Vorher einmal in Termux: `bash ~/rootd/termux/install.sh` (legt `rootd-sys` neben `rootd-claude`; meldet `fehlt: termux-wifi-enable`, falls Termux:API fehlt).
-
-Achtung: `:call` mit einem Kontaktnamen ruft wirklich an (einen Kontakt mit der eigenen Zweitnummer oder Mailbox nehmen, gleich auflegen); eine getippte Nummer öffnet nur die Wähltaste und wählt nie; `:wifi restart` (ausgeschrieben, Enter) trennt kurz das WLAN (nichts laden, kein WLAN-Anruf). `:r` und `:call ma` schreiben nur ins Feld; erst das zweite Enter handelt.
-
-Die Tabelle der Befehle, in ihrer Reihenfolge (die Berechtigungs-Prüfungen für `:call` stehen davor, weil sie nach dem Erlauben nicht mehr gehen):
-- [ ] `:wifi` + Enter: Androids WLAN-Feld geht auf (unten am Bildschirm), die Zeile ist leer und die Tastatur zu.
-- [ ] In Termux einmal `bash ~/rootd/termux/install.sh` laufen lassen (legt `rootd-sys` an); ohne das steht bei `:wifi restart` `run termux/install.sh in termux`.
-- [ ] `:wifi restart` (ganz ausgeschrieben) + Enter: unten `wifi restarting…` (normale Schrift), das WLAN-Symbol geht aus und nach etwa 2 Sekunden wieder an, nach ein paar Sekunden mehr unten `wifi back on`.
+**Befehle** (die Berechtigungs-Prüfungen für `:call` stehen vor den Anrufen, weil sie nach dem Erlauben nicht mehr gehen)
+- [ ] `:` zeigt die Liste aller Befehle mit der Erklärung rechts; sechs Zeilen sind zu sehen, die Liste rollt nur senkrecht (nichts seitlich). `:` + Enter leert nur die Zeile.
+- [ ] Die Liste mit `:` öffnen, nach unten rollen, dann `w` tippen und wieder löschen: die Liste steht jedes Mal oben, die Zeile mit `▸` ist zu sehen. Beim ersten Öffnen springt die Höhe der Liste nicht.
+- [ ] `:wifi` + Enter: Androids WLAN-Feld geht auf (unten am Bildschirm), die Zeile ist leer und die Tastatur zu. `:w` + Enter ebenso.
+- [ ] `:r` + Enter schreibt nur `:wifi restart` ins Feld (Cursor am Ende, Tastatur offen), das WLAN bleibt an; ein Tipp auf die Zeile `:wifi restart` ebenso.
+- [ ] `:wifi restart` (ganz ausgeschrieben) + Enter: unten `wifi restarting…` (normale Schrift), das WLAN-Symbol geht aus und nach etwa 2 Sekunden wieder an, spätestens etwa 5 Sekunden nach dem Wiedereinschalten unten `wifi back on`. Kommt rot `wifi is still off: use :wifi`, obwohl das WLAN-Symbol an ist, bitte melden. (Ohne `install.sh` steht `run termux/install.sh in termux`.)
+- [ ] Ein zweites `:wifi restart`, während das erste läuft: rot `wifi restart is running`.
 - [ ] `:bt` + Enter: die Bluetooth-Einstellungen gehen auf.
-- [ ] `:torch` + Enter: die Taschenlampe geht an; noch einmal `:torch`: sie geht aus. Mit offener Kamera-App (Bild im Splitscreen) sagt `:torch` rot `flashlight busy`.
+- [ ] `:torch` + Enter: die Taschenlampe geht an; noch einmal `:torch`: sie geht aus. `:to` + Enter schaltet ebenso. Ein Tipp auf `:torch` in der Liste schaltet die Lampe, die Zeile leert sich und die Tastatur geht zu.
+- [ ] Mit offener Kamera-App (Bild im Splitscreen) sagt `:torch` rot `flashlight busy`.
 - [ ] Taschenlampe mit `:torch` an, dann eine andere App öffnen: die Lampe bleibt an, bis man sie ausschaltet (`:torch` oder Schnelleinstellungen).
 - [ ] `:lock` + Enter: das Handy sperrt wie beim Doppeltipp, auch wenn `double tap locks` in den Einstellungen aus ist; Fingerabdruck entsperrt.
 - [ ] `:shot` + Enter: die Zeile leert sich, die Tastatur geht zu, dann macht Android ein Bildschirmfoto. Auf dem Bild sind weder Tastatur noch getippter Text.
-- [ ] `:timer 5` + Enter: unten `timer: 5 min` (normale Schrift); in der Uhr-App läuft ein Timer über 5 Minuten, ohne dass die Uhr-App sich öffnet. `:timer 0` + Enter: rot `usage: :timer 1-1440` über der Liste, der Text bleibt im Feld.
+- [ ] `:power` + Enter: Androids Ausschalt-Menü geht auf.
+- [ ] Kurze Wege, bitte sagen, ob das zu eifrig ist: `:s` + Enter macht sofort ein Bildschirmfoto, `:t` + Enter schaltet die Lampe, `:p` + Enter öffnet das Ausschalt-Menü, `:l` + Enter sperrt den Bildschirm.
+- [ ] `:timer 5` + Enter: unten `timer: 5 min` (normale Schrift); in der Uhr-App läuft ein Timer über 5 Minuten, ohne dass die Uhr-App sich öffnet. `:timer 0` + Enter: rot `usage: :timer 1-1440` über der Liste, der Text bleibt im Feld; weitertippen (z. B. die `0` löschen) lässt die rote Zeile sofort verschwinden.
+- [ ] `:timer` + Enter schreibt `:timer ` (mit Leerzeichen) und lässt die Tastatur offen, der Cursor steht am Ende; ein Tipp auf die Zeile `:timer 5` ebenso. Steht schon `:timer 3` im Feld, startet ein Tipp auf die Zeile den Timer über 3 Minuten (wie Enter).
 - [ ] `:alarm 7:30` + Enter: unten `alarm: 07:30`; in der Uhr-App steht ein Wecker auf 7:30. `:alarm 730`, `:alarm 07.30` und `:alarm 7` (= 7:00) gehen genauso. `:alarm 25` + Enter: rot `usage: :alarm 7:30`, der Text bleibt.
 - [ ] Ohne Kontakte-Berechtigung zeigt die normale Suche keine Kontakte und keinen Hinweis; `:call 0231…` mit Nummer öffnet trotzdem die Wähltaste mit dieser Nummer.
 - [ ] Noch ohne Kontakte-Berechtigung: `:call ma` zeigt nur die Zeile `allow contacts`. Tipp darauf → Androids Frage → „Nicht zulassen“: die Zeile `allow contacts` bleibt.
-- [ ] Noch einmal Tipp auf `allow contacts` → „Nicht zulassen“: rot über der Zeile `allow contacts` steht `contacts denied: tap again for settings` (das Feld behält `:call ma`). Der nächste Tipp öffnet RootDs Seite in den Android-Einstellungen; dort Kontakte erlauben und zurück: die Kontakte stehen sofort da, und `ma` in der normalen Suche zeigt jetzt auch Kontakte mit `call` rechts.
+- [ ] Noch einmal Tipp auf `allow contacts` → „Nicht zulassen“: rot über der Zeile `allow contacts` steht `contacts denied: tap again for settings` (das Feld behält `:call ma`); tippt man jetzt weiter, verschwindet die rote Zeile. Der nächste Tipp auf `allow contacts` öffnet RootDs Seite in den Android-Einstellungen; dort Kontakte erlauben und zurück: die Kontakte stehen sofort da, und `ma` in der normalen Suche zeigt jetzt auch Kontakte mit `call` rechts.
 - [ ] Gleich nach dem Erlauben (oder nach einem Neustart von RootD) `:call ma`: kurz kann blass `loading contacts` stehen (nicht antippbar), dann kommen die Kontakte. Enter in diesem Moment tut nichts (kein Anruf, keine Zeile).
 - [ ] Erster Anruf über `:call` (Kontakt mit der Zweitnummer, per Namen): Android fragt nach der Anruf-Berechtigung; „Nicht zulassen“ → statt eines Anrufs öffnet sich die Telefon-App mit der Nummer; man drückt dort selbst (oder nicht).
 - [ ] Danach noch einmal `:call` mit diesem Kontakt: Android fragt wieder; nach „Zulassen“ geht der Anruf sofort hinaus, ohne zweites Tippen.
 - [ ] `:call ma` zeigt die passenden Kontakte, rechts `mobile`, `home`, `work` oder `other`. Enter schreibt nur `:call Mama` (den ganzen Namen des obersten Kontakts) ins Feld, die Tastatur bleibt offen; das zweite Enter (nach einer kurzen Pause) ruft an. Ein Tipp auf eine Kontaktzeile ruft sofort genau diese Nummer an.
+- [ ] `:call ma` + Enter und sofort noch einmal Enter (schnell hintereinander): es wird nicht angerufen, im Feld steht `:call Mama`.
 - [ ] `:call` + eine Nummer + Enter öffnet die Wähltaste mit genau dieser Nummer und wählt nicht (auch `:call 017`, `:call *100#`; ohne Anruf-Berechtigung, und auch wenn ein Kontakt so heißt). Die Zeile ist danach leer und zu.
+- [ ] Auch ganz kurze Nummern und Codes öffnen nur die Wähltaste mit genau dem Getippten: `:call 1`, `:call 12`, `:call *#06#`, `:call #31#` (nie `no contact`, nie ein Anruf). `:call +` allein ist keine Nummer.
+- [ ] `:call 0171…` tippen und dann auf die Zeile `:call name` in der Liste tippen: die Wähltaste öffnet sich mit der Nummer (wie Enter); die getippte Nummer wird nicht gelöscht.
 - [ ] `:call zzz` (kein solcher Kontakt) + Enter: unten rot `no contact: zzz`, niemand wird angerufen.
 - [ ] Ein Kontakt mit Emoji oder Flagge im Namen (z. B. „Anna 👩‍💻“; sonst kurz so einen anlegen): `:call an` + Enter schreibt den ganzen Namen ins Feld, das zweite Enter ruft genau diesen Kontakt an (nie `no contact`).
+- [ ] `mama` in der normalen Suche: der Treffer mit `call` rechts öffnet die Telefon-App mit der Nummer und wählt nicht (auch mit Enter nicht).
 - [ ] `:maps dortmund hbf` + Enter: die Karten-App zeigt die Suche.
 - [ ] `:yt katzen` + Enter: YouTube Morphe öffnet die Suche nach „katzen“. Rechts in der Liste steht bei `:yt` `youtube morphe`.
 - [ ] `:sp queen` + Enter: Spotify öffnet die Suche nach „queen“.
 - [ ] `:web wetter` + Enter: die Websuche nach „wetter“ geht auf, auch wenn „wetter“ eine App trifft.
-- [ ] `:claude` + Enter öffnet die Claude-Liste wie in 0.4.1; `:c` + Enter auch.
+- [ ] `:claude` + Enter öffnet die Claude-Liste wie in 0.4.1; `:c` + Enter auch (nicht `:call`, nicht `:crash`).
 - [ ] `:news` + Enter öffnet die Nachrichtenseite (ist sie aus: rot `news page is off`).
-- [ ] `:settings` + Enter öffnet RootDs Einstellungen.
-- [ ] `:power` + Enter: Androids Ausschalt-Menü geht auf.
-- [ ] `:crash` (ganz ausgeschrieben) + Enter: die Tastatur geht zu, RootD stürzt ab, der Rückfall kommt wie in 0.4.1.
-- [ ] `:crashloop` (ganz ausgeschrieben) + Enter: wie in 0.4.1.
-
-Dazu:
-- [ ] `:` zeigt die Liste aller Befehle mit der Erklärung rechts; sechs Zeilen sind zu sehen, die Liste rollt nur senkrecht (nichts seitlich). `:` + Enter leert nur die Zeile.
-- [ ] `:to` + Enter schaltet die Lampe.
-- [ ] Kurze Wege, bitte sagen, ob das zu eifrig ist: `:s` + Enter macht sofort ein Bildschirmfoto, `:t` + Enter schaltet die Lampe, `:p` + Enter öffnet das Ausschalt-Menü, `:l` + Enter sperrt den Bildschirm.
-- [ ] `:r` + Enter schreibt nur `:wifi restart` ins Feld (Cursor am Ende, Tastatur offen), das WLAN bleibt an; ein Tipp auf die Zeile `:wifi restart` ebenso. Erst Enter auf dem ausgeschriebenen `:wifi restart` startet ihn. `:w` + Enter öffnet weiter das WLAN-Feld.
-- [ ] `:call ma` + Enter und sofort noch einmal Enter (schnell hintereinander): es wird nicht angerufen, im Feld steht `:call Mama`.
-- [ ] `:cr` + Enter schreibt nur `:crash` ins Feld (Cursor am Ende, Tastatur bleibt offen); es stürzt nichts ab. Ein Tipp auf die Zeile `:crash` ebenso.
-- [ ] `:cr` + Enter und sofort noch einmal Enter (schnell hintereinander): es stürzt nichts ab, im Feld steht `:crash`. Erst ein Enter nach einer kurzen Pause löst den Absturz-Test aus.
-- [ ] `:c` + Enter öffnet die Claude-Liste (nicht `:call`, nicht `:crash`).
-- [ ] `:timer` + Enter schreibt `:timer ` (mit Leerzeichen) und lässt die Tastatur offen, der Cursor steht am Ende; ein Tipp auf die Zeile `:timer 5` ebenso.
-- [ ] Ein Tipp auf `:torch` in der Liste schaltet die Lampe, die Zeile leert sich und die Tastatur geht zu.
-- [ ] Die Liste mit `:` öffnen, nach unten rollen, dann `w` tippen und wieder löschen: die Liste steht jedes Mal oben, die Zeile mit `▸` ist zu sehen. Beim ersten Öffnen springt die Höhe der Liste nicht.
-- [ ] `:wifi` als Name im Namens-Modus eingeben (langer Druck auf einen Chat → `[name]` → `:wifi` → Enter): benennt um, führt nichts aus.
-- [ ] `mama` in der normalen Suche: der Treffer mit `call` rechts öffnet die Telefon-App mit der Nummer und wählt nicht (auch mit Enter nicht).
-- [ ] Kontakte in den Android-Einstellungen wieder entziehen, zurück zu RootD: `ma` in der normalen Suche zeigt keine Kontakte mehr, `:call ma` wieder `allow contacts`.
-- [ ] `:wifi restart` nach einem Neustart des Handys, ohne Termux zu öffnen: unten rot `open termux once`, das WLAN bleibt an. Mit laufendem Termux: `wifi restarting…`, dann `wifi back on`.
-- [ ] Ein zweites `:wifi restart`, während das erste läuft: rot `wifi restart is running`.
-- [ ] Ohne Termux:API (falls zum Probieren deinstalliert): `termux:api app missing`, das WLAN bleibt an.
-- [ ] `:shot`, `:lock`, `:power` bei ausgeschaltetem Dienst „RootD lock“: Androids Bedienungshilfen gehen auf, ohne Rückfrage.
-- [ ] In den Android-Bedienungshilfen steht bei „RootD lock“ der neue Satz („Lets RootD lock the phone (double tap, :lock), take a screenshot (:shot) and open the power menu (:power) when you ask for it. RootD does not read the screen.“), und der Dienst ist nach dem Update noch eingeschaltet.
 - [ ] Die Befehle gehen auch, während die Nachrichtenseite offen ist.
-- [ ] `:wifi restart` mit laufendem Termux: die Zeile `wifi back on` kommt spätestens etwa 5 Sekunden nach dem Wiedereinschalten; kommt rot `wifi is still off: use :wifi`, obwohl das WLAN-Symbol an ist, bitte melden.
+- [ ] `:shot`, `:lock`, `:power` bei ausgeschaltetem Dienst „RootD lock“: Androids Bedienungshilfen gehen auf, ohne Rückfrage. (Danach den Dienst wieder einschalten.)
+- [ ] In den Android-Bedienungshilfen steht bei „RootD lock“ der neue Satz („Lets RootD lock the phone (double tap, :lock), take a screenshot (:shot) and open the power menu (:power) when you ask for it. RootD does not read the screen.“), und der Dienst ist nach dem Update noch eingeschaltet.
+- [ ] Kontakte in den Android-Einstellungen wieder entziehen, zurück zu RootD: `ma` in der normalen Suche zeigt keine Kontakte mehr, `:call ma` wieder `allow contacts`. (Danach wieder erlauben, wenn gewünscht.)
+
+**Wenn etwas fehlt oder verschwindet**
+- [ ] Die gewählte Datei in der Dateien-App umbenennen oder löschen, Einstellungen schließen und `shortcuts` neu öffnen → an der Zeile steht ` · gone` oder ` · no access`; ein Tipp auf den Treffer sagt rot `gone: …` bzw. `no access: …`.
+- [ ] Einen als Ziel angelegten Ordner im Dateimanager löschen: in den Einstellungen steht `· gone`; beim Öffnen meldet die Dateien-App selbst das Fehlen.
+- [ ] Einen Chat, der als Kachel oder mit Namen angelegt ist, in WhatsApp löschen (oder die App deinstallieren), dann auf die Kachel oder den Treffer tippen → unten rot `gone: …` bzw. `app missing: …`; RootD stürzt nicht ab.
+- [ ] Hält man einen Treffer lange (`[name] [tile]` offen), während die Liste der Verknüpfungen gerade neu geladen wird und dieser Treffer dabei wegfällt, schließt sich das Feld von selbst. Kaum gezielt herbeizuführen; nur melden, falls `[name] [tile]` einmal unter einem Treffer steht, den es nicht mehr gibt.
+
+**Nicht Start-App, Neustart, sicherer Start**
+- [ ] Den Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen. `settings → shortcuts`: oben `not the home app: app shortcuts are off` mit `[set as home]`. In der Zeile bleiben Apps, eigene Ziele, benannte Chats und Kontakte; die übrigen Chats verschwinden erst, wenn RootD die Liste neu liest (nach 10 Minuten oder wenn eine App ihre Verknüpfungen ändert, etwa nach einer neuen WhatsApp-Nachricht) – bis dahin können sie noch stehen.
+- [ ] Noch als Nicht-Start-App: die Kachel `mama` und der Treffer `mama` öffnen den Chat weiterhin (laut Android-Dokumentation; nur am Gerät prüfbar). Öffnet er nicht: rot `set rootd as home app first`. Befehle, Links, Dateien und Ordner gehen weiter.
+- [ ] `[set as home]` führt zur Auswahl der Start-App; RootD wählen, danach ist die Zeile weg und `ma` zeigt wieder die Chats.
+- [ ] Das Handy neu starten und die Startseite öffnen: sie ist sofort da, nichts hängt; `ma` zeigt nach dem ersten Tipp in die Zeile wieder die Chats.
+- [ ] `:wifi restart` nach dem Neustart, ohne Termux zu öffnen: unten rot `open termux once`, das WLAN bleibt an. Mit laufendem Termux: `wifi restarting…`, dann `wifi back on`.
+- [ ] Ohne Termux:API (falls zum Probieren deinstalliert): `termux:api app missing`, das WLAN bleibt an.
 - [ ] `:yt katzen` mit deinstalliertem oder deaktiviertem Morphe: öffnet die Suche im Browser oder der YouTube-App; geht gar nichts, steht rot `nothing opens youtube` (nie gar nichts).
+- [ ] `:crash` (ganz ausgeschrieben) + Enter: die Tastatur geht zu, RootD stürzt ab, der Rückfall kommt wie in 0.4.1. `:cr` + Enter schreibt vorher nur `:crash` ins Feld (es stürzt nichts ab), ein Tipp auf die Zeile `:crash` ebenso; `:cr` + Enter und sofort noch einmal Enter: es stürzt nichts ab.
+- [ ] Nach `:crash` (sicherer Start): die Zeile findet Apps und `mama`, aber keine anderen Chats, bis `[load widgets]` getippt ist.
+- [ ] Noch im sicheren Start: in Chrome „Zum Startbildschirm hinzufügen“ mit einer neuen Seite → `added: <name>` wie sonst; die App, in der man ist, bleibt vorn.
+- [ ] `:crashloop` (ganz ausgeschrieben) + Enter: wie in 0.4.1 (am Ende über `[retry rootd]` zurück).
