@@ -30,6 +30,27 @@ fun looksLikeFeed(text: String): Boolean = try {
 /** Longest link or picture address kept; longer ones are dropped (this also bounds the work per picture). */
 private const val MAX_URL = 2048
 
+/** Picture candidates looked at: per item (media/enclosure entries) and per text body (`<img>` tags). */
+private const val MAX_PICTURES = 20
+
+/**
+ * Index of the `>` ending a tag whose name ends before [from]; quotes are honoured, but a `<` always ends the tag
+ * (it is invalid inside an attribute), so a stray quote costs one tag. Returns the `<` in that case, or the text length.
+ */
+private fun tagEnd(s: String, from: Int): Int {
+    var q = 0.toChar()
+    var j = from
+    while (j < s.length) {
+        val c = s[j]
+        if (c == '<') return j
+        if (q != 0.toChar()) { if (c == q) q = 0.toChar() }
+        else if (c == '"' || c == '\'') q = c
+        else if (c == '>') return j
+        j++
+    }
+    return j
+}
+
 // ---------------------------------------------------------------- scanner
 
 private class Tag(val local: String, val prefix: String, val closing: Boolean, val selfClosing: Boolean,
@@ -46,6 +67,9 @@ private class ItemDraft {
     val enclosures = ArrayList<Img>(2)
     val looseMedia = ArrayList<Img>(1)   // media:content without medium/type and without a picture extension
     val bodies = arrayOfNulls<String>(BODY_KEYS.size)
+    private var pictures = 0
+    /** Keeps at most [MAX_PICTURES] picture entries per item (media, thumbnails, enclosures together). */
+    fun add(list: MutableList<Img>, img: Img) { if (pictures < MAX_PICTURES) { pictures++; list.add(img) } }
 }
 
 private val DATE_KEYS = listOf("pubdate", "published", "date", "updated")
@@ -68,16 +92,9 @@ private class FeedScanner(val s: String) {
         for (k in ns until i) if (s[k] == ':') colon = k
         val local = (if (colon >= 0) s.substring(colon + 1, i) else s.substring(ns, i)).lowercase()
         val prefix = if (colon >= 0) s.substring(ns, colon).lowercase() else ""
-        var q = 0.toChar()
-        var j = i
-        while (j < n) {
-            val c = s[j]
-            if (q != 0.toChar()) { if (c == q) q = 0.toChar() }
-            else if (c == '"' || c == '\'') q = c
-            else if (c == '>') break
-            j++
-        }
+        val j = tagEnd(s, i)
         val complete = j < n
+        if (complete && s[j] == '<') return Tag(local, prefix, closing, false, i, j, j, true)   // broken tag, ends before the next one
         val self = complete && s[j - 1] == '/'
         return Tag(local, prefix, closing, self, i, if (self) j - 1 else j, if (complete) j + 1 else n, complete)
     }
@@ -217,10 +234,12 @@ private class FeedScanner(val s: String) {
                 val img = Img(url, a["width"], a["height"])
                 val medium = a["medium"]
                 val type = a["type"]
+                if (medium != null && !medium.equals("image", true)) return   // video, audio, document: never a picture
+                if (type != null && !type.startsWith("image/", true)) return
                 when {
-                    local == "thumbnail" -> d.thumbs.add(img)
-                    medium.equals("image", true) || type?.startsWith("image/", true) == true -> d.media.add(img)
-                    medium == null && type == null -> if (hasPictureExtension(url)) d.media.add(img) else d.looseMedia.add(img)
+                    local == "thumbnail" -> d.add(d.thumbs, img)
+                    medium != null || type != null || hasPictureExtension(url) -> d.add(d.media, img)
+                    else -> d.add(d.looseMedia, img)
                 }
             }
             return
@@ -229,7 +248,7 @@ private class FeedScanner(val s: String) {
             "enclosure" -> {
                 val a = attrs(t)
                 val url = a["url"]
-                if (url != null && a["type"]?.startsWith("image/", true) == true) d.enclosures.add(Img(url, a["width"], a["height"]))
+                if (url != null && a["type"]?.startsWith("image/", true) == true) d.add(d.enclosures, Img(url, a["width"], a["height"]))
             }
             "link" -> {
                 val a = attrs(t)
@@ -237,7 +256,7 @@ private class FeedScanner(val s: String) {
                 val rel = a["rel"]?.trim()?.lowercase()
                 if (href != null) {
                     if ((rel == null || rel == "alternate") && d.link == null) d.link = validLink(href)
-                    else if (rel == "enclosure" && a["type"]?.startsWith("image/", true) == true) d.enclosures.add(Img(href, null, null))
+                    else if (rel == "enclosure" && a["type"]?.startsWith("image/", true) == true) d.add(d.enclosures, Img(href, null, null))
                 }
                 if (!t.selfClosing) {
                     val v = readText(t, itemName)
@@ -295,17 +314,17 @@ private fun hasPictureExtension(url: String): Boolean {
 private fun firstImg(html: String, link: String): String? {
     var i = 0
     val n = html.length
-    while (i < n) {
+    var seen = 0
+    while (i < n && seen < MAX_PICTURES) {
         val lt = html.indexOf('<', i)
         if (lt < 0 || lt + 4 > n) return null
         if (html.regionMatches(lt + 1, "img", 0, 3, ignoreCase = true) && (lt + 4 == n || html[lt + 4] <= ' ' || html[lt + 4] == '/' || html[lt + 4] == '>')) {
-            var e = lt + 4
-            var q = 0.toChar()
-            while (e < n) { val c = html[e]; if (q != 0.toChar()) { if (c == q) q = 0.toChar() } else if (c == '"' || c == '\'') q = c else if (c == '>') break; e++ }
+            seen++
+            val e = tagEnd(html, lt + 4)
             val a = parseAttrs(html, lt + 4, e)
             val src = a["src"]
             if (src != null) acceptImage(Img(src, a["width"], a["height"]), link)?.let { return it }
-            i = e + 1
+            i = if (e < n && html[e] == '<') e else e + 1
         } else i = lt + 1
     }
     return null
@@ -313,13 +332,13 @@ private fun firstImg(html: String, link: String): String? {
 
 /** The resolved address when the picture may be shown; null for tracking pixels, tiny pictures and non-http(s). */
 private fun acceptImage(img: Img, link: String): String? {
+    val w = dimension(img.width)
+    val h = dimension(img.height)
+    if ((w != null && w < 100) || (h != null && h < 100)) return null
     if (img.url.length > MAX_URL) return null
     val url = resolveUrl(img.url, link) ?: return null
     val lower = url.lowercase()
     if (lower.contains("/pixel") || lower.contains("vgwort") || lower.contains("/count.") || lower.contains(".count.")) return null
-    val w = dimension(img.width)
-    val h = dimension(img.height)
-    if ((w != null && w < 100) || (h != null && h < 100)) return null
     if (w == null && h == null && lower.substringBefore('#').substringBefore('?').endsWith(".gif")) return null
     return url
 }
