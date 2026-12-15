@@ -1,7 +1,6 @@
 package org.phioster.rootd.ui.news
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +50,7 @@ internal fun NewsRow(
         modifier
             .fillMaxWidth()
             .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
-            .clickable(onClick = onOpen),
+            .newsTap(onOpen),
     ) {
         if (kind == NewsRowKind.HERO) {
             Box(Modifier.fillMaxWidth().height(NewsHeroHeight)) { image() }

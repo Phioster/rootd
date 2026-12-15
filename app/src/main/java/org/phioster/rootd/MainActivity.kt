@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
-import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -20,7 +19,7 @@ import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.StartDecision
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.decideStart
-import org.phioster.rootd.core.newsKeptOnStop
+import org.phioster.rootd.core.ArticleLeave
 import org.phioster.rootd.core.widgetsPausedAtStart
 import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.ui.home.HomeScreen
@@ -50,13 +49,13 @@ class MainActivity : ComponentActivity() {
     /** The news page (left of page 1): closed by Back, Home and a stop, except the stop after an opened article. */
     private var newsOpen by mutableStateOf(false)
 
-    /**
-     * When (uptime ms) an article was last opened from the news page since the last resume, 0 for none: a stop
-     * shortly after it keeps the page ([newsKeptOnStop]).
-     */
-    private var articleOpenedAtMs = 0L
+    /** Whether an article was opened from the news page since RootD was last in front: a stop then keeps the page. */
+    private val articleLeave = ArticleLeave()
 
-    /** Counts the stops that closed the news page, so it is closed at once on the return (no slide-out seen). */
+    /**
+     * Counts the closes of the news page while RootD was not in front (a stop, or Home from another app), so it
+     * is closed at once on the return (no slide-out seen).
+     */
     private var newsStopTick by mutableIntStateOf(0)
     private var promptResetTick by mutableIntStateOf(0)
     private var pageResetTick by mutableIntStateOf(0)
@@ -131,7 +130,7 @@ class MainActivity : ComponentActivity() {
                     onClaudeOpenChange = { claudeOpen = it },
                     newsOpen = newsOpen,
                     onNewsOpenChange = { newsOpen = it },
-                    onArticleOpened = { articleOpenedAtMs = SystemClock.uptimeMillis() },
+                    onArticleOpened = { articleLeave.opened() },
                     newsStopTick = newsStopTick,
                     safeStart = safeStart,
                     promptResetTick = promptResetTick,
@@ -179,6 +178,8 @@ class MainActivity : ComponentActivity() {
             !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen || claudeOpen || newsOpen)
         editOpen = false
         claudeOpen = false
+        // Home from another app (the browser after an article): the page is closed quietly, like after a stop.
+        if (newsOpen && !inFront) newsStopTick++
         newsOpen = false
         drawerOpen = false
         settingsOpen = false
@@ -200,7 +201,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         inFront = true
-        articleOpenedAtMs = 0L
+        articleLeave.resumed()
         // Back on the home screen: the claude list (throttled; a no-op that only notes what is missing
         // without Termux or its permission). With the tile off the repository is not even created.
         if (guardPassed) {
@@ -209,15 +210,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // In front again without a stop (split screen, a pop-up browser, a dismissed chooser): the article no longer
+    // keeps the page for a later stop.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) articleLeave.focusGained()
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) articleLeave.focusGained()
+    }
+
     override fun onStop() {
         super.onStop()
         inFront = false
         // Leaving the app ends the edit mode (a move already dropped is written; one mid-drag goes back) and
-        // closes the claude panel. The news page closes too (page 1, as before), unless the stop came right after
-        // an article it opened: the browser's Back returns to the same list. Only an open page is touched.
+        // closes the claude panel. The news page closes too (page 1, as before), unless an article was opened from
+        // it since RootD was last in front: the browser's Back returns to the same list. Only an open page is touched.
         editOpen = false
         claudeOpen = false
-        if (newsOpen && !newsKeptOnStop(articleOpenedAtMs, SystemClock.uptimeMillis())) {
+        if (newsOpen && !articleLeave.keepOnStop()) {
             newsOpen = false
             newsStopTick++
         }

@@ -34,6 +34,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -57,7 +58,7 @@ import org.phioster.rootd.core.isCacheEntryName
 import org.phioster.rootd.core.markerHash
 import org.phioster.rootd.core.markerName
 import org.phioster.rootd.core.parseDenyList
-import org.phioster.rootd.core.pictureRedirectUrl
+import org.phioster.rootd.core.pictureRedirectHop
 import org.phioster.rootd.core.pictureRequestUrl
 
 /**
@@ -91,7 +92,7 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PictureChoice>?): Boolean = size > MAX_ROWS
     }
 
-    // Redirects are followed here, not by OkHttp, and only to an address pictureRedirectUrl takes (https, a real
+    // Redirects are followed here, not by OkHttp, and only to an address pictureRedirectHop takes (https, a real
     // host name, no IP literal); any other is not followed and the 3xx counts as a failure.
     private val client by lazy {
         OkHttpClient.Builder()
@@ -335,13 +336,16 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
 
     private enum class Fetched { SAVED, NOT_FOUND, REFUSED, FAILED, NOT_OPENED, NOT_WRITTEN }
 
-    /** At most [MAX_REDIRECTS] redirects, each checked by [pictureRedirectUrl] before anything connects to it. */
+    /**
+     * At most [PICTURE_MAX_REDIRECTS] redirects, each target decided by [pictureRedirectHop] before anything
+     * connects to it; one it refuses (or OkHttp cannot read) ends here with the 3xx, a failure.
+     */
     private fun followSafeRedirects(chain: Interceptor.Chain): Response {
         var response = chain.proceed(chain.request())
         var hops = 0
-        while (response.isRedirect && hops < MAX_REDIRECTS) {
-            val next = response.header("Location")?.let { response.request.url.resolve(it)?.toString() }
-                ?.let(::pictureRedirectUrl) ?: return response
+        while (response.isRedirect) {
+            val next = pictureRedirectHop(response.request.url.toString(), response.header("Location"), hops)
+                ?.toHttpUrlOrNull() ?: return response
             response.close()
             response = chain.proceed(response.request.newBuilder().url(next).build())
             hops++
@@ -497,7 +501,6 @@ class NewsImages(context: Context, private val scope: CoroutineScope) {
         const val READ_CHUNK = 8_192
         const val STALE_TMP_MS = 60_000L
         const val REQUEST_DELAY_MS = 150L
-        const val MAX_REDIRECTS = 5
         const val MAX_ROWS = 2_000
         const val DENY_FILE = "deny-list"
         const val DENY_FILE_MAX_BYTES = 64_000L

@@ -77,14 +77,35 @@ fun homeDragOwner(
 /** Whether the home detector takes (consumes) the gesture; only the list's is left alone. */
 fun homeDragClaimed(owner: HomeDragOwner): Boolean = owner != HomeDragOwner.LIST
 
-/** How long after a tap on a headline the stop that follows still counts as "left for the article". */
-const val ARTICLE_STOP_WINDOW_MS = 5_000L
+/**
+ * Whether a stop of RootD keeps the news page open (so the browser's Back returns to the same list): only when
+ * an article was [opened] from it since RootD was last in front. Being in front again clears it: the next
+ * [resumed], or [focusGained] without a stop in between (split screen, a pop-up browser, a dismissed chooser),
+ * so a later stop closes the page as usual. No timer: the browser may take as long as it likes.
+ */
+class ArticleLeave {
+    private var open = false
+
+    fun opened() { open = true }
+
+    fun resumed() { open = false }
+
+    fun focusGained() { open = false }
+
+    fun keepOnStop(): Boolean = open
+}
 
 /**
- * Whether a stop of RootD keeps the news page open: only when an article was opened from it ([articleOpenedAtMs],
- * uptime, 0 = none since the last resume) at most [ARTICLE_STOP_WINDOW_MS] before ([nowMs]), so the browser's
- * Back returns to the same list. An article opened beside RootD (split screen), which stops nothing, does not
- * keep the page for a stop much later.
+ * Whether a press on the news page is still a tap: only while the finger has stayed within [slop] of where it
+ * went down, as Android's views decide. [move] takes the whole offset since the down; once past the slop the
+ * press is no tap for the rest of the gesture, even if the finger comes back.
  */
-fun newsKeptOnStop(articleOpenedAtMs: Long, nowMs: Long): Boolean =
-    articleOpenedAtMs > 0 && nowMs >= articleOpenedAtMs && nowMs - articleOpenedAtMs <= ARTICLE_STOP_WINDOW_MS
+class TapSlop(private val slop: Float) {
+    var isTap = true
+        private set
+
+    fun move(dx: Float, dy: Float): Boolean {
+        if (isTap && dx * dx + dy * dy > slop * slop) isTap = false
+        return isTap
+    }
+}

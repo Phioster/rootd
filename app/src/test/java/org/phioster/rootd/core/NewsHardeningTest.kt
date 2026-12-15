@@ -148,6 +148,46 @@ class NewsHardeningTest {
         assertNull(pictureRedirectUrl(null))
     }
 
+    @Test fun numericHostsInAnyInetAtonFormAreRefused() {
+        assertNull(pictureRedirectUrl("https://0x7f.1/a.jpg"))
+        assertNull(pictureRedirectUrl("https://0X7F.0.0.1/a.jpg"))
+        assertNull(pictureRedirectUrl("https://017.0.0.1/a.jpg"))
+        assertNull(pictureRedirectUrl("https://2130706433/a.jpg"))
+        assertNull(pictureRequestUrl("https://0x7f.1/a.jpg"))
+        assertEquals("https://0xcafe.example/a.jpg", pictureRedirectUrl("https://0xcafe.example/a.jpg"))
+        assertEquals("https://1.example/a.jpg", pictureRedirectUrl("https://1.example/a.jpg"))
+    }
+
+    @Test fun signedCdnAddressesUpTo8192CharactersMayBeRedirectedTo() {
+        val base = "https://cdn.example.com/a.jpg?sig="
+        val long = base + "x".repeat(8192 - base.length)
+        assertEquals(long, pictureRedirectUrl(long))
+        assertNull(pictureRedirectUrl(long + "x"))
+        assertNull(pictureRedirectUrl("https://cdn.example.com/a b.jpg"))
+    }
+
+    @Test fun theNextHopResolvesRelativeLocations() {
+        val from = "https://img.example.com/news/2026/pic.jpg?w=1"
+        assertEquals("https://img.example.com/x/y.jpg", pictureRedirectHop(from, "/x/y.jpg", 0))
+        assertEquals("https://img.example.com/news/2026/big.jpg", pictureRedirectHop(from, "big.jpg", 0))
+        assertEquals("https://img.example.com/news/2026/pic.jpg?w=2", pictureRedirectHop(from, "?w=2", 0))
+        assertEquals("https://cdn.example.net/p.jpg", pictureRedirectHop(from, "//cdn.example.net/p.jpg", 0))
+        assertEquals("https://cdn.example.net/p.jpg", pictureRedirectHop(from, "https://cdn.example.net/p.jpg", 4))
+        assertEquals("https://img.example.com:8443/z.jpg", pictureRedirectHop("https://img.example.com:8443/a", "/z.jpg", 0))
+    }
+
+    @Test fun theNextHopStopsAtFiveAndAtUnsafeTargets() {
+        val from = "https://img.example.com/a.jpg"
+        assertNull(pictureRedirectHop(from, "https://cdn.example.net/p.jpg", PICTURE_MAX_REDIRECTS))
+        assertNull(pictureRedirectHop(from, "http://cdn.example.net/p.jpg", 0))
+        assertNull(pictureRedirectHop(from, "https://10.0.0.1/p.jpg", 0))
+        assertNull(pictureRedirectHop(from, "//intranet/p.jpg", 0))
+        assertNull(pictureRedirectHop(from, null, 0))
+        assertNull(pictureRedirectHop(from, "", 0))
+        assertNull(pictureRedirectHop(from, "javascript:alert(1)", 0))
+        assertEquals(5, PICTURE_MAX_REDIRECTS)
+    }
+
     // --- refresh gate: a page show that is not due does not swallow a queued request ---
 
     @Test fun anUnforcedStartLeavesTheQueuedRequest() {
@@ -155,6 +195,19 @@ class NewsHardeningTest {
         g.queue()
         assertTrue(g.tryStart(force = false))
         assertTrue(g.finish())
+        assertFalse(g.finish())
+    }
+
+    @Test fun aQueuedRunThatCannotStartIsQueuedAgain() {
+        // The run ended with a request queued; before its follow-up starts, a page show gets in first.
+        val g = NewsRefreshGate()
+        g.tryStart()
+        g.queue()
+        assertTrue(g.finish())
+        assertTrue(g.tryStart(force = false))
+        assertFalse(g.startOrQueue())
+        assertTrue(g.finish()) // the page show's run ends: the request is still asked for
+        assertTrue(g.startOrQueue())
         assertFalse(g.finish())
     }
 

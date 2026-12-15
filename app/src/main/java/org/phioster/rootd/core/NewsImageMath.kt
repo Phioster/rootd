@@ -158,19 +158,67 @@ fun pictureRequestUrl(url: String?): String? {
     val rest = u.substring("https://".length)
     val end = rest.indexOfFirst { it == '/' || it == '?' || it == '#' }.let { if (it < 0) rest.length else it }
     val host = rest.substring(0, end).substringBefore(':')
-    if (host.split('.').all { label -> label.isNotEmpty() && label.all { it in '0'..'9' } }) return null
+    if (numericHost(host)) return null
     return u
 }
 
 /**
- * Where a picture request may be redirected to (the resolved `Location`): an `https` address that
- * [pictureRequestUrl] takes as it is, so never `http`, an IPv4 or IPv6 literal, or a host without a dot
- * (`localhost`, a name of the home network); else null and the redirect is not followed.
+ * A host that `inet_aton` would read as an IPv4 address: every label decimal (also with leading zeros, octal)
+ * or `0x` hexadecimal, as in `127.0.0.1`, `0x7f.1`, `2130706433`.
+ */
+private fun numericHost(host: String): Boolean = host.split('.').all { label ->
+    val l = label.lowercase()
+    when {
+        l.startsWith("0x") -> l.substring(2).all { it in '0'..'9' || it in 'a'..'f' }
+        else -> l.isNotEmpty() && l.all { it in '0'..'9' }
+    }
+}
+
+/** At most this many redirects are followed for one picture. */
+const val PICTURE_MAX_REDIRECTS = 5
+
+/** A redirect target may be this long (signed CDN addresses are long); a first address keeps the shorter limit. */
+const val PICTURE_REDIRECT_MAX_URL = 8192
+
+/**
+ * Where a picture request may be redirected to (the resolved `Location`): an `https` address of at most
+ * [PICTURE_REDIRECT_MAX_URL] characters, without blanks or control characters, whose host is a real name: never
+ * `http`, an IPv4 address in any form or an IPv6 literal, or a host without a dot (`localhost`, a name of the
+ * home network); else null and the redirect is not followed.
  */
 fun pictureRedirectUrl(location: String?): String? {
     val u = location ?: return null
-    if (!u.startsWith("https://", ignoreCase = true)) return null
-    return u.takeIf { pictureRequestUrl(it) == it }
+    if (u.length > PICTURE_REDIRECT_MAX_URL || !u.startsWith("https://", ignoreCase = true)) return null
+    if (u.any { it.isWhitespace() || it.isISOControl() }) return null
+    val host = urlHost(u) ?: return null
+    return if (numericHost(host)) null else u
+}
+
+/**
+ * The next address of a redirected picture request: `Location` [location] resolved against [current] (absolute,
+ * `//host/…`, `/path`, `?query` or a path relative to the current folder), checked by [pictureRedirectUrl];
+ * null after [hops] = [PICTURE_MAX_REDIRECTS] redirects, without a `Location`, or for a target not allowed.
+ */
+fun pictureRedirectHop(current: String, location: String?, hops: Int): String? {
+    if (hops >= PICTURE_MAX_REDIRECTS) return null
+    val loc = location?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val scheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").find(loc)
+    val schemeEnd = current.indexOf("://").takeIf { it > 0 } ?: return null
+    val afterScheme = current.substring(schemeEnd + 3)
+    val authorityEnd = afterScheme.indexOfFirst { it == '/' || it == '?' || it == '#' }
+        .let { if (it < 0) afterScheme.length else it }
+    val origin = current.substring(0, schemeEnd + 3 + authorityEnd)
+    val pathAndMore = afterScheme.substring(authorityEnd)
+    val path = pathAndMore.substringBefore('?').substringBefore('#')
+    val resolved = when {
+        scheme != null -> loc
+        loc.startsWith("//") -> current.substring(0, schemeEnd + 1) + loc
+        loc.startsWith("/") -> origin + loc
+        loc.startsWith("?") -> origin + path + loc
+        loc.startsWith("#") -> origin + pathAndMore.substringBefore('#') + loc
+        else -> origin + path.substringBeforeLast('/', "") + "/" + loc
+    }
+    return pictureRedirectUrl(resolved)
 }
 
 /** Whether a file of the picture folder is a cached picture (its name a [cacheFileName]). */
@@ -400,3 +448,4 @@ fun picturePauseLeftMs(firstActivityAtMs: Long?, nowMs: Long, widgetsPaused: Boo
     if (widgetsPaused || firstActivityAtMs == null) return null
     return (QUICK_CRASH_WINDOW_MS - (nowMs - firstActivityAtMs)).coerceIn(0L, QUICK_CRASH_WINDOW_MS)
 }
+

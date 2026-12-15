@@ -307,6 +307,16 @@ class NewsRefreshGate {
 
     @Synchronized fun queue() { queued = true }
 
+    /**
+     * The queued request's own start after [finish] said it is due: starts like a forced [tryStart], or, when
+     * another run (a page show) got in first, queues it again so that run's [finish] asks for it.
+     */
+    @Synchronized fun startOrQueue(): Boolean {
+        if (tryStart(force = true)) return true
+        queued = true
+        return false
+    }
+
     @Synchronized fun dropQueued() { queued = false }
 
     /** The run ended: the gate opens; true when a request came in meanwhile (asked once). */

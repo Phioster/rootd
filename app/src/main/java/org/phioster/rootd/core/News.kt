@@ -127,7 +127,7 @@ private const val MAX_NAME = 40
 private const val MAX_TOPIC = 16
 
 /** The lowercase host of an `http`/`https` address, or null without a real host (empty labels, user info, bad port). */
-private fun urlHost(u: String): String? {
+internal fun urlHost(u: String): String? {
     val rest = when {
         u.startsWith("https://", ignoreCase = true) -> u.substring(8)
         u.startsWith("http://", ignoreCase = true) -> u.substring(7)

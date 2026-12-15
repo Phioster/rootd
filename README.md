@@ -13,7 +13,7 @@ alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe er
 offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.4.0`.
 
 - Öffnen: auf Seite 1 nach rechts wischen oder `:news` in der Befehlszeile. Schließen: nach links wischen,
-  Zurück oder Home; beides führt auf Seite 1. Wer aus der Seite heraus eine andere App öffnet, kommt danach auf
+  Zurück oder Home; alle drei führen auf Seite 1. Wer aus der Seite heraus eine andere App öffnet, kommt danach auf
   Seite 1 zurück; nur nach einem geöffneten Artikel führt Zurück im Browser wieder auf die Nachrichtenseite
 - Auf der Seite ist das Dock ausgeblendet, die Befehlszeile bleibt. Die Seite gehört nicht zum Raster: keine
   Widgets, kein Bearbeiten-Modus

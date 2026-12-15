@@ -265,7 +265,8 @@ class NewsRepository(
 
     // ------------------------------------------------------------------ refresh
 
-    private fun launchRefresh(force: Boolean) {
+    /** [requeued]: the queued request's own start after a run ([NewsRefreshGate.startOrQueue]). */
+    private fun launchRefresh(force: Boolean, requeued: Boolean = false) {
         val s = settings()
         // Nothing to ask (news off, no enabled source): no request, no attempt, no `loading`.
         if (newsFetchPlan(s.newsEnabled, s.newsSources, EMPTY).isEmpty()) {
@@ -274,7 +275,8 @@ class NewsRepository(
         }
         // While one runs, a request from sourcesChanged stays queued in the gate and runs after it; a page show
         // (not forced) that starts first leaves that request queued, so it runs afterwards.
-        if (!gate.tryStart(force)) return
+        // The queued request, finding a page show's run started in between, is queued again for after that one.
+        if (!(if (requeued) gate.startOrQueue() else gate.tryStart(force))) return
         mutable.update { it.copy(loading = true) }
         // Started only once it is known as [refreshJob] and its completion handler is in place.
         val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
@@ -293,7 +295,7 @@ class NewsRepository(
             try {
                 val again = gate.finish()
                 updateLoading()
-                if (again) launchRefresh(force = true)
+                if (again) launchRefresh(force = true, requeued = true)
             } catch (t: Throwable) {
                 Log.w(TAG, "refresh end failed", t)
             }

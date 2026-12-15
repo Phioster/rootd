@@ -3,7 +3,6 @@ package org.phioster.rootd.ui.news
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -159,7 +158,7 @@ fun NewsPage(
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("> news", color = Term.Ink, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             Box(
-                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable { refresh() }.padding(horizontal = 4.dp),
+                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).newsTap { refresh() }.padding(horizontal = 4.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Text(model.header, color = Term.InkDim, style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -234,7 +233,7 @@ private class SeenList(var firstKey: String?, var topic: String)
 @Composable
 private fun TopicChip(topic: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(onClick = onClick),
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).newsTap(onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(

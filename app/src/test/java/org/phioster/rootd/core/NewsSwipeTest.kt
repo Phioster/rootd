@@ -149,17 +149,47 @@ class NewsSwipeTest {
                 }
     }
 
-    @Test fun aStopRightAfterAnOpenedArticleKeepsThePage() {
-        assertTrue(newsKeptOnStop(articleOpenedAtMs = 1_000L, nowMs = 1_500L))
-        assertTrue(newsKeptOnStop(articleOpenedAtMs = 1_000L, nowMs = 1_000L + ARTICLE_STOP_WINDOW_MS))
+    @Test fun aStopAfterAnOpenedArticleKeepsThePageUntilTheNextResume() {
+        val a = ArticleLeave()
+        assertFalse(a.keepOnStop())
+        a.opened()
+        // However long the browser takes to come up or the owner reads: the stop keeps the page.
+        assertTrue(a.keepOnStop())
+        assertTrue(a.keepOnStop())
+        a.resumed()
+        assertFalse(a.keepOnStop())
     }
 
-    @Test fun anArticleOpenedLongAgoOrNeverKeepsNothing() {
-        // Opened in a split-screen window, RootD never stopped: a stop much later closes the page as usual.
-        assertFalse(newsKeptOnStop(articleOpenedAtMs = 1_000L, nowMs = 1_001L + ARTICLE_STOP_WINDOW_MS))
-        assertFalse(newsKeptOnStop(articleOpenedAtMs = 0L, nowMs = 500L))
-        // The uptime clock never runs back; if it seems to, nothing is kept.
-        assertFalse(newsKeptOnStop(articleOpenedAtMs = 2_000L, nowMs = 1_000L))
+    @Test fun regainingFocusWithoutAStopForgetsTheArticle() {
+        // Split screen, a pop-up browser, a dismissed chooser: RootD never stopped and is in front again.
+        val a = ArticleLeave()
+        a.opened()
+        a.focusGained()
+        assertFalse(a.keepOnStop())
+        a.opened()
+        a.focusGained()
+        a.opened()
+        assertTrue(a.keepOnStop())
+    }
+
+    // --- a tap on the news page counts only while the finger stays within the touch slop ---
+
+    @Test fun aStillFingerIsATap() {
+        val t = TapSlop(8f)
+        assertTrue(t.isTap)
+        assertTrue(t.move(3f, -4f))
+        assertTrue(t.move(-5.6f, 5.6f)) // 7.92 px from the down
+        assertTrue(t.isTap)
+    }
+
+    @Test fun movingPastTheSlopEndsTheTapForGood() {
+        val t = TapSlop(8f)
+        assertFalse(t.move(9f, 0f)) // a short sideways flick
+        assertFalse(t.isTap)
+        assertFalse(t.move(0f, 0f)) // coming back does not make it a tap again
+        assertFalse(t.isTap)
+        val slanted = TapSlop(8f)
+        assertFalse(slanted.move(6f, 6f)) // 8.49 px, diagonal
     }
 
     @Test fun onlyTheListOwnerIsDeclined() {

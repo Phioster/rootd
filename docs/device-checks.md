@@ -421,7 +421,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Die Seite schließen und innerhalb von 15 Minuten wieder öffnen: der Kopf zeigt dieselbe Uhrzeit, und es wird nicht neu geladen; es blitzt auch kein `loading…` auf. Nach mehr als 15 Minuten öffnen: kurz `loading…`, dann eine neue Uhrzeit.
 - [ ] Am Anfang der Liste deutlich nach unten ziehen: die Liste geht ein Stück mit, der Kopf zeigt `loading…`, dann eine neue Uhrzeit. Es erscheint kein Kreis-Symbol, und einmal Ziehen löst nur ein Laden aus.
 - [ ] Nach dem Herunterziehen steht die neueste Meldung oben, wenn die Liste vorher ganz oben war. Ist die Liste weiter unten und wird über den Kopf neu geladen, bleibt sie an ihrer Stelle.
-- [ ] Die Nachrichtenseite offen lassen, eine andere App öffnen und einige Minuten warten, dann in den Systemeinstellungen den Datenverbrauch von RootD ansehen: im Hintergrund lädt RootD weder Meldungen noch Bilder nach.
+- [ ] Auf der Nachrichtenseite einen Artikel antippen. Aus dem Browser heraus in den Systemeinstellungen bei RootD den Datenverbrauch ansehen und die Zahl merken, dann einige Minuten im Browser lesen und noch einmal nachsehen: die Zahl ist gleich geblieben (während der Browser vorne ist, lädt RootD weder Meldungen noch Bilder).
 
 **Themen**
 
@@ -433,7 +433,10 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 
 - [ ] Jede Meldung zeigt in einer gedimmten Zeile links die Quelle und rechts das Alter, darunter die Schlagzeile mit höchstens 3 Zeilen. Zwischen den Meldungen sind 8 dp Abstand, die Seitenränder sind dieselben wie bei den Statuskacheln.
 - [ ] 20-mal mit schrägem Daumen scrollen, langsam und schnell, auch schräg nach rechts oben oder rechts unten: die Liste folgt jedes Mal.
-- [ ] Ein Tipp auf eine Meldung öffnet den Artikel im Browser. Zurück im Browser führt wieder auf die Nachrichtenseite an dieselbe Stelle der Liste. Ein schneller Doppeltipp öffnet den Artikel nur einmal.
+- [ ] Ein Tipp auf eine Meldung öffnet den Artikel im Browser. Zurück im Browser führt wieder auf die Nachrichtenseite an dieselbe Stelle der Liste, auch nach mehreren Minuten Lesen. Ein schneller Doppeltipp öffnet den Artikel nur einmal.
+- [ ] Einen Artikel öffnen und im Browser Home drücken: Seite 1 steht sofort da; man sieht die Nachrichtenseite nicht erst hinausgleiten.
+- [ ] Auf einer Meldung kurz waagerecht nach rechts wischen: es öffnet sich nichts.
+- [ ] Ebenso auf einem Themen-Knopf und auf der Uhrzeit im Kopf kurz seitlich wischen: das Thema wechselt nicht, es wird nicht neu geladen. Ein normaler Tipp wirkt weiter beim ersten Mal.
 - [ ] Unter `[lokal]` nach einer Meldung suchen, die Ruhr Nachrichten und Hellweger Anzeiger beide bringen (oft dieselbe Schlagzeile): sie steht nur einmal in der Liste.
 - [ ] Viele Artikel von Ruhr Nachrichten und Hellweger Anzeiger liegen hinter einer Bezahlschranke. Ein Tipp darauf öffnet trotzdem die Seite im Browser; was der Browser dann zeigt (Anmeldung oder Abo-Hinweis), kommt von der Zeitung und ist kein Fehler von RootD.
 
@@ -472,7 +475,7 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Thema `all` (mit gültigem Namen und gültiger Adresse): es erscheint `topic all is taken`, kein `checking…`.
 - [ ] Adresse einer normalen Webseite (zum Beispiel `https://www.kamen.de`): kurz `checking…`, die Felder sind gesperrt und ein zweiter Tipp auf `[add]` tut nichts; dann `not a feed`. Das Formular bleibt mit seinem Text offen.
 - [ ] Adresse `https://gibt-es-nicht.example.invalid/feed`: `checking…`, dann `not reachable`.
-- [ ] Die Nachrichtenseite herunterziehen und sofort `:settings` öffnen und mit `[+ feed]` eine echte Feed-Adresse prüfen lassen (zum Beispiel die aus dem nächsten Punkt): `checking…` dauert nicht länger als sonst, auch während die Seite lädt.
+- [ ] Die Nachrichtenseite herunterziehen und sofort `:settings` öffnen und mit `[+ feed]` eine echte Feed-Adresse prüfen lassen (zum Beispiel die aus dem nächsten Punkt): `checking…` steht höchstens etwa 10 Sekunden da, auch wenn oben noch `loading…` steht.
 - [ ] Name `heise security`, Thema `tech`, Adresse `www.heise.de/security/rss/news-atom.xml` (ohne `https://`), dann `[add]`: `checking…`, dann schließt sich das Formular von selbst. Die Quelle steht unter `tech` am Ende, mit `heise.de`, `[on]` und `[remove]`. Die Nachrichtenseite zeigt ihre Meldungen ohne Herunterziehen, unter `[tech]` und unter `[all]`.
 - [ ] Eine echte Feed-Adresse eintragen, `[add]` und sofort `[cancel]` tippen: das Formular ist zu, und die Quelle taucht auch nach einigen Sekunden nicht in der Liste auf.
 - [ ] Eine eigene Quelle mit neuem Thema (zum Beispiel `kamen`) hinzufügen: in den Einstellungen steht eine eigene Themenzeile `kamen` am Ende, auf der Nachrichtenseite ein Knopf `[kamen]` am Ende der Themenzeile.
