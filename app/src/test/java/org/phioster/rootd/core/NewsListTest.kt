@@ -79,11 +79,4 @@ class NewsListTest {
         assertEquals("b.example/2", keys[2])
         assertEquals(3, keys.toSet().size)
     }
-
-    @Test fun heroOnlyFirstAndOnlyWithAPicture() {
-        assertEquals(NewsRowKind.HERO, newsRowKind(0, hasPicture = true))
-        assertEquals(NewsRowKind.TEXT, newsRowKind(0, hasPicture = false))
-        assertEquals(NewsRowKind.THUMB, newsRowKind(1, hasPicture = true))
-        assertEquals(NewsRowKind.TEXT, newsRowKind(5, hasPicture = false))
-    }
 }

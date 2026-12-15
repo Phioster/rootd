@@ -142,6 +142,9 @@ private fun urlHost(u: String): String? {
     return host
 }
 
+/** The host of a source's address as the settings show it (without `www.`); the address itself when it has none. */
+fun newsSourceHost(url: String): String = urlHost(url.trim())?.removePrefix("www.") ?: url
+
 /** A trimmed `http`/`https` address with a real host and no blanks or control characters, else null. */
 fun safeNewsUrl(url: String?): String? {
     val u = url?.trim() ?: return null

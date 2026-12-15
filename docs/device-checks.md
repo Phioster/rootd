@@ -464,3 +464,31 @@ Alles aus 0.3.0 geht noch
 - [ ] Nach langem Scrollen über alle Themen: Einstellungen → Apps → RootD → Speicher → Cache bleibt unter etwa 30 MB.
 - [ ] Nach einer Stunde mit anderen Apps zurück zu RootD und die Nachrichtenseite öffnen: sie funktioniert, die Bilder laden wieder.
 - [ ] Nachrichtenseite offen lassen, eine andere App öffnen und einige Minuten warten (Datenverbrauch der App in den Einstellungen ansehen): im Hintergrund lädt RootD keine Bilder nach.
+
+### Task 6
+
+Bereich `news` in den Einstellungen
+- [ ] `:settings`: der Bereich `news` steht zwischen `claude` und `system`, zu rechts `21 sources`. Das Öffnen der Einstellungen und des Bereichs lädt nichts (Kopf der Nachrichtenseite zeigt danach dieselbe Uhrzeit wie vorher).
+- [ ] Bereich `news` öffnen: Schalter `NEWS PAGE`, darunter die Quellen unter gedimmten Themenzeilen in der Reihenfolge `lokal`, `polizei`, `welt`, `tech`, `android`, `ai`, `hardware`, `games`; jede Zeile mit Name, darunter gedimmt der Host (z. B. `tagesschau.de`), rechts `[on]`. Nichts scrollt seitlich, die Liste scrollt mit den Einstellungen (kein zweiter Scrollbereich).
+- [ ] Eine Quelle (z. B. `golem`) irgendwo auf der Zeile antippen: sofort `[off]`, die Liste springt und klappt nicht zu; ein zweiter Tipp: wieder `[on]`. Unter der Liste erscheint `[reset sources]`, sobald eine Quelle aus ist.
+- [ ] Eine Quelle ausschalten, Einstellungen schließen, Nachrichtenseite öffnen: ihre Meldungen sind sofort weg (ohne Herunterziehen). Wieder einschalten: ihre Meldungen kommen ohne Herunterziehen zurück (kurz `loading…`).
+- [ ] Alle Quellen eines Themas (z. B. `polizei`) ausschalten: die Themenzeile bleibt in den Einstellungen stehen, auf der Nachrichtenseite verschwindet der Knopf `[polizei]`.
+
+`[+ feed]`
+- [ ] `[+ feed]` antippen: an seiner Stelle erscheinen `name`, die Themen-Knöpfe, `topic`, `address`, `[add]` `[cancel]`; die Tastatur geht NICHT von selbst auf, das Formular rollt ins Bild.
+- [ ] In ein Feld tippen: die Tastatur geht auf, das Feld steht über der Tastatur (auch `address`, das unterste). „Weiter“ auf der Tastatur springt name → topic → address.
+- [ ] Themen-Knopf `[tech]` antippen: das Feld `topic` enthält `tech`, der Knopf ist gefüllt. Freier Text (z. B. `kamen`) geht auch.
+- [ ] Zurück bei offenem Formular: nur das Formular schließt sich (Einstellungen bleiben offen); nochmal Zurück schließt die Einstellungen. `[cancel]` schließt das Formular ebenso.
+- [ ] Ein Feld leer lassen, `[add]`: Zeile `name, topic and address needed`, der Text bleibt stehen.
+- [ ] Name `tagesschau 2`, Thema `welt`, Adresse `https://www.tagesschau.de/index~rss2.xml`, `[add]`: Zeile `already in the list` (ohne Laden).
+- [ ] Adresse `ftp://example.org/feed`: Zeile `address must start with https://`.
+- [ ] Adresse einer normalen Webseite (z. B. `https://www.kamen.de`): kurz `checking…` (Felder gesperrt, ein zweiter Tipp auf `[add]` tut nichts), dann `not a feed`; das Formular bleibt mit seinem Text offen.
+- [ ] Adresse `https://gibt-es-nicht.example.invalid/feed`: `checking…`, dann `not reachable`.
+- [ ] Name `heise security`, Thema `tech`, Adresse `www.heise.de/security/rss/news-atom.xml` (ohne `https://`), `[add]`: `checking…`, dann schließt sich das Formular von selbst; die Quelle steht unter `tech` am Ende, Host `heise.de`, `[on]`, mit `[remove]`. Die Nachrichtenseite zeigt ihre Meldungen ohne Herunterziehen (unter `[tech]` und `[all]`).
+- [ ] Eigene Quelle mit neuem Thema (z. B. `kamen`) hinzufügen: in den Einstellungen eine eigene Themenzeile `kamen` am Ende; auf der Nachrichtenseite ein Knopf `[kamen]` am Ende der Themenzeile.
+- [ ] `[remove]` an der eigenen Quelle: sofort weg (keine Rückfrage), ihre Meldungen verschwinden von der Seite.
+
+`[reset sources]` und Schalter
+- [ ] Eine eigene Quelle anlegen und eine Startquelle ausschalten. `[reset sources]` einmal antippen: der Knopf heißt `[tap again to reset]` (rot), nach 3 s wieder `[reset sources]`, nichts passiert. Zweimal kurz hintereinander: alle 21 Startquellen an, die eigene Quelle weg, der Knopf verschwindet.
+- [ ] Schalter `NEWS PAGE` aus: Zusammenfassung des Bereichs (zugeklappt) `off`. Einstellungen schließen, auf Seite 1 nach rechts wischen: nichts passiert. `:news` sagt `news page is off`.
+- [ ] Nachrichtenseite öffnen, gleich herunterziehen (`loading…`), sofort `:settings` und `NEWS PAGE` aus: die Seite ist zu, kein `loading…` bleibt hängen. Wieder an: die Seite lässt sich öffnen, der gespeicherte Stand ist noch da.

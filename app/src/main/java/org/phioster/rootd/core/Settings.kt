@@ -199,6 +199,26 @@ fun RootdSettings.removeClaudeFolder(dir: String): RootdSettings =
 fun RootdSettings.addClaudeFolder(dir: String): RootdSettings =
     if (!isClaudeFolder(dir) || dir in claudeFolders) this else copy(claudeFolders = claudeFolders + dir)
 
+/** Switches the news source [id] on or off, in its place; nothing for an unknown id. */
+fun RootdSettings.toggleNewsSource(id: String): RootdSettings =
+    if (newsSources.none { it.id == id }) this
+    else copy(newsSources = newsSources.map { if (it.id == id) it.copy(enabled = !it.enabled) else it })
+
+/** Drops the custom source [id]; a default source cannot be removed (only switched off). */
+fun RootdSettings.removeNewsSource(id: String): RootdSettings =
+    if (newsSources.none { it.id == id && it.custom }) this
+    else copy(newsSources = newsSources.filterNot { it.id == id && it.custom })
+
+/** Appends [source] at the end, unless its id or its address ([normalizeLink]) is already there. */
+fun RootdSettings.addNewsSource(source: NewsSource): RootdSettings {
+    val key = normalizeLink(source.url)
+    if (newsSources.any { it.id == source.id || normalizeLink(it.url) == key }) return this
+    return copy(newsSources = newsSources + source)
+}
+
+/** `[reset sources]`: the start list, every source on, no custom feed. */
+fun RootdSettings.resetNewsSources(): RootdSettings = copy(newsSources = DEFAULT_NEWS_SOURCES)
+
 /** A folder as the settings show it: the Termux home as `~`. */
 fun claudeFolderLabel(dir: String): String = when {
     dir == TERMUX_HOME -> "~"

@@ -3,13 +3,6 @@ package org.phioster.rootd.core
 /** How a row of the news list is laid out: the big picture on top, a square one on the right, or text only. */
 enum class NewsRowKind { HERO, THUMB, TEXT }
 
-/** The first row takes the hero layout only when it has a picture; any other row with a picture a thumbnail. */
-fun newsRowKind(index: Int, hasPicture: Boolean): NewsRowKind = when {
-    !hasPicture -> NewsRowKind.TEXT
-    index == 0 -> NewsRowKind.HERO
-    else -> NewsRowKind.THUMB
-}
-
 /** The one dim line the page shows instead of rows, with an optional second [hint] line. */
 data class NewsEmpty(val line: String, val hint: String? = null)
 

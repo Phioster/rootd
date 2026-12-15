@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -160,7 +161,8 @@ fun SettingsScreen(
             }
             .background(Term.Background)
             .pointerInput(Unit) { detectTapGestures { } } // nothing below this screen may react
-            .systemBarsPadding(),
+            .systemBarsPadding()
+            .imePadding(), // a field of `[+ feed]` stays above the keyboard
     ) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -182,8 +184,7 @@ fun SettingsScreen(
                     TerminalButton("close", onClose)
                 }
             }
-            // `news` is listed once its section is built (plan 4, task 6).
-            items(SettingsSection.values().filter { it != SettingsSection.NEWS }, key = { it.name }) { section ->
+            items(SettingsSection.values().toList(), key = { it.name }) { section ->
                 val isOpen = open == section
                 Column {
                     AccordionRow(
@@ -229,7 +230,7 @@ fun SettingsScreen(
                                     buttonModifier = Modifier.onGloballyPositioned { resetAt[0] = it },
                                 )
                                 SettingsSection.CLAUDE -> ClaudeSection(settings, onChange)
-                                SettingsSection.NEWS -> Unit // the section's body comes with plan 4, task 6
+                                SettingsSection.NEWS -> NewsSection(settings, onChange)
                                 SettingsSection.SYSTEM -> SystemSection(homeRole, version)
                             }
                         }

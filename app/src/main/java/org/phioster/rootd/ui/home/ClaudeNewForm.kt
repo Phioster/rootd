@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -135,6 +136,7 @@ internal fun FormField(
     danger: Boolean,
     readOnly: Boolean,
     keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     BasicTextField(
         value = value,
@@ -149,6 +151,7 @@ internal fun FormField(
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Term.Ink),
         cursorBrush = SolidColor(Term.Ink),
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().heightIn(min = ClaudeRowHeight).padding(horizontal = 10.dp, vertical = 12.dp),

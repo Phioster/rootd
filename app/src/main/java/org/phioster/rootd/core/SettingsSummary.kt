@@ -58,3 +58,81 @@ fun claudeTermuxLine(problem: ClaudeProblem?, loading: Boolean, fresh: Boolean):
     fresh -> "ready"
     else -> "not checked"
 }
+
+// --- the settings section `news` (spec 7.15, plan 4 task 6)
+
+/** One topic of the settings section `news`: a dim topic line and its sources, on or off. */
+data class NewsSourceGroup(val topic: String, val sources: List<NewsSource>)
+
+/** Every topic of [sources] (on or off): [NEWS_TOPICS] order first, other topics in order of appearance. */
+fun newsTopicChoices(sources: List<NewsSource>): List<String> =
+    NEWS_TOPICS + sources.map { it.topic }.distinct().filter { it !in NEWS_TOPICS }
+
+/**
+ * All sources grouped by topic in [newsTopicChoices] order, each group in the sources' order. Switching a
+ * source off moves nothing: the list keeps its shape while the owner toggles.
+ */
+fun newsSourceGroups(sources: List<NewsSource>): List<NewsSourceGroup> {
+    val byTopic = sources.groupBy { it.topic }
+    return newsTopicChoices(sources).mapNotNull { t -> byTopic[t]?.let { NewsSourceGroup(t, it) } }
+}
+
+/** `[reset sources]` is shown only when it would change something: a custom feed, a default off or missing. */
+fun newsResetAvailable(sources: List<NewsSource>): Boolean =
+    sources.any { it.custom || !it.enabled } || DEFAULT_NEWS_SOURCES.any { d -> sources.none { it.id == d.id } }
+
+/** How long `[tap again to reset]` waits for its second tap. */
+const val NEWS_RESET_ARMED_MS = 3_000L
+
+enum class NewsResetPress { ARM, RESET }
+
+/** A tap on the reset button: [RESET] within 3 s of the tap that armed it ([armedAtMs], 0 = not armed). */
+fun newsResetPress(armedAtMs: Long, nowMs: Long): NewsResetPress =
+    if (armedAtMs > 0L && nowMs >= armedAtMs && nowMs - armedAtMs < NEWS_RESET_ARMED_MS) NewsResetPress.RESET
+    else NewsResetPress.ARM
+
+fun newsResetLabel(armed: Boolean): String = if (armed) "tap again to reset" else "reset sources"
+
+const val FEED_CHECKING_LINE = "checking…"
+private const val FEED_NEEDED = "name, topic and address needed"
+private const val FEED_BAD_ADDRESS = "address must start with https://"
+
+private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+
+/** The address field as used: trimmed, `https://` put in front when no scheme was typed. */
+fun feedAddress(raw: String): String {
+    val a = raw.trim()
+    return if (a.isEmpty() || SCHEME.containsMatchIn(a)) a else "https://$a"
+}
+
+/** What `[add]` of `[+ feed]` does. */
+sealed interface FeedFormPress {
+    /** A check is running: a second tap does nothing. */
+    data object Ignore : FeedFormPress
+    /** Refused before any network call; [line] is shown in the form. */
+    data class Refused(val line: String) : FeedFormPress
+    /** Fetch [Check.source]'s address once; on `OK` it is added. */
+    data class Check(val source: NewsSource) : FeedFormPress
+}
+
+/** Decides `[add]` from the three fields against the [existing] sources (also used again right before adding). */
+fun feedFormPress(name: String, topic: String, address: String, existing: List<NewsSource>, checking: Boolean): FeedFormPress {
+    if (checking) return FeedFormPress.Ignore
+    val url = feedAddress(address)
+    if (name.isBlank() || topic.isBlank() || url.isEmpty()) return FeedFormPress.Refused(FEED_NEEDED)
+    return when (val r = newSource(name, topic, url, existing)) {
+        is NewSourceResult.Added -> FeedFormPress.Check(r.source)
+        NewSourceResult.Invalid ->
+            FeedFormPress.Refused(if (cleanSourceLabels(name, topic) == null) FEED_NEEDED else FEED_BAD_ADDRESS)
+        NewSourceResult.Duplicate -> FeedFormPress.Refused("already in the list")
+        NewSourceResult.TooMany -> FeedFormPress.Refused("too many feeds")
+    }
+}
+
+/** The form's line after the check; null for `OK` (the source is added and the form closes). */
+fun feedCheckLine(check: FeedCheck): String? = when (check) {
+    FeedCheck.OK -> null
+    FeedCheck.NOT_A_FEED -> "not a feed"
+    FeedCheck.UNREACHABLE -> "not reachable"
+    FeedCheck.BAD_ADDRESS -> FEED_BAD_ADDRESS
+}

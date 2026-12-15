@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -126,6 +127,8 @@ class NewsRepository(
     /** The enabled sources' keys ([sourceKey]) at the last [sourcesChanged], or [knownAtLoad]; one outside is new. */
     private var enabledBefore: Set<String> = emptySet()
     private val running = AtomicBoolean(false)
+    /** The refresh that runs now, for [sourcesChanged] to cancel when the page is switched off. */
+    @Volatile private var refreshJob: Job? = null
     private val refreshAfterRun = AtomicBoolean(false)
     /** Page shows still deciding whether a refresh is due; `loading` stays true meanwhile. */
     private val deciding = AtomicInteger(0)
@@ -167,10 +170,15 @@ class NewsRepository(
 
     /**
      * The sources were switched or edited: re-merges at once (disabled sources vanish), refreshes if a source was
-     * switched on or added since the last call (only switching off asks nothing).
+     * switched on or added since the last call (only switching off asks nothing). With the news page switched
+     * off a running refresh is cancelled (the cache stays).
      */
     fun sourcesChanged() {
         state
+        if (!settings().newsEnabled) {
+            refreshAfterRun.set(false)
+            refreshJob?.cancel()
+        }
         scope.launch(Dispatchers.Default) {
             guarded("re-merge") {
                 loadDone.await()
@@ -255,7 +263,7 @@ class NewsRepository(
         if (!running.compareAndSet(false, true)) return
         refreshAfterRun.set(false)
         mutable.update { it.copy(loading = true) }
-        scope.launch(Dispatchers.IO) {
+        refreshJob = scope.launch(Dispatchers.IO) {
             try {
                 loadDone.await()
                 runRefresh(force)
