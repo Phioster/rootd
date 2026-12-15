@@ -15,7 +15,11 @@ data class ClaudeEntry(
     val running: Boolean,
     /** The active session waits for the owner (`wait` in the list; missing = false). */
     val waiting: Boolean = false,
-    /** The name from `~/.claude-sessions` where the list shows another title (`alias`; missing = ""). */
+    /**
+     * The other known name where it differs from [title] (`alias`; missing = ""): the live name the Claude app
+     * shows while the session runs, else the transcript's own title (`claude-titel`). Never the map's name: that
+     * is the title whenever it is not blank.
+     */
     val alias: String = "",
     /** Its one active session runs in the background (`bg`; missing = false): only then may `[stop]` end it. */
     val background: Boolean = false,
@@ -82,7 +86,7 @@ const val CLAUDE_SHORT_ROWS = 6
 
 private fun folderName(dir: String): String = dir.trimEnd('/').substringAfterLast('/')
 
-/** Case-insensitive match on title, alias (the map's name) or folder name; a blank query keeps everything. */
+/** Case-insensitive match on title, alias (live name or transcript title) or folder name; a blank query keeps everything. */
 fun claudeFilter(entries: List<ClaudeEntry>, query: String): List<ClaudeEntry> {
     val q = query.trim()
     if (q.isEmpty()) return entries
