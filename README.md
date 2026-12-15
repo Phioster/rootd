@@ -124,7 +124,11 @@ Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
 - Einstellungen, Bereich `claude`: angeheftete Einträge mit `[unpin]` (Anheften ordnet nur; eine abgeheftete
   Projektzeile bleibt in der Liste), darunter `folders`, die Projektordner der Liste, je mit `[remove]`, dann der
   Termux-Zustand mit `[check]`. Anfangs sind es Sanctumd, Glyphsmith und Flaresmith plus jeder vorher angeheftete
-  Ordner; `[+ new project]` fügt seinen Ordner hinzu. Achtung: `[remove]` wirkt sofort, und einen entfernten Ordner kann man in dieser Version nicht wieder hinzufügen (das Hinzufügen kommt in einer späteren Version)
+  Ordner; `[+ new project]` fügt seinen Ordner hinzu. `[remove]` wirkt sofort. `[+ folder]` unter der Liste klappt
+  die Ordner direkt im Termux-Home auf, die noch fehlen (ohne versteckte, `storage` und
+  `claude-aufraeum-sicherung-*`); ein Tipp auf einen fügt ihn hinzu und klappt zu, ein zweiter Tipp auf
+  `[+ folder]` klappt ohne Hinzufügen zu. Meldet es `run termux/install.sh in termux`, ist das Termux-Skript älter
+  als RootD: `install.sh` noch einmal laufen lassen
 
 ### Termux-Teil einrichten
 

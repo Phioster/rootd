@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.phioster.rootd.core.ClaudeAck
 import org.phioster.rootd.core.ClaudeEntry
+import org.phioster.rootd.core.ClaudeFolderAnswer
 import org.phioster.rootd.core.ClaudeNewStep
 import org.phioster.rootd.core.ClaudeNote
 import org.phioster.rootd.core.ClaudeProblem
@@ -34,6 +35,7 @@ import org.phioster.rootd.core.canStopClaude
 import org.phioster.rootd.core.claudeNewFormlessMessage
 import org.phioster.rootd.core.claudeNewPromptMessage
 import org.phioster.rootd.core.claudeNewStep
+import org.phioster.rootd.core.claudeFolderAnswer
 import org.phioster.rootd.core.claudeProblem
 import org.phioster.rootd.core.claudeRefreshDecision
 import org.phioster.rootd.core.claudeStartMessage
@@ -294,6 +296,17 @@ class ClaudeRepository(
             }
             throw e
         }
+    }
+
+    /**
+     * `[+ folder]`: the folders in the Termux home (`rootd-claude folders`), asked only by that tap, through the
+     * same call path as the list; nothing is cached. Without Termux or its permission nothing is asked.
+     */
+    suspend fun folders(): ClaudeFolderAnswer {
+        val installed = bridge.installed
+        val granted = bridge.permissionGranted
+        if (!installed || !granted) return claudeFolderAnswer(installed, granted, null)
+        return claudeFolderAnswer(bridge.installed, bridge.permissionGranted, bridge.run(listOf("folders"), LIST_TIMEOUT_MS))
     }
 
     private fun readCache() {

@@ -23,3 +23,4 @@ core/NewsSwipe.kt
 core/NewsList.kt
 core/NewsImageMath.kt
 core/DoubleTap.kt
+core/ClaudeFolders.kt

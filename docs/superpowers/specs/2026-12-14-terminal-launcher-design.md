@@ -385,6 +385,14 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
   Beschreibung im selben Feld ab. [V]
 - **Termux:** `allow-external-apps = true` ist seit 2026-12-14 gesetzt [P freigegeben]. Fehlt die
   Berechtigung `RUN_COMMAND` oder ein Skript, zeigt die Liste eine Zeile mit dem, was fehlt.
+- **Ordner hinzufügen (0.4.1, entschieden 2026-12-15) [P]:** In `settings → claude` steht unter der Liste
+  `folders` der Knopf `[+ folder]`. Ein Tipp klappt darunter die Ordner direkt im Termux-Home auf, die noch nicht
+  in der Liste sind (nach Namen, Groß/klein egal sortiert; keine versteckten, nicht `storage`, keine
+  `claude-aufraeum-sicherung-*`). Ein Tipp auf einen fügt ihn hinzu und klappt zu; ein zweiter Tipp auf
+  `[+ folder]` klappt ohne Hinzufügen zu (7.13: keine Rückfrage, kein Pfad tippen, nichts seitlich). Die Namen
+  liefert `rootd-claude folders` (nur lesend), gefragt nur durch diesen Tipp. Solange die Antwort fehlt:
+  `loading…`; nichts mehr da: `no more folders`; ist Termux oder das Skript nicht erreichbar (auch ein älteres
+  Skript ohne `folders`), dieselbe Zeile wie sonst im Bereich, mit `[check]` darunter.
 
 ### 7.15 Nachrichtenseite links von Home (Plan 4, entschieden 2026-12-15)
 

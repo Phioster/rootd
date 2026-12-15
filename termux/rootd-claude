@@ -6,6 +6,8 @@
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions
 #   stop <key>                  `claude stop` of exactly one background session (the key's); never several, never rm
+#   folders                     read-only: {"ok":true,"folders":[name,...]}, the folders directly in $HOME that
+#                               `[+ folder]` may offer (no hidden ones, no storage, no claude-aufraeum-sicherung-*)
 # key = s:<session id> | p:<absolute folder>. stdout carries exactly one JSON document
 # (except `term`, which becomes claude, or prints one plain line on failure); diagnostics go to stderr.
 # JSON is built only with jq. A missing jq, claude or flock is answered as
@@ -334,6 +336,23 @@ cmd_new() {
   jq -cn --arg id "$ID" --arg d "$DIR" '{ok:true,key:("s:"+$id),dir:$d}'
 }
 
+# folders: names of the directories (or links to directories) directly in $HOME, in glob order; never hidden
+# ones, not `storage`, not the cleanup backups `claude-aufraeum-sicherung-*`; a name with a control character
+# or '|' (the map could not carry it) or over 200 characters is left out; at most 500. Reads only; needs no claude.
+cmd_folders() {
+  [ $# = 0 ] || fail usage "folders takes no arguments"
+  local d n names=()
+  for d in "$HOME"/*/; do
+    [ -d "$d" ] || continue   # no match: the pattern itself
+    n=${d%/}; n=${n##*/}
+    case $n in storage|claude-aufraeum-sicherung-*|.*) continue ;; esac
+    [[ $n == *[[:cntrl:]\|]* ]] && continue
+    [ ${#n} -le 200 ] || continue
+    names+=("$n"); [ ${#names[@]} -ge 500 ] && break
+  done
+  jq -cn '{ok:true,folders:$ARGS.positional}' --args -- "${names[@]}"
+}
+
 cmd=${1:-}; [ $# -gt 0 ] && shift
 [ "$cmd" = term ] && PLAIN=1
 if ! command -v jq >/dev/null; then
@@ -347,5 +366,6 @@ case $cmd in
   term) cmd_term "$@" ;;
   new) cmd_new "$@" ;;
   stop) cmd_stop "$@" ;;
-  *) fail usage "usage: rootd-claude list|start|term|new|stop" ;;
+  folders) cmd_folders "$@" ;;
+  *) fail usage "usage: rootd-claude list|start|term|new|stop|folders" ;;
 esac

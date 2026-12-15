@@ -36,6 +36,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.phioster.rootd.RootdApp
+import org.phioster.rootd.data.TermuxBridge
+import org.phioster.rootd.data.ClaudeRepository
+import org.phioster.rootd.core.claudeFolderOffer
+import org.phioster.rootd.core.claudeFolderLine
+import org.phioster.rootd.core.addClaudeFolder
+import org.phioster.rootd.core.ClaudeFolderAnswer
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.clickable
 import org.phioster.rootd.core.BackgroundMode
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.RootdSettings
@@ -221,6 +229,7 @@ internal fun ClaudeSection(settings: RootdSettings, onChange: SettingsChange) {
             TerminalButton("remove", { onChange { s -> s.removeClaudeFolder(dir) } }, Modifier.heightIn(min = 48.dp))
         }
     }
+    ClaudeFolderAdd(settings, onChange, repository)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             claudeTermuxLine(state.problem, state.loading, state.fresh),
@@ -232,6 +241,67 @@ internal fun ClaudeSection(settings: RootdSettings, onChange: SettingsChange) {
         )
         Spacer(Modifier.width(8.dp))
         TerminalButton("check", { repository.refresh(force = true) }, Modifier.heightIn(min = 48.dp))
+    }
+}
+
+/**
+ * `[+ folder]` under the folders: a tap unfolds right below it the folders directly in the Termux home that are
+ * not in the list yet (asked by this tap only, `rootd-claude folders`; `loading…` meanwhile, `no more folders`,
+ * or the section's own line for a Termux problem); a tap on one adds it and folds up; a second tap on
+ * `[+ folder]` folds up without adding. Nothing is kept once the section closes.
+ */
+@Composable
+private fun ClaudeFolderAdd(settings: RootdSettings, onChange: SettingsChange, repository: ClaudeRepository) {
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var answer by remember { mutableStateOf<ClaudeFolderAnswer?>(null) }
+    // Each unfolding's own ask: an answer that comes after a fold (or a newer ask) is dropped.
+    var ask by remember { mutableIntStateOf(0) }
+    TerminalButton(
+        "+ folder",
+        {
+            ask++
+            if (open) {
+                open = false
+                answer = null
+            } else {
+                open = true
+                answer = null
+                val mine = ask
+                scope.launch {
+                    val got = repository.folders()
+                    if (ask == mine) answer = got
+                }
+            }
+        },
+        Modifier.padding(top = 4.dp).heightIn(min = 48.dp),
+    )
+    if (!open) return
+    val a = answer
+    val offer = if (a is ClaudeFolderAnswer.Names) claudeFolderOffer(a.names, TermuxBridge.TERMUX_HOME, settings.claudeFolders) else emptyList()
+    claudeFolderLine(a, offer.size)?.let { line ->
+        Text(
+            line,
+            color = if (a is ClaudeFolderAnswer.Failed) Term.Danger else Term.InkDim,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+    }
+    offer.forEach { choice ->
+        val add = {
+            onChange { s -> s.addClaudeFolder(choice.dir) }
+            ask++
+            open = false
+            answer = null
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = add).padding(vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppName(choice.name, Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            TerminalButton("add", add, Modifier.heightIn(min = 48.dp))
+        }
     }
 }
 

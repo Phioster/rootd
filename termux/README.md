@@ -11,6 +11,7 @@ rootd-claude start <key>              # key = s:<sitzungs-id> | p:<ordner>
 rootd-claude term <key>               # Sitzung im Termux-Fenster
 rootd-claude new <name> <beschreibung>
 rootd-claude stop <key>               # beendet genau eine Hintergrund-Sitzung (claude stop)
+rootd-claude folders                  # nur lesend: die Ordner direkt in ~ für [+ folder]
 ```
 
 ## Einrichten
@@ -56,6 +57,11 @@ darf fehlen oder kaputt sein: dann werden die Titel einfach neu gelesen. Sie lie
 `mkdir`, `dir`, `start`, `noid`). Fehlt `jq`, `claude` oder (bei `start`/`term`) `flock`, antwortet der
 Befehl `{"ok":false,"error":"jq missing"}` bzw. `"claude missing"` bzw. `"flock missing"` (Exit 1), nie
 mit einem nackten Exit 127.
+
+`folders` antwortet `{"ok":true,"folders":["name",…]}`: die Ordner (oder Links auf Ordner) direkt in `~`, ohne
+versteckte, ohne `storage` und `claude-aufraeum-sicherung-*`, ohne Namen mit Steuerzeichen oder `|` oder über
+200 Zeichen, höchstens 500. Es liest nur und braucht kein `claude`. Ein älteres Skript kennt `folders` nicht und
+antwortet `{"ok":false,"error":"usage"}`; RootD zeigt dann `run termux/install.sh in termux`.
 
 `stop` antwortet `{"ok":true,"state":"stopped"}` (beendet, oder es lief nichts: dann wird nichts
 aufgerufen) oder `{"ok":false,"error":"…"}`: `interactive` (läuft in einem Termux-Fenster, wird nie beendet),

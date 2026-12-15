@@ -526,6 +526,29 @@ check "new with blanks at the ends: ok" "$N" --arg d "$D" '.ok == true and .dir 
 yes_ "new with blanks at the ends: trimmed in the line" grep -qxF "Spaced Out|$NEWID|$D" "$HOME/.claude-sessions"
 yes_ "new with blanks at the ends: trimmed for --remote-control" grep -qF -- "--bg --remote-control=Spaced Out Neue" "$HOME/stub.log"
 
+# --- folders: the directories directly in HOME that [+ folder] may offer; reads only ---
+FH="$T/fhome"; mkdir -p "$FH"
+O=$(HOME="$FH" "$SCRIPT" folders 2>>"$T/stderr"); rc=$?
+check "folders: empty home gives an empty list" "$O" '. == {"ok":true,"folders":[]}'
+[ $rc = 0 ] && ok "folders: exit 0" || bad "folders: exit 0" "rc=$rc"
+mkdir -p "$FH"/{alpha,Beta,.hidden,storage,claude-aufraeum-sicherung-2026-12-01,'with space','a"quote',"$(printf 'nl\nname')",'pipe|name','-dash'}
+mkdir -p "$FH/$(printf 'x%.0s' $(seq 201))" "$FH/$(printf 'y%.0s' $(seq 200))" "$T/target"
+touch "$FH/file.txt" "$FH/plainfile"; ln -s "$T/target" "$FH/linkdir"; ln -s "$FH/file.txt" "$FH/linkfile"; ln -s "$T/nowhere" "$FH/dangling"
+before=$(cd "$FH" && find . -printf '%p %y %s %T@\n' | sort | md5sum)
+O=$(HOME="$FH" ROOTD_CLAUDE_BIN="$T/bin/no-claude" "$SCRIPT" folders 2>>"$T/stderr"); rc=$?
+check "folders: real directories and links to directories, sorted any way" "$O" --arg y "$(printf 'y%.0s' $(seq 200))" \
+  '.ok == true and (.folders | sort) == (["-dash","Beta","a\"quote","alpha","linkdir","with space",$y] | sort)'
+check "folders: no hidden, storage, backups, files, dangling links" "$O" \
+  '[.folders[] | select(startswith(".") or . == "storage" or startswith("claude-aufraeum-sicherung-") or . == "file.txt" or . == "plainfile" or . == "linkfile" or . == "dangling")] | length == 0'
+check "folders: no newline, |, or over 200 characters" "$O" '[.folders[] | select(test("\n") or test("[|]") or length > 200)] | length == 0'
+[ $rc = 0 ] && ok "folders: runs without claude" || bad "folders: runs without claude" "rc=$rc $O"
+[ "$(cd "$FH" && find . -printf '%p %y %s %T@\n' | sort | md5sum)" = "$before" ] && [ ! -e "$FH/.cache" ] && [ ! -e "$FH/.claude-sessions" ] \
+  && ok "folders: writes nothing" || bad "folders: writes nothing"
+for i in $(seq 1 520); do mkdir "$FH/many$i"; done
+O=$(HOME="$FH" "$SCRIPT" folders 2>>"$T/stderr"); check "folders: at most 500" "$O" '.folders | length == 500'
+O=$(HOME="$FH" "$SCRIPT" folders extra 2>>"$T/stderr"); check "folders with an argument: usage" "$O" '. == {"ok":false,"error":"usage"}'
+O=$("$SCRIPT" nosuchcommand 2>>"$T/stderr"); check "unknown command (an app newer than the script): usage" "$O" '. == {"ok":false,"error":"usage"}'
+
 # --- missing tools: the script says so itself (never a bare exit 127) ---
 before=$(md5sum < "$HOME/.claude-sessions")
 for c in "list" "start s:$ID1" "new Gone x" "stop s:$ID3"; do
