@@ -68,6 +68,9 @@ cache_save() { local p tmp dir=${TITLE_CACHE%/*}
       printf '%s\t%s\t%s\n' "$p" "${TC_KEY[$p]/ /$'\t'}" "${TC_TITLE[$p]}"; done; } > "$tmp" 2>/dev/null \
     && mv -f -- "$tmp" "$TITLE_CACHE" 2>/dev/null || rm -f -- "$tmp"; }
 nonblank() { [[ $1 =~ [^[:space:]] ]]; }
+# trimmed <text>: sets TRIMMED to the text without whitespace at both ends.
+# Space, tab, newline, CR, FF, VT: the same set as the trim in list's jq.
+trimmed() { local t=$1 w=$' \t\n\r\f\v'; t=${t#"${t%%[!$w]*}"}; TRIMMED=${t%"${t##*[!$w]}"}; }
 abs_dir() { [ -n "$1" ] && (cd -- "$1" 2>/dev/null && pwd); }
 claude_env() { env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" "$@" 9>&-; }
 
@@ -90,9 +93,9 @@ resolve() { local key=$1 f
          # The map's name if it has one, else the transcript's own title (a live name only exists while the
          # session runs, and then nothing is started with this title).
          found() { [ "$2" = "$R_ID" ] && [ -z "$R_DIR" ] && { R_DIR=$3
-           if nonblank "$1"; then R_TITLE=$1; else R_TITLE=$(title_of "$2" "$1"); fi; }; }
+           if nonblank "$1"; then trimmed "$1"; R_TITLE=$TRIMMED; else R_TITLE=$(title_of "$2" "$1"); fi; }; }
          each_line found; [ -n "$R_DIR" ] || fail unknown "no line for $R_ID in $MAP"
-         [ -n "$R_TITLE" ] || R_TITLE=claude
+         nonblank "$R_TITLE" || R_TITLE=claude   # never --remote-control= with nothing but blanks
          transcript "$R_ID" >/dev/null && R_SAVED=1 ;;
     p:*) R_KIND=project; R_DIR=$(abs_dir "${key#p:}") || fail dir "no folder ${key#p:}"
          R_TITLE=$(basename -- "$R_DIR")
@@ -142,7 +145,7 @@ cmd_list() {
   # The active entries of an item: by session id, or every one whose cwd is a project's folder. `running`:
   # any is active; `wait`: any waits for the owner (state/status "blocked"); `bg`: exactly one is active and it
   # runs in the background (what `stop` may end). A session's title: the map's name (the owner's own list)
-  # unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
+  # (trimmed) unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
   # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
   # shown, the live name first, else the transcript's title (so a filter still finds it by that name).
   # Items as positional arguments, six per item: s id own dir last map | p id title dir last "".
@@ -156,9 +159,10 @@ cmd_list() {
     | ((if $i.kind == "session" then ($es[0].name? // "") else "" end)
         | if type == "string" and test("\\S") then . else "" end) as $live
     | ((.map? // "") | if type == "string" then . else "" end) as $m
+    | ($m | sub("^[ \\t\\n\\r\\f\\v]+"; "") | sub("[ \\t\\n\\r\\f\\v]+$"; "")) as $mt
     | ((.own? // "") | if type == "string" then . else "" end) as $o | del(.map, .own)
     | if $i.kind != "session" then . else
-        (if ($m | test("\\S")) then $m elif $live != "" then $live elif ($o | test("\\S")) then $o else $m end) as $t
+        (if ($m | test("\\S")) then $mt elif $live != "" then $live elif ($o | test("\\S")) then $o else $m end) as $t
         | .title = $t
         | ([$live, $o] | map(select(test("\\S") and . != $t)) | first) as $al
         | if $al != null then . + {alias: $al} else . end
@@ -300,6 +304,7 @@ cmd_new() {
   NAME=${NAME//[$'\n\r\t']/ }; IDEE=${IDEE//[$'\n\r\t']/ }
   # Name, slug and line as ~/.shortcuts/Neue Idee.
   NAME=${NAME//[|,]/ }
+  trimmed "$NAME"; NAME=$TRIMMED   # shown and passed to --remote-control without blanks at the ends
   SLUG=$(printf '%s\n' "$NAME" | tr 'A-ZÄÖÜ' 'a-zäöü' | sed 's/ä/ae/g;s/ö/oe/g;s/ü/ue/g;s/ß/ss/g;s/[^a-z0-9]\+/-/g;s/^-//;s/-$//')
   [ -n "$SLUG" ] || fail name "name gives an empty folder name"
   DIR="$HOME/$SLUG"

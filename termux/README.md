@@ -32,9 +32,11 @@ beendet alle laufenden Claude-Sitzungen.
 
 `list` gibt `{"v":1,"agents":true|false,"items":[…]}` aus, je Eintrag
 `{key,kind,id,title,dir,last,running,wait,bg}` und wahlweise `alias`. `title` einer Sitzung ist der
-Name aus `~/.claude-sessions`, sonst (Name leer oder nur Leerzeichen) bei einer aktiven Sitzung der Name,
+Name aus `~/.claude-sessions` (Leerzeichen und Tabs an den Enden abgeschnitten), sonst (Name leer oder nur
+Leerzeichen) bei einer aktiven Sitzung der Name,
 den `claude agents --json` meldet (wie in der Claude-App; leer zählt nicht), sonst der eigene Titel aus
-`claude-titel`. Derselbe Name geht beim Start an `--remote-control`. `alias` ist der andere bekannte
+`claude-titel`. Derselbe Name geht beim Start an `--remote-control` (nie ein leerer oder nur aus Leerzeichen
+bestehender: dann `claude`); `new` schneidet den Namen genauso zu. `alias` ist der andere bekannte
 Name, wenn er vom gezeigten Titel abweicht: zuerst der Name aus der Claude-App, sonst der Titel aus
 `claude-titel` (damit der Filter in RootD die Sitzung auch unter ihm findet). `running`: die Sitzung ist aktiv, bei einer
 Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf den Besitzer

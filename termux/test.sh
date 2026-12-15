@@ -457,6 +457,27 @@ IDF=$(id f); echo '{}' > "$P_ODD/$IDF.jsonl"; touch -d @1700000400 "$P_ODD/$IDF.
 L=$(run list "$HOME/my_proj x")
 check "folder with _ and space: its newest session found" "$L" --arg d "$HOME/my_proj x" --arg id "$IDF" '.items[] | select(.key == "p:"+$d) | .id == $id and .last == 1700000400'
 
+# --- map names with whitespace at the ends: trimmed for the title and for --remote-control ---
+cp "$HOME/.claude-sessions" "$T/map.trim"
+IDP=2000000a-cccc-0000-0000-00000000002a   # "  Padded Name \t", saved
+IDW=2000000b-cccc-0000-0000-00000000002b   # whitespace-only name, saved, no title of its own
+IDX=2000000c-cccc-0000-0000-00000000002c   # whitespace-only name, never saved
+for i in "$IDP" "$IDW"; do echo '{}' > "$P_ALPHA/$i.jsonl"; touch -d @1700000700 "$P_ALPHA/$i.jsonl"; done
+printf '  Padded Name \t|%s|%s\n \t |%s|%s\n  |%s|%s\n' "$IDP" "$HOME/alpha" "$IDW" "$HOME/alpha" "$IDX" "$HOME/alpha" > "$HOME/.claude-sessions"
+L=$(run list)
+check "padded map name: title trimmed" "$L" --arg id "$IDP" '.items[] | select(.id == $id) | .title == "Padded Name" and (has("alias") | not)'
+check "whitespace-only map name counts as blank" "$L" --arg id "$IDW" '.items[] | select(.id == $id) | .title == " \t " and (has("alias") | not)'
+: > "$HOME/stub.log"; S=$(run start "s:$IDP")
+check "padded map name: started" "$S" '. == {"ok":true,"state":"started"}'
+yes_ "padded map name: --remote-control with the trimmed name" grep -qxF -- "--bg --remote-control=Padded Name --resume $IDP" "$HOME/stub.log"
+: > "$HOME/stub.log"; S=$(run start "s:$IDW")
+check "whitespace-only map name: started" "$S" '. == {"ok":true,"state":"started"}'
+yes_ "whitespace-only map name: --remote-control=claude, never blank" grep -qxF -- "--bg --remote-control=claude --resume $IDW" "$HOME/stub.log"
+grep -q -- '--remote-control=[[:space:]]' "$HOME/stub.log" && bad "no --remote-control= with blanks" "$(cat "$HOME/stub.log")" || ok "no --remote-control= with blanks"
+: > "$HOME/stub.log"; O=$(run term "s:$IDX"); rc=$?
+grep -q -- '--remote-control' "$HOME/stub.log" && bad "term never passes --remote-control" || ok "term never passes --remote-control"
+mv "$T/map.trim" "$HOME/.claude-sessions"; rm -f "$P_ALPHA/$IDP.jsonl" "$P_ALPHA/$IDW.jsonl"
+
 # --- new ---
 printf 'No newline|%s|%s' "$ID5" "$HOME" >> "$HOME/.claude-sessions"   # map ends without newline
 before=$(md5sum < "$HOME/.claude-sessions")
@@ -499,6 +520,11 @@ yes_ 'new "-n": name kept in the line' grep -qxF -- "-n|$NEWID|$HOME/n" "$HOME/.
 N=$(run new '$(touch pwned)' "x"); check 'new "$(touch pwned)": ok' "$N" --arg d "$HOME/touch-pwned" '.ok == true and .dir == $d'
 yes_ 'new "$(touch pwned)": name verbatim' grep -qxF -- "\$(touch pwned)|$NEWID|$HOME/touch-pwned" "$HOME/.claude-sessions"
 [ -e "$HOME/pwned" ] || [ -e "$HOME/touch-pwned/pwned" ] && bad "new: no command substitution" || ok "new: no command substitution"
+
+: > "$HOME/stub.log"; N=$(run new "  Spaced Out "$'\t' ""); D="$HOME/spaced-out"
+check "new with blanks at the ends: ok" "$N" --arg d "$D" '.ok == true and .dir == $d'
+yes_ "new with blanks at the ends: trimmed in the line" grep -qxF "Spaced Out|$NEWID|$D" "$HOME/.claude-sessions"
+yes_ "new with blanks at the ends: trimmed for --remote-control" grep -qF -- "--bg --remote-control=Spaced Out Neue" "$HOME/stub.log"
 
 # --- missing tools: the script says so itself (never a bare exit 127) ---
 before=$(md5sum < "$HOME/.claude-sessions")
