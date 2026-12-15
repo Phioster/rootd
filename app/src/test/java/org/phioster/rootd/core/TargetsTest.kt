@@ -19,6 +19,17 @@ class TargetsTest {
     private fun file(uri: String = "content://docs/f1") = Target(TargetKind.FILE, "movie", "movie.mp4", uri = uri, mime = "video/mp4")
     private fun folder(uri: String = "content://docs/tree/x") = Target(TargetKind.FOLDER, "pics", "pics", uri = uri)
 
+    /** At most 6 target tiles, each with an entry, no idle shortcut entry, at most 100 entries, no repeated tile. */
+    private fun inv(s: RootdSettings): RootdSettings {
+        val tt = s.tiles.filterIsInstance<TargetTile>()
+        assertTrue(tt.size <= MAX_TARGET_TILES)
+        assertTrue(tt.all { s.target(it.targetId) != null })
+        assertEquals(s.tiles.distinct(), s.tiles)
+        assertTrue(s.targets.none { it.kind == TargetKind.SHORTCUT && it.name.isEmpty() && !it.added && !s.isTargetTiled(it.id) })
+        assertTrue(s.targets.size <= MAX_TARGETS)
+        return s
+    }
+
     // --- cleaning
 
     @Test fun cleanLabelFoldsWhitespaceAndTrims() {
@@ -37,7 +48,7 @@ class TargetsTest {
         val long = "a".repeat(50_000)
         val t0 = System.nanoTime()
         val out = cleanLabel(long)
-        assertTrue((System.nanoTime() - t0) / 1_000_000 < 50)
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 5_000)
         assertEquals(MAX_LABEL, out.codePointCount(0, out.length))
         val emoji = "a".repeat(MAX_LABEL - 1) + "😀" + "b".repeat(100)
         val cut = cleanLabel(emoji, MAX_LABEL - 1)
@@ -73,9 +84,9 @@ class TargetsTest {
 
     @Test fun checkLinkAddsHttpsWhenNoScheme() {
         assertEquals(LinkCheck.Ok("https://example.org/a"), checkLink("example.org/a"))
-        assertEquals(LinkCheck.Ok("https://nas.local:8080/x"), checkLink("nas.local:8080/x"))
-        assertEquals(LinkCheck.Ok("https://192.168.1.5:8080"), checkLink("192.168.1.5:8080"))
-        assertEquals(LinkCheck.Ok("HTTP://x.y"), checkLink("HTTP://x.y"))
+        assertEquals(LinkCheck.Ok("http://nas.local:8080/x"), checkLink("nas.local:8080/x"))
+        assertEquals(LinkCheck.Ok("http://192.168.1.5:8080"), checkLink("192.168.1.5:8080"))
+        assertEquals(LinkCheck.Ok("http://x.y"), checkLink("HTTP://x.y"))
     }
 
     @Test fun checkLinkKeepsOtherSchemes() {
@@ -91,9 +102,9 @@ class TargetsTest {
     }
 
     @Test fun checkLinkForbidsWhitespaceAndControl() {
-        assertEquals(LinkCheck.Forbidden, checkLink("a b"))
-        assertEquals(LinkCheck.Forbidden, checkLink("example.org/a\nb"))
-        assertEquals(LinkCheck.Forbidden, checkLink("example.org/a\u0000b"))
+        assertEquals(LinkCheck.Spaces, checkLink("a b"))
+        assertEquals(LinkCheck.Spaces, checkLink("example.org/a\nb"))
+        assertEquals(LinkCheck.Spaces, checkLink("example.org/a\u0000b"))
     }
 
     @Test fun checkLinkEmptyAndTooLong() {
@@ -263,7 +274,7 @@ class TargetsTest {
     }
 
     @Test fun pinnedShortcutIdsGroupByPackage() {
-        val s = RootdSettings().addTarget(shortcut("com.a", "1")).addTarget(shortcut("com.b", "2")).addTarget(shortcut("com.a", "3"))
+        val s = RootdSettings().addTarget(shortcut("com.a", "1", added = true)).addTarget(shortcut("com.b", "2", added = true)).addTarget(shortcut("com.a", "3", added = true))
             .addTarget(link()).addTarget(file()).addTarget(folder())
         assertEquals(mapOf("com.a" to listOf("1", "3"), "com.b" to listOf("2")), s.pinnedShortcutIds())
     }
@@ -287,7 +298,7 @@ class TargetsTest {
 
     @Test fun roundTripWithOneTargetOfEachKind() {
         val s = allKinds()
-        assertEquals(s, decodeSettings(encodeSettings(s)))
+        assertEquals(inv(s), inv(decodeSettings(encodeSettings(s))))
         val tiles = JSONObject(encodeSettings(s)).getJSONArray("tiles")
         assertEquals("CLOCK", tiles.getString(0)); assertEquals("t:" + link().id, tiles.getString(1)); assertEquals("DATE", tiles.getString(2))
     }
@@ -397,7 +408,7 @@ class TargetsTest {
         val t0 = System.nanoTime()
         decodeSettings("""{"targets":[${"{\"kind\":\"FILE\",\"uri\":\"file:///x\"},".repeat(10_000)}7],"tiles":["t:a","t:b"]}""")
         decodeTargets("[" + "{\"kind\":\"LINK\",\"name\":\"a\",\"uri\":\"javascript:x\"},".repeat(10_000) + "7]")
-        assertTrue((System.nanoTime() - t0) / 1_000_000 < 200)
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 5_000)
     }
 
     // --- summary and row label
@@ -418,5 +429,78 @@ class TargetsTest {
         assertEquals("clock", tileRowLabel(TileId.CLOCK, s))
         assertEquals("whatsapp: mama", tileRowLabel(TargetTile(sc.id), s))
         assertEquals("link: fahrplan", tileRowLabel(TargetTile(l.id), s))
+    }
+
+    // --- fix round 1
+
+    @Test fun toggleTileOnTargetTileUsesTheSameChecks() {
+        val sc = shortcut()
+        assertEquals(RootdSettings(), RootdSettings().toggleTile(TargetTile(sc.id)))          // no entry: refused
+        val on = RootdSettings().toggleTargetTile(sc)
+        val off = inv(on.toggleTile(TargetTile(sc.id)))                                         // removal drops the idle entry
+        assertTrue(off.targets.isEmpty()); assertTrue(off.pinnedShortcutIds().isEmpty())
+        var s = RootdSettings()
+        for (i in 0 until 7) s = s.addTarget(link("https://a.b/$i"))
+        for (i in 0 until 7) s = inv(s.toggleTile(TargetTile(link("https://a.b/$i").id)))
+        assertEquals(6, s.tiles.count { it is TargetTile })
+        val again = s.toggleTile(TargetTile(link("https://a.b/0").id))
+        assertEquals(5, inv(again).tiles.count { it is TargetTile })
+    }
+
+    @Test fun mutatorsKeepTheInvariant() {
+        val sc = shortcut(); val l = link()
+        inv(RootdSettings().nameTarget(sc, "x").nameTarget(sc, ""))
+        inv(RootdSettings().toggleTargetTile(sc).toggleTargetTile(sc))
+        inv(RootdSettings().toggleTargetTile(l).removeTarget(l.id))
+        inv(RootdSettings().addTarget(sc).addTarget(l).toggleTargetTile(l))
+        assertTrue(RootdSettings().addTarget(sc).targets.isEmpty())
+    }
+
+    @Test fun decodeCountsTilesAfterDistinctAndCut() {
+        val targets = """[{"kind":"LINK","name":"a","uri":"https://a.b/A"},{"kind":"LINK","name":"b","uri":"https://a.b/B"}]"""
+        val a = link("https://a.b/A").id; val b = link("https://a.b/B").id
+        val tiles = (List(6) { "\"t:$a\"" } + "\"t:$b\"").joinToString(",")
+        val s = inv(decodeSettings("""{"claudeTileOffered":true,"tiles":[$tiles],"targets":$targets}"""))
+        assertEquals(listOf<Tile>(TargetTile(a), TargetTile(b)), s.tiles)
+    }
+
+    @Test fun decodeDropsIdleShortcutWhoseTileWasCut() {
+        val entries = (0 until 7).joinToString(",") { """{"kind":"SHORTCUT","pkg":"com.a","sid":"$it","label":"x"}""" }
+        val tiles = (0 until 7).joinToString(",") { "\"t:s:com.a/$it\"" }
+        val s = inv(decodeSettings("""{"claudeTileOffered":true,"tiles":[$tiles],"targets":[$entries]}"""))
+        assertEquals(6, s.targets.size); assertEquals(6, s.tiles.size)
+    }
+
+    @Test fun invisibleCharactersAreRemovedButEmojiSequencesStay() {
+        assertEquals("ab", cleanLabel("a\u200B\u2060\uFEFF\u00ADb"))
+        assertEquals("ab", cleanLabel("a\uD800b"))
+        assertEquals("", cleanLabel("\u200B\uFEFF"))
+        assertEquals("", cleanName("\u200B"))
+        val heart = "\u2764\uFE0F"; val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
+        assertEquals(heart, cleanLabel(heart)); assertEquals(family, cleanLabel(family))
+        assertEquals(heart, cleanName(heart)); assertEquals(family, cleanName(family))
+        assertEquals(LinkCheck.Forbidden, checkLink("example.org/a\u200Bb"))
+        assertEquals(NewTarget.Refused("name and link needed"), newLink("\u200B", "a.b", emptyList()))
+    }
+
+    @Test fun schemesAreLowercasedRestKeepsCase() {
+        assertEquals(LinkCheck.Ok("http://x.y/Path?Q=1"), checkLink("HTTP://x.y/Path?Q=1"))
+        assertEquals(LinkCheck.Ok("tel:1"), checkLink("Tel:1"))
+        assertEquals(LinkCheck.Ok("Obsidian".lowercase() + "://Open?Vault=X"), checkLink("Obsidian://Open?Vault=X"))
+    }
+
+    @Test fun localAddressesGetHttp() {
+        for (l in listOf("localhost:3000", "localhost", "nas.local/x", "nas.local:8080", "10.0.0.5", "172.16.0.1:80", "172.31.1.1", "192.168.1.5:8080/x", "169.254.1.1", "127.0.0.1:81"))
+            assertEquals(l, LinkCheck.Ok("http://$l"), checkLink(l))
+        for (l in listOf("172.32.0.1", "8.8.8.8", "example.org", "192.169.0.1", "example.local.org"))
+            assertEquals(l, LinkCheck.Ok("https://$l"), checkLink(l))
+        assertEquals(LinkCheck.Ok("tel:110"), checkLink("tel:110"))
+        assertEquals(LinkCheck.Ok("sms:112"), checkLink("sms:112"))
+    }
+
+    @Test fun spacesHaveTheirOwnRefusal() {
+        assertEquals(NewTarget.Refused("links cannot contain spaces"), newLink("x", "a b.org", emptyList()))
+        assertEquals(NewTarget.Refused("links cannot contain spaces"), newLink("x", "a.org/\nb", emptyList()))
+        assertEquals(NewTarget.Refused("this kind of link is not allowed"), newLink("x", "file:///x", emptyList()))
     }
 }

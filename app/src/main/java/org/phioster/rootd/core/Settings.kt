@@ -189,20 +189,19 @@ fun decodeSettings(text: String?): RootdSettings {
     val folders = runCatching { o.strings("claudeFolders")?.filter(::isClaudeFolder)?.distinct() }.getOrNull()
         ?: (DEFAULT_CLAUDE_FOLDERS + pinnedFolders(pins)).distinct()
     val tileKeys = runCatching { o.strings("tiles") }.getOrNull()
-    val targets = runCatching {
+    val decoded = runCatching {
         (o.opt("targets") as? JSONArray)?.let { decodeTargets(it, tileKeys.orEmpty().filter { k -> k.startsWith(TARGET_TILE_PREFIX) }.map { k -> k.removePrefix(TARGET_TILE_PREFIX) }.toSet()) }
     }.getOrNull() ?: d.targets
     val tiles: List<Tile> = runCatching {
-        val known = targets.mapTo(HashSet()) { it.id }
+        val known = decoded.mapTo(HashSet()) { it.id }
         var targetTiles = 0
         tileKeys?.mapNotNull { n ->
-            when {
-                n.startsWith(TARGET_TILE_PREFIX) ->
-                    n.removePrefix(TARGET_TILE_PREFIX).takeIf { it in known && targetTiles < MAX_TARGET_TILES }?.also { targetTiles++ }?.let(::TargetTile)
-                else -> TileId.values().firstOrNull { it.name == n }
-            }
-        }?.distinct()
+            if (n.startsWith(TARGET_TILE_PREFIX)) n.removePrefix(TARGET_TILE_PREFIX).takeIf { it in known }?.let(::TargetTile)
+            else TileId.values().firstOrNull { it.name == n }
+        }?.distinct()?.filter { it !is TargetTile || ++targetTiles <= MAX_TARGET_TILES }
     }.getOrNull() ?: d.tiles
+    // An unnamed, not-added shortcut stays only while a kept tile holds it.
+    val targets = decoded.filterNot { it.isIdle(tiles) }
     return RootdSettings(
         paletteId = runCatching { (o.opt("paletteId") as? String)?.takeIf { it.isNotBlank() } }.getOrNull() ?: d.paletteId,
         dock = runCatching { o.strings("dock")?.distinct()?.take(MAX_DOCK) }.getOrNull() ?: d.dock,
@@ -257,8 +256,12 @@ fun RootdSettings.moveDockTo(key: String, index: Int): RootdSettings {
 fun RootdSettings.moveTile(tile: Tile, delta: Int): RootdSettings = copy(tiles = tiles.moved(tile, delta))
 
 /** Shown tiles lose [tile]; a hidden one is appended at the end. */
-fun RootdSettings.toggleTile(tile: Tile): RootdSettings =
-    copy(tiles = if (tile in tiles) tiles - tile else tiles + tile)
+fun RootdSettings.toggleTile(tile: Tile): RootdSettings = when {
+    tile is TargetTile && tile in tiles -> copy(tiles = tiles - tile).withoutIdle()
+    tile is TargetTile ->
+        if (tiles.count { it is TargetTile } >= MAX_TARGET_TILES || target(tile.targetId) == null) this else copy(tiles = tiles + tile)
+    else -> copy(tiles = if (tile in tiles) tiles - tile else tiles + tile)
+}
 
 fun RootdSettings.unhide(key: String): RootdSettings = copy(hidden = hidden - key)
 
@@ -323,8 +326,11 @@ private fun Target.isIdle(tiles: List<Tile>) =
 
 private fun RootdSettings.withoutIdle(): RootdSettings = copy(targets = targets.filterNot { it.isIdle(tiles) })
 
-/** Appends [t]; unchanged when its id is there or the list is full. */
+/** Appends [t]; unchanged when its id is there, the list is full, or it is an unnamed, not-added shortcut (nothing holds it). */
 fun RootdSettings.addTarget(t: Target): RootdSettings =
+    if (t.isIdle(tiles)) this else appendTarget(t)
+
+private fun RootdSettings.appendTarget(t: Target): RootdSettings =
     if (targets.size >= MAX_TARGETS || targets.any { it.id == t.id }) this else copy(targets = targets + t)
 
 /**
@@ -344,7 +350,7 @@ fun RootdSettings.toggleTargetTile(t: Target): RootdSettings {
     val tile = TargetTile(t.id)
     if (tile in tiles) return copy(tiles = tiles - tile).withoutIdle()
     if (tiles.count { it is TargetTile } >= MAX_TARGET_TILES) return this
-    val withEntry = if (target(t.id) == null) addTarget(t) else this
+    val withEntry = if (target(t.id) == null) appendTarget(t) else this
     if (withEntry.target(t.id) == null) return this
     return withEntry.copy(tiles = withEntry.tiles + tile)
 }

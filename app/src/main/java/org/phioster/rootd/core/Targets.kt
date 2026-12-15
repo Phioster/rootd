@@ -53,6 +53,8 @@ private fun uriHash(uri: String): String {
     return sb.toString()
 }
 
+/** Invisible or unpaired: zero-width space, word joiner, BOM, soft hyphen, lone surrogates. ZWNJ, ZWJ and VS16 stay (emoji). */
+private fun isInvisible(cp: Int) = cp == 0x200B || cp == 0x2060 || cp == 0xFEFF || cp == 0x00AD || cp in 0xD800..0xDFFF
 private fun isBidi(cp: Int) = cp == 0x200E || cp == 0x200F || cp == 0x061C || cp in 0x202A..0x202E || cp in 0x2066..0x2069
 private fun isControl(cp: Int) = cp in 0..0x1F || cp in 0x7F..0x9F
 private fun isFoldedSpace(cp: Int) = cp == 0x09 || cp == 0x0A || cp == 0x0B || cp == 0x0C || cp == 0x0D || Character.isSpaceChar(cp)
@@ -73,7 +75,7 @@ fun cleanLabel(raw: CharSequence?, max: Int = MAX_LABEL): String = try {
             i += Character.charCount(cp)
             when {
                 isFoldedSpace(cp) -> space = sb.isNotEmpty()
-                isControl(cp) || isBidi(cp) -> Unit
+                isControl(cp) || isBidi(cp) || isInvisible(cp) -> Unit
                 else -> {
                     if (space) { sb.append(' '); count++; space = false }
                     if (count < max) { sb.appendCodePoint(cp); count++ }
@@ -107,6 +109,8 @@ sealed interface LinkCheck {
     data class Ok(val link: String) : LinkCheck
     data object Empty : LinkCheck
     data object Forbidden : LinkCheck
+    /** White space or a control character inside the link. */
+    data object Spaces : LinkCheck
     data object TooLong : LinkCheck
 }
 
@@ -123,18 +127,30 @@ private fun isHostPort(l: String): Boolean {
     return '.' in host || host.equals("localhost", ignoreCase = true)
 }
 
+/** `localhost`, `*.local` and private or link-local IPv4 literals: bare addresses of these get `http://`. */
+private fun isLocalHost(l: String): Boolean {
+    val host = l.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':').lowercase()
+    if (host == "localhost" || host.endsWith(".local")) return true
+    val p = host.split('.')
+    if (p.size != 4 || p.any { it.isEmpty() || it.length > 3 || !it.all { c -> c in '0'..'9' } }) return false
+    val n = p.map { it.toInt() }
+    if (n.any { it > 255 }) return false
+    return n[0] == 10 || n[0] == 127 || (n[0] == 172 && n[1] in 16..31) || (n[0] == 192 && n[1] == 168) || (n[0] == 169 && n[1] == 254)
+}
+
 /** What the owner typed as a link: `https://` put in front of a bare address, dangerous schemes and odd characters refused. */
 fun checkLink(raw: String): LinkCheck {
     val l = raw.trim()
     if (l.isEmpty()) return LinkCheck.Empty
     if (l.length > MAX_LINK) return LinkCheck.TooLong
-    if (l.codePoints().anyMatch { isControl(it) || isBidi(it) || isFoldedSpace(it) || Character.isWhitespace(it) }) return LinkCheck.Forbidden
+    if (l.codePoints().anyMatch { isControl(it) || isFoldedSpace(it) || Character.isWhitespace(it) }) return LinkCheck.Spaces
+    if (l.codePoints().anyMatch { isBidi(it) || isInvisible(it) }) return LinkCheck.Forbidden
     if (l.startsWith("/") || l.startsWith("\\")) return LinkCheck.Forbidden
     val scheme = SCHEME.find(l)?.groupValues?.get(1)?.lowercase()
     if (scheme != null && scheme in FORBIDDEN_SCHEMES) return LinkCheck.Forbidden
     val out = when {
-        scheme == null || isHostPort(l) -> "https://$l"
-        else -> l
+        scheme == null || isHostPort(l) -> (if (isLocalHost(l)) "http://" else "https://") + l
+        else -> scheme + l.substring(scheme.length)
     }
     if (out.length > MAX_LINK) return LinkCheck.TooLong
     if ((scheme == "http" || scheme == "https") && out.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#').isEmpty())
@@ -194,6 +210,7 @@ fun newLink(name: String, raw: String, existing: List<Target>): NewTarget {
         is LinkCheck.Ok -> c.link
         LinkCheck.Empty -> return NewTarget.Refused("name and link needed")
         LinkCheck.Forbidden -> return NewTarget.Refused("this kind of link is not allowed")
+        LinkCheck.Spaces -> return NewTarget.Refused("links cannot contain spaces")
         LinkCheck.TooLong -> return NewTarget.Refused("link too long")
     }
     return refuseOrAdd(Target(TargetKind.LINK, name = n, label = linkLabel(link), uri = link), existing)
