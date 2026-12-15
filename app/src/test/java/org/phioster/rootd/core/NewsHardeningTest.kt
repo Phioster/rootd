@@ -158,6 +158,17 @@ class NewsHardeningTest {
         assertEquals("https://1.example/a.jpg", pictureRedirectUrl("https://1.example/a.jpg"))
     }
 
+    @Test fun hostsThatOkHttpReadsAsAnIpAddressAreRefusedRawAndCanonical() {
+        // Raw, as a server sends them in Location.
+        assertNull(pictureRedirectUrl("https://127.0.0.1\\.x.com/"))
+        assertNull(pictureRedirectUrl("https://%31%32%37.0.0.1/a.jpg"))
+        // As OkHttp canonicalises them (backslash is a path separator, the host percent-decoded).
+        assertNull(pictureRedirectUrl("https://127.0.0.1/.x.com/"))
+        assertNull(pictureRedirectUrl("https://127.0.0.1/a.jpg"))
+        // A percent sign in the path is fine.
+        assertEquals("https://cdn.example.com/a%20b.jpg", pictureRedirectUrl("https://cdn.example.com/a%20b.jpg"))
+    }
+
     @Test fun signedCdnAddressesUpTo8192CharactersMayBeRedirectedTo() {
         val base = "https://cdn.example.com/a.jpg?sig="
         val long = base + "x".repeat(8192 - base.length)

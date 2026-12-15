@@ -192,6 +192,26 @@ class NewsSwipeTest {
         assertFalse(slanted.move(6f, 6f)) // 8.49 px, diagonal
     }
 
+    @Test fun theUpPositionCountsToo() {
+        val t = TapSlop(8f)
+        assertTrue(t.move(2f, 2f))
+        assertFalse(t.up(12f, 0f, heldMs = 50L, longPressMs = 400L)) // the last move came only with the up
+        assertTrue(TapSlop(8f).up(3f, 3f, heldMs = 50L, longPressMs = 400L))
+    }
+
+    @Test fun aHoldPastTheLongPressTimeoutIsNoTap() {
+        assertTrue(TapSlop(8f).up(0f, 0f, heldMs = 399L, longPressMs = 400L))
+        assertFalse(TapSlop(8f).up(0f, 0f, heldMs = 400L, longPressMs = 400L))
+        assertFalse(TapSlop(8f).up(0f, 0f, heldMs = 1_000L, longPressMs = 400L))
+    }
+
+    @Test fun aSecondFingerEndsTheTap() {
+        val t = TapSlop(8f)
+        t.secondFinger()
+        assertFalse(t.isTap)
+        assertFalse(t.up(0f, 0f, heldMs = 50L, longPressMs = 400L))
+    }
+
     @Test fun onlyTheListOwnerIsDeclined() {
         assertFalse(homeDragClaimed(HomeDragOwner.LIST))
         for (o in listOf(HomeDragOwner.NEWS, HomeDragOwner.PAGER, HomeDragOwner.HOME_VERTICAL, HomeDragOwner.NONE)) {

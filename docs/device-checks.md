@@ -436,6 +436,10 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Ein Tipp auf eine Meldung öffnet den Artikel im Browser. Zurück im Browser führt wieder auf die Nachrichtenseite an dieselbe Stelle der Liste, auch nach mehreren Minuten Lesen. Ein schneller Doppeltipp öffnet den Artikel nur einmal.
 - [ ] Einen Artikel öffnen und im Browser Home drücken: Seite 1 steht sofort da; man sieht die Nachrichtenseite nicht erst hinausgleiten.
 - [ ] Auf einer Meldung kurz waagerecht nach rechts wischen: es öffnet sich nichts.
+- [ ] Finger eine Sekunde auf einer Meldung liegen lassen, dann nach oben ziehen: die Liste scrollt.
+- [ ] Dasselbe in der Lücke zwischen zwei Meldungen beginnen: Finger eine Sekunde liegen lassen, dann nach oben ziehen: die Liste scrollt.
+- [ ] Finger eine Sekunde auf einer Meldung liegen lassen und loslassen: es öffnet sich nichts. Ein kurzer Tipp öffnet den Artikel, und die Meldung wird dabei kurz hervorgehoben; beim Scrollen blitzen die Meldungen nicht auf.
+- [ ] Mit zwei Fingern gleichzeitig auf eine Meldung tippen: es öffnet sich nichts.
 - [ ] Ebenso auf einem Themen-Knopf und auf der Uhrzeit im Kopf kurz seitlich wischen: das Thema wechselt nicht, es wird nicht neu geladen. Ein normaler Tipp wirkt weiter beim ersten Mal.
 - [ ] Unter `[lokal]` nach einer Meldung suchen, die Ruhr Nachrichten und Hellweger Anzeiger beide bringen (oft dieselbe Schlagzeile): sie steht nur einmal in der Liste.
 - [ ] Viele Artikel von Ruhr Nachrichten und Hellweger Anzeiger liegen hinter einer Bezahlschranke. Ein Tipp darauf öffnet trotzdem die Seite im Browser; was der Browser dann zeigt (Anmeldung oder Abo-Hinweis), kommt von der Zeitung und ist kein Fehler von RootD.

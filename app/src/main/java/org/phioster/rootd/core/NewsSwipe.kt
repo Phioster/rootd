@@ -98,7 +98,8 @@ class ArticleLeave {
 /**
  * Whether a press on the news page is still a tap: only while the finger has stayed within [slop] of where it
  * went down, as Android's views decide. [move] takes the whole offset since the down; once past the slop the
- * press is no tap for the rest of the gesture, even if the finger comes back.
+ * press is no tap for the rest of the gesture, even if the finger comes back. A hold past the long-press
+ * timeout and a second finger end it as well ([up], [secondFinger]).
  */
 class TapSlop(private val slop: Float) {
     var isTap = true
@@ -107,5 +108,20 @@ class TapSlop(private val slop: Float) {
     fun move(dx: Float, dy: Float): Boolean {
         if (isTap && dx * dx + dy * dy > slop * slop) isTap = false
         return isTap
+    }
+
+    /**
+     * The finger lifted at offset ([dx], [dy]) after [heldMs]: a tap only if that position is within the slop
+     * too and the press was shorter than the long-press timeout [longPressMs] (a hold is never a tap).
+     */
+    fun up(dx: Float, dy: Float, heldMs: Long, longPressMs: Long): Boolean {
+        move(dx, dy)
+        if (heldMs >= longPressMs) isTap = false
+        return isTap
+    }
+
+    /** A second finger went down: no tap for the rest of the gesture. */
+    fun secondFinger() {
+        isTap = false
     }
 }

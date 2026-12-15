@@ -191,6 +191,8 @@ fun pictureRedirectUrl(location: String?): String? {
     if (u.length > PICTURE_REDIRECT_MAX_URL || !u.startsWith("https://", ignoreCase = true)) return null
     if (u.any { it.isWhitespace() || it.isISOControl() }) return null
     val host = urlHost(u) ?: return null
+    // OkHttp reads `\` as a path separator and decodes `%` in hosts: such a raw host may be an IP address after all.
+    if ('\\' in host || '%' in host) return null
     return if (numericHost(host)) null else u
 }
 

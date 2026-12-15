@@ -59,6 +59,7 @@ import org.phioster.rootd.core.markerHash
 import org.phioster.rootd.core.markerName
 import org.phioster.rootd.core.parseDenyList
 import org.phioster.rootd.core.pictureRedirectHop
+import org.phioster.rootd.core.pictureRedirectUrl
 import org.phioster.rootd.core.pictureRequestUrl
 
 /**
@@ -324,8 +325,9 @@ class NewsImages(context: Context, private val scope: CoroutineScope, private va
         var response = chain.proceed(chain.request())
         var hops = 0
         while (response.isRedirect) {
+            // The rule on the raw target and again on OkHttp's reading of it (a host it decodes or cuts differently).
             val next = pictureRedirectHop(response.request.url.toString(), response.header("Location"), hops)
-                ?.toHttpUrlOrNull() ?: return response
+                ?.toHttpUrlOrNull()?.takeIf { pictureRedirectUrl(it.toString()) != null } ?: return response
             response.close()
             response = chain.proceed(response.request.newBuilder().url(next).build())
             hops++

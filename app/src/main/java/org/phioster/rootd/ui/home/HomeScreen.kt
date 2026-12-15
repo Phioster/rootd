@@ -411,8 +411,9 @@ fun HomeScreen(
                 // Long press on a free spot (not in the edit mode). In the edit mode a tap there deselects, or
                 // with nothing selected ends the edit mode. Only a real tap: dock tiles, the prompt, the edit
                 // panel and the edit mode's touches on items consume their own presses first, and a page swipe
-                // or a drag consumes its moves, which cancels the tap.
-                .pointerInput(Unit) {
+                // or a drag consumes its moves, which cancels the tap. Not there while the news layer shows: its
+                // long press would do nothing there and, once timed out, take every move from the news list.
+                .then(if (newsControl.composed) Modifier else Modifier.pointerInput(Unit) {
                     detectTapGestures(
                         onLongPress = { if (!overlayOpen && !edit.active && news.shown == 0f) setMenuOpen(true) },
                         onTap = {
@@ -423,7 +424,7 @@ fun HomeScreen(
                             }
                         },
                     )
-                }
+                })
                 // Sideways: the pages (see detectHomeDrags for how the axis is chosen). Up: the drawer rises
                 // with the finger from the first pixel past the touch slop. Down: the notification shade, once
                 // past the threshold. The direction is fixed by the first move.
