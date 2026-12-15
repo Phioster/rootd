@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -51,6 +52,7 @@ import kotlinx.coroutines.delay
 import org.phioster.rootd.LockService
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.DoubleTapAction
+import org.phioster.rootd.core.DoubleTapGate
 import org.phioster.rootd.core.doubleTapAction
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
@@ -415,12 +417,18 @@ fun HomeScreen(
                 // or a drag consumes its moves, which cancels the tap. Idle while the news layer shows: its long
                 // press would do nothing there and, once timed out, take every move from the news list. Keyed, never
                 // left out: the chain keeps its modifiers, so the drag detector below is never replaced mid-pull.
-                // A double tap there (same guards as the long press, and not with the home menu open) locks the
-                // phone (doubleTapAction). With onDoubleTap the detector reports onTap only after the double-tap
-                // timeout, so the edit mode's tap runs from onPress at the release instead: as immediate as before.
+                // A double tap there locks the phone (doubleTapAction) when every guard (no overlay, no home menu, not
+                // the edit mode, no [from dock] panel, news closed) held at its first press and still holds at the
+                // second release (DoubleTapGate: a tap may itself end the edit mode). With onDoubleTap the detector
+                // reports onTap only after the double-tap timeout, so the edit mode's tap runs from onPress at the
+                // release instead: as immediate as before.
                 .pointerInput(newsControl.composed) {
                     if (newsControl.composed) return@pointerInput
                     var longPressed = false
+                    // Generous: a press that may be a second press keeps the first press's guards.
+                    val gate = DoubleTapGate(viewConfiguration.doubleTapTimeoutMillis + 100L)
+                    fun lockGuardsOk() =
+                        !overlayOpen && !latestMenuOpen && !edit.active && dockConfirm == null && news.shown == 0f
                     detectTapGestures(
                         onLongPress = {
                             longPressed = true
@@ -428,9 +436,12 @@ fun HomeScreen(
                         },
                         onPress = {
                             longPressed = false
+                            gate.pressed(SystemClock.uptimeMillis(), lockGuardsOk())
                             // True only for a press that ended as a tap or after a long press (not cancelled by a
                             // swipe or a drag); the long press is excluded by the flag.
-                            if (tryAwaitRelease() && !longPressed) {
+                            val tap = tryAwaitRelease() && !longPressed
+                            gate.released(SystemClock.uptimeMillis(), tap)
+                            if (tap) {
                                 when {
                                     !edit.active || edit.dragging || edit.settling -> Unit
                                     edit.selectedId != null -> edit.selectedId = null
@@ -439,12 +450,15 @@ fun HomeScreen(
                             }
                         },
                         onDoubleTap = {
-                            if (!overlayOpen && !latestMenuOpen && !edit.active && news.shown == 0f) {
+                            if (gate.doubleTap(lockGuardsOk())) {
                                 when (doubleTapAction(doubleTapLocks, LockService.isConnected)) {
                                     DoubleTapAction.NONE -> Unit
-                                    DoubleTapAction.LOCK -> LockService.lock()
+                                    DoubleTapAction.LOCK -> if (!LockService.lock()) say("lock failed")
                                     DoubleTapAction.OPEN_ACCESS_SETTINGS -> runCatching {
-                                        context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                        context.startActivity(
+                                            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
                                     }
                                 }
                             }

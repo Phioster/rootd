@@ -248,7 +248,9 @@ private fun AppName(name: String, modifier: Modifier) {
 }
 
 /**
- * The home grid: how many pages and items it has, and `[reset home layout]`, which asks once ([armed]:
+ * Home: the toggle `double tap locks` (a double tap on free space of a home page locks the phone through RootD
+ * lock, [org.phioster.rootd.core.doubleTapAction]), then the home grid: how many pages and items it has, and
+ * `[reset home layout]`, which asks once ([armed]:
  * `[really reset?]`, the whole layout goes) and then calls [onReset]. Settings stay open afterwards. When the
  * question goes away again (4 s, another touch, the section closing) is up to [SettingsScreen].
  */

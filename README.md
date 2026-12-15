@@ -82,10 +82,13 @@ sonst kommt `not a feed` oder `not reachable`, und das Formular bleibt offen. Ei
 nach rechts auf Seite 1 tut nichts, und RootD lädt keine Feeds und keine Bilder.
 
 **Doppeltipp sperrt:** Ein Doppeltipp auf eine freie Stelle einer Startseite sperrt das Handy und schaltet das
-Display aus; Fingerabdruck und Gesichtserkennung entsperren danach wie gewohnt. Nicht auf Widgets, Kacheln,
-Dock oder Befehlszeile, nicht im Bearbeiten-Modus, nicht bei offenem Menü, Drawer, Einstellungen,
-Claude-Bereich oder auf der Nachrichtenseite. Einmalig nötig: in den Android-Einstellungen unter
-Bedienungshilfen „RootD lock“ einschalten. Der erste Doppeltipp öffnet diese Seite selbst; meldet Android dort
+Display aus; Fingerabdruck und Gesichtserkennung entsperren danach wie gewohnt. Nicht auf Widgets, Kacheln mit
+eigener Funktion (die RAM-Kachel hat keine und zählt wie die freie Fläche), Dock oder Befehlszeile, nicht im
+Bearbeiten-Modus, nicht bei offenem Menü, `[from dock]`-Feld, Drawer, Einstellungen, Claude-Bereich oder auf der
+Nachrichtenseite; galt eine dieser Sperren beim ersten Tipp, sperrt der Doppeltipp nicht. Scheitert das Sperren,
+steht `lock failed` in der Befehlszeile. Einmalig nötig: in den Android-Einstellungen unter
+Bedienungshilfen „RootD lock“ einschalten (Android fragt dabei mit einem eigenen Warnhinweis einmal nach). Der
+erste Doppeltipp öffnet diese Seite selbst; meldet Android dort
 „eingeschränkte Einstellung“, zuerst in den App-Infos von RootD über ⋮ „eingeschränkte Einstellungen
 zulassen“. Abschalten: `:settings`, Bereich `home`, Schalter `DOUBLE TAP LOCKS`. Datenschutz: Der Dienst
 „RootD lock“ wird nur zum Sperren benutzt; er liest nichts vom Bildschirm, bekommt keine Ereignisse und

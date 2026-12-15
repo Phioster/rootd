@@ -513,10 +513,12 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 
 **Doppeltipp sperrt**
 
-- [ ] Erster Doppeltipp auf eine freie Stelle von Seite 1: die Bedienungshilfen von Android öffnen sich, ohne Rückfrage. Dort „RootD lock“ einschalten (meldet Android „eingeschränkte Einstellung“: App-Infos von RootD, ⋮, „eingeschränkte Einstellungen zulassen“, dann noch einmal). Zurück zu RootD.
+- [ ] Erster Doppeltipp auf eine freie Stelle von Seite 1: die Bedienungshilfen von Android öffnen sich, ohne Rückfrage. Dort „RootD lock“ einschalten; Android zeigt dabei einen eigenen Warnhinweis, den man einmal bestätigt (meldet Android „eingeschränkte Einstellung“: App-Infos von RootD, ⋮, „eingeschränkte Einstellungen zulassen“, dann noch einmal). Zurück zu RootD.
 - [ ] Doppeltipp auf eine freie Stelle von Seite 1 und Seite 2: das Display geht aus, das Handy ist gesperrt. Der Fingerabdruck entsperrt danach wie gewohnt (keine PIN erzwungen).
-- [ ] Doppeltipp auf ein Widget, eine Statuskachel, das Dock und die Befehlszeile: es wird nicht gesperrt.
-- [ ] Doppeltipp im Bearbeiten-Modus, bei offenem Homemenü, Drawer, Einstellungen oder Claude-Bereich und auf der Nachrichtenseite: es wird nicht gesperrt.
+- [ ] Doppeltipp auf ein Widget, eine Statuskachel mit eigener Funktion (zum Beispiel Wetter oder Claude), das Dock und die Befehlszeile: es wird nicht gesperrt. Die RAM-Kachel hat keine eigene Funktion und zählt wie die freie Fläche.
+- [ ] Doppeltipp im Bearbeiten-Modus, bei offenem Homemenü, offenem `[from dock]`-Feld, Drawer, Einstellungen oder Claude-Bereich und auf der Nachrichtenseite: es wird nicht gesperrt.
+- [ ] Bearbeiten-Modus, Auswahl aufheben, dann Doppeltipp auf eine freie Stelle: der Bearbeiten-Modus endet, das Handy bleibt an. Ebenso mit Auswahl viermal schnell tippen: die Auswahl geht weg, der Modus endet, das Handy bleibt an.
+- [ ] Nach einem Absturz oder „Beenden erzwingen“ kann der erste Doppeltipp noch einmal die Einstellungsseite öffnen; steht „RootD lock“ dort auf aus, wieder einschalten.
 - [ ] Ein einzelner Tipp und der lange Druck auf eine freie Stelle wirken wie vorher: der lange Druck öffnet das Homemenü, ein Doppeltipp öffnet es nie und wechselt keine Seite. Im Bearbeiten-Modus hebt ein Tipp auf eine freie Stelle die Auswahl sofort auf (keine spürbare Verzögerung).
 - [ ] `:settings`, Bereich `home`, Schalter `DOUBLE TAP LOCKS` aus: ein Doppeltipp tut nichts. Wieder an: er sperrt.
 
