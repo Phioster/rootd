@@ -127,6 +127,9 @@ class ShortcutRepository(
         val apps = launcherApps ?: throw IllegalStateException("no launcher apps")
         if (!apps.hasShortcutHostPermission()) {
             hostState.value = false
+            // Not the home app (any more): the apps' other shortcuts leave the hits at this reload (spec 7.17);
+            // named and tiled ones stay, they are owner entries in the settings.
+            publishedState.value = emptyList()
             Load.NoHost
         } else {
             dirty.set(false) // a change during the query makes the list stale again
