@@ -43,6 +43,11 @@ Projektzeile: genau eine in ihrem Ordner), und sie läuft im Hintergrund – nur
 (ein älteres Skript ohne `bg` heißt für RootD: kein `[stop]`). `agents:false` heißt: `claude agents --json` hat
 nicht geantwortet, ob etwas läuft, ist unbekannt.
 
+Den Titel aus `claude-titel` merkt sich `list` in `~/.cache/rootd/claude-titles` (je Transkript Pfad,
+Änderungszeit, Größe, Titel). Ist das Transkript unverändert (gleiche Zeit und Größe), wird es nicht noch
+einmal gelesen. Die Datei hält nur die Transkripte der letzten Liste, wird über eine Temp-Datei ersetzt und
+darf fehlen oder kaputt sein: dann werden die Titel einfach neu gelesen. Sie liefert nie mehr als einen Titel.
+
 `start` antwortet `{"ok":true,"state":"started"|"running"|"starting"}` oder
 `{"ok":false,"error":"…"}` (`unknown`, `dir`, `usage`, `agents`, `unsaved`, `start`, `copy`, `lock`),
 `new` `{"ok":true,"key":"s:<id>","dir":"<ordner>"}` oder `{"ok":false,"error":"…"}` (`name`, `exists`,

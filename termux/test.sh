@@ -55,7 +55,9 @@ esac
 EOF
 cat > "$T/bin/claude-titel" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
+printf '%s\n' "$1" >> "$HOME/titel.log"
 [ "$2" = "--nur-eigener" ] || exit 0
+[ -e "$HOME/titel-override" ] && case $1 in *00000001-aaaa-0000-0000-000000000001.jsonl) cat "$HOME/titel-override"; exit 0 ;; esac
 case $1 in *00000001-aaaa-0000-0000-000000000001.jsonl) printf 'Title From App' ;;
   *1000000c-bbbb-0000-0000-00000000001c.jsonl) printf 'Own Title C' ;;
   *1000000d-bbbb-0000-0000-00000000001d.jsonl) printf 'Own Title D' ;; esac
@@ -92,8 +94,8 @@ echo '{}' > "$P_ALPHA/$ID1.jsonl"; touch -d @1700000000 "$P_ALPHA/$ID1.jsonl"
 echo '{}' > "$P_PROJ/$ID5.jsonl"; touch -d @1700000100 "$P_PROJ/$ID5.jsonl"
 echo '{}' > "$P_PROJ/$ID4.jsonl"; touch -d @1700000200 "$P_PROJ/$ID4.jsonl"
 echo '{}' > "$P_NAMED/$ID3.jsonl"; touch -d @1700000300 "$P_NAMED/$ID3.jsonl"
-echo '{}' > "$P_BETA/$ID8.jsonl"
-for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB" "$IDN" "$IDR"; do echo '{}' > "$P_ALPHA/$i.jsonl"; done
+echo '{}' > "$P_BETA/$ID8.jsonl"; touch -d @1700000500 "$P_BETA/$ID8.jsonl"
+for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB" "$IDN" "$IDR"; do echo '{}' > "$P_ALPHA/$i.jsonl"; touch -d @1700000600 "$P_ALPHA/$i.jsonl"; done
 {
   printf 'Alpha fallback|%s|%s\n' "$ID1" "$HOME/alpha"
   printf '%s|%s|%s\n' "$HOSTILE" "$ID2" "$HOME"
@@ -119,6 +121,12 @@ printf '[{"sessionId":"%s","id":"00000006","kind":"background","state":"stopped"
 # --- list ---
 L=$(run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" ""); rc=$?
 [ $rc = 0 ] && ok "list exits 0 (non-objects in agents, empty folder argument)" || bad "list exits 0" "rc=$rc"
+# Pinned output (0.4.0 gives these bytes for these inputs; HOME written as @H). Fills the title cache.
+GOLDEN=$(cat <<'GOLDEN_END'
+{"v":1,"agents":true,"items":[{"key":"s:00000001-aaaa-0000-0000-000000000001","kind":"session","id":"00000001-aaaa-0000-0000-000000000001","title":"Alpha fallback","dir":"@H/alpha","last":1700000000,"running":false,"wait":false,"bg":false,"alias":"Title From App"},{"key":"s:00000002-aaaa-0000-0000-000000000002","kind":"session","id":"00000002-aaaa-0000-0000-000000000002","title":"Say \"hi\" \\ back $(touch pwned) `id` 🦊 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","dir":"@H","last":0,"running":false,"wait":false,"bg":false},{"key":"s:0000000b-aaaa-0000-0000-00000000000b","kind":"session","id":"0000000b-aaaa-0000-0000-00000000000b","title":"a|b","dir":"@H/alpha","last":1700000600,"running":true,"wait":true,"bg":false},{"key":"s:00000008-aaaa-0000-0000-000000000008","kind":"session","id":"00000008-aaaa-0000-0000-000000000008","title":"Beta","dir":"@H/beta","last":1700000500,"running":false,"wait":false,"bg":false},{"key":"s:1000000c-bbbb-0000-0000-00000000001c","kind":"session","id":"1000000c-bbbb-0000-0000-00000000001c","title":"Own Title C","dir":"@H/alpha","last":1700000600,"running":false,"wait":false,"bg":false},{"key":"s:1000000d-bbbb-0000-0000-00000000001d","kind":"session","id":"1000000d-bbbb-0000-0000-00000000001d","title":"Live D","dir":"@H/alpha","last":1700000600,"running":true,"wait":false,"bg":true,"alias":"Own Title D"},{"key":"s:00000003-aaaa-0000-0000-000000000003","kind":"session","id":"00000003-aaaa-0000-0000-000000000003","title":"Comma, name","dir":"@H/named","last":1700000300,"running":true,"wait":true,"bg":true,"alias":"Live Name"},{"key":"p:@H/proj","kind":"project","id":"00000004-aaaa-0000-0000-000000000004","title":"proj","dir":"@H/proj","last":1700000200,"running":true,"wait":false,"bg":false},{"key":"p:@H/empty","kind":"project","id":"","title":"empty","dir":"@H/empty","last":0,"running":false,"wait":false,"bg":false}]}
+GOLDEN_END
+)
+[ "${L//"$HOME"/@H}" = "$GOLDEN" ] && ok "list output byte-identical to the pinned document" || bad "list output pinned" "${L//"$HOME"/@H}"
 check "list is v1, agents known" "$L" '.v == 1 and .agents == true and (.items | type) == "array"'
 check "map name beats the transcript title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Alpha fallback" and .key == "s:"+$id and .kind == "session"'
 check "blank map name: the transcript title" "$L" --arg id "$IDN" '.items[] | select(.id == $id) | .title == "Own Title C" and (has("alias") | not)'
@@ -154,6 +162,41 @@ check "alias: live name under a map name" "$L" --arg id "$ID3" '.items[] | selec
 check "alias: transcript title under a map name" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Title From App"'
 check "alias: none where the title is the map name" "$L" --arg id "$ID2" '.items[] | select(.id == $id) | has("alias") | not'
 check "alias: none on project rows" "$L" '[.items[] | select(.kind == "project") | has("alias")] | any | not'
+
+# --- title cache (~/.cache/rootd/claude-titles): unchanged transcripts are not read again ---
+TCF="$HOME/.cache/rootd/claude-titles"
+[ -f "$TCF" ] && [ "$(head -n 1 "$TCF")" = "rootd-titles 1" ] && ok "cache: written after the first list" || bad "cache: written" "$(cat "$TCF" 2>/dev/null)"
+[ "$(($(wc -l < "$TCF") - 1))" = 6 ] && ok "cache: one line per saved transcript of the map" || bad "cache: lines" "$(cat "$TCF")"
+ls "$HOME/.cache/rootd" | grep -q '\.' && bad "cache: no temp file left" "$(ls -a "$HOME/.cache/rootd")" || ok "cache: no temp file left"
+: > "$HOME/titel.log"; L2=$(run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" "")
+[ ! -s "$HOME/titel.log" ] && ok "cache hit: no transcript read again" || bad "cache hit: no transcript read" "$(cat "$HOME/titel.log")"
+[ "$L2" = "$L" ] && ok "cache hit: same bytes" || bad "cache hit: same bytes" "$L2"
+printf 'Renamed Title' > "$HOME/titel-override"
+L2=$(run list); check "cache hit: same mtime and size, cached title kept" "$L2" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Title From App"'
+: > "$HOME/titel.log"; touch -d @1700000001 "$P_ALPHA/$ID1.jsonl"; L2=$(run list)
+check "changed mtime: title read again" "$L2" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Renamed Title" and .last == 1700000001'
+[ "$(cat "$HOME/titel.log")" = "$P_ALPHA/$ID1.jsonl" ] && ok "changed mtime: only that transcript read" || bad "changed mtime: only that one read" "$(cat "$HOME/titel.log")"
+echo '{"x":1}' >> "$P_ALPHA/$ID1.jsonl"; touch -d @1700000001 "$P_ALPHA/$ID1.jsonl"; printf 'Grown' > "$HOME/titel-override"
+L2=$(run list); check "changed size, same mtime: title read again" "$L2" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Grown"'
+rm "$HOME/titel-override"; printf '{}\n' > "$P_ALPHA/$ID1.jsonl"; touch -d @1700000000 "$P_ALPHA/$ID1.jsonl"
+# corrupt caches: ignored (titles read again), the list unchanged, the cache rewritten
+for c in garbage header-only wrong-head forged-key binary; do
+  case $c in
+    garbage) printf 'rootd-titles 1\nno tabs here\n\t\t\t\n/x\tnotanumber\t1\tT\n' > "$TCF" ;;
+    header-only) printf 'rootd-titles 1' > "$TCF" ;;
+    wrong-head) printf 'rootd-titles 0\n%s\t1700000000\t3\tEvil\n' "$P_ALPHA/$ID1.jsonl" > "$TCF" ;;
+    forged-key) printf 'rootd-titles 1\n%s\t1\t3\tEvil\n' "$P_ALPHA/$ID1.jsonl" > "$TCF" ;;
+    binary) head -c 3000 /dev/urandom > "$TCF"; printf '\0\0\n' >> "$TCF" ;;
+  esac
+  : > "$HOME/titel.log"; L2=$(run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" ""); rc=$?
+  [ $rc = 0 ] && [ "${L2//"$HOME"/@H}" = "$GOLDEN" ] && ok "corrupt cache ($c): ignored, same bytes" || bad "corrupt cache ($c): ignored" "rc=$rc ${L2//"$HOME"/@H}"
+  [ -s "$HOME/titel.log" ] && ok "corrupt cache ($c): transcripts read" || bad "corrupt cache ($c): transcripts read"
+  [ "$(head -n 1 "$TCF")" = "rootd-titles 1" ] && [ "$(($(wc -l < "$TCF") - 1))" = 6 ] && ok "corrupt cache ($c): rewritten" || bad "corrupt cache ($c): rewritten" "$(head -c 300 "$TCF" | od -c | head -3)"
+done
+mv "$HOME/.cache" "$T/cache.bak"; printf 'x' > "$HOME/.cache"
+L2=$(run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" ""); rc=$?
+[ $rc = 0 ] && [ "${L2//"$HOME"/@H}" = "$GOLDEN" ] && ok "cache not writable: same bytes" || bad "cache not writable" "rc=$rc"
+rm "$HOME/.cache"; mv "$T/cache.bak" "$HOME/.cache"
 
 # A live name of only whitespace keeps the title; a project with several active sessions in its folder
 # runs if any does and waits if any waits (not only the first match).

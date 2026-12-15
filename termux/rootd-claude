@@ -32,8 +32,10 @@ mtime() { stat -c %Y "$1" 2>/dev/null || echo 0; }
 # Saved transcript of a session id (any project folder), as ~/.shortcuts/claude finds it.
 transcript() { local f; for f in "$PROJECTS"/*/"$1.jsonl"; do [ -f "$f" ] && { printf '%s' "$f"; return 0; }; done; return 1; }
 # Newest transcript in a folder's project directory.
-newest() { local f best="" bt=-1 t; for f in "$PROJECTS/$(slug "$1")"/*.jsonl; do
-  [ -f "$f" ] || continue; t=$(mtime "$f"); [ "$t" -gt "$bt" ] && { bt=$t; best=$f; }; done
+# One stat for all of them, in glob order (on equal mtimes the first wins, as before).
+newest() { local f best="" bt=-1 t fs=(); for f in "$PROJECTS/$(slug "$1")"/*.jsonl; do [ -f "$f" ] && fs+=("$f"); done
+  [ ${#fs[@]} -gt 0 ] && while IFS=$'\t' read -r -d '' t f; do [[ $t =~ ^[0-9]+$ ]] && [ "$t" -gt "$bt" ] && { bt=$t; best=$f; }
+  done < <(stat --printf '%Y\t%n\0' -- "${fs[@]}" 2>/dev/null)
   [ -n "$best" ] && printf '%s' "$best"; }
 # `claude agents --json [--all]` reduced to its objects. Prints [] and fails if claude cannot tell.
 # Every claude call runs without fd 9 (the session lock): nothing claude leaves running may hold it.
@@ -41,6 +43,30 @@ agents() { local a; a=$(exec 9>&-; "$CLAUDE" agents --json "$@" 2>/dev/null </de
   && a=$(jq -c 'if type == "array" then map(objects) else error end' <<<"$a" 2>/dev/null) \
   && { printf '%s' "$a"; return 0; }; printf '[]'; return 1; }
 title_of() { local f t=""; f=$(transcript "$1") && t=$("$TITLE" "$f" --nur-eigener 2>/dev/null); printf '%s' "${t:-$2}"; }
+
+# Title cache for `list` (the transcript title is read from the end of files that can be hundreds of MB, one
+# claude-titel process each). One line per transcript: path TAB mtime TAB size TAB title, under a version line.
+# Only a title string is ever taken from it, and only for the same path with the same mtime and size; malformed
+# lines are skipped, a missing or broken file just means reading the transcripts. Written atomically (temp + mv),
+# at most TC_MAX lines (the transcripts of this list), and only when something changed.
+TITLE_CACHE=${ROOTD_TITLE_CACHE:-$HOME/.cache/rootd/claude-titles}
+TC_HEAD="rootd-titles 1"; TC_MAX=500
+declare -A TC_KEY=() TC_TITLE=()
+cache_load() { local line n=0 re=$'^(/[^\t]*)\t([0-9]+)\t([0-9]+)\t([^\t]*)$'
+  [ -f "$TITLE_CACHE" ] || return 0
+  { IFS= read -r -n 64 line && [ "$line" = "$TC_HEAD" ] || return 0
+    while [ $n -lt $TC_MAX ] && IFS= read -r -n 4096 line; do n=$((n + 1))
+      [[ $line =~ $re ]] && [ ${#BASH_REMATCH[2]} -le 15 ] && [ ${#BASH_REMATCH[3]} -le 15 ] \
+        && [ ${#BASH_REMATCH[4]} -le 2000 ] || continue
+      TC_KEY[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]} ${BASH_REMATCH[3]}"; TC_TITLE[${BASH_REMATCH[1]}]=${BASH_REMATCH[4]}
+    done; } < "$TITLE_CACHE" 2>/dev/null; }
+# cache_save <path>...: the given paths' current entries; quietly does nothing if it cannot write.
+cache_save() { local p tmp dir=${TITLE_CACHE%/*}
+  mkdir -p -- "$dir" 2>/dev/null || return 0
+  tmp=$(mktemp "$TITLE_CACHE.XXXXXX" 2>/dev/null) || return 0
+  { printf '%s\n' "$TC_HEAD"; for p in "$@"; do [ -n "${TC_KEY[$p]+x}" ] || continue
+      printf '%s\t%s\t%s\n' "$p" "${TC_KEY[$p]/ /$'\t'}" "${TC_TITLE[$p]}"; done; } > "$tmp" 2>/dev/null \
+    && mv -f -- "$tmp" "$TITLE_CACHE" 2>/dev/null || rm -f -- "$tmp"; }
 nonblank() { [[ $1 =~ [^[:space:]] ]]; }
 abs_dir() { [ -n "$1" ] && (cd -- "$1" 2>/dev/null && pwd); }
 claude_env() { env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" "$@" 9>&-; }
@@ -79,20 +105,39 @@ active_entry() { jq -c --arg id "$R_ID" --arg dir "$R_DIR" --arg kind "$R_KIND" 
   'map(select((.sessionId == $id and $id != "") or ($kind == "project" and .cwd == $dir))) | first // empty' <<<"$1"; }
 
 cmd_list() {
-  local items="" a known=true d n f id seen=() s
+  local a known=true d n f id seen=() s p t k i dirty=0 re=$'^[0-9]+\t[0-9]+$'
+  local rm=() ri=() rd=() rf=() paths=() args=()
+  local -A st=() own=()
   a=$(agents) || { known=false; echo "rootd-claude: claude agents --json failed; running unknown" >&2; }
-  row() { local t f last=0
-    seen+=("$3"); t=$(title_of "$2" ""); f=$(transcript "$2") && last=$(mtime "$f")
-    items+=$(jq -cn --arg id "$2" --arg t "$t" --arg d "$3" --argjson l "$last" --arg m "$1" \
-      '{key:("s:"+$id),kind:"session",id:$id,title:$m,dir:$d,last:$l,map:$m,own:$t}')$'\n'; }
+  # Map lines first, then one stat for all their transcripts, then their titles (cached), then one jq.
+  row() { local f T_F=""; seen+=("$3"); rm+=("$1"); ri+=("$2"); rd+=("$3")
+    for f in "$PROJECTS"/*/"$2.jsonl"; do [ -f "$f" ] && { T_F=$f; break; }; done
+    rf+=("$T_F"); [ -n "$T_F" ] && [ -z "${st[$T_F]+x}" ] && { st[$T_F]=""; paths+=("$T_F"); }; }
   each_line row
+  if [ ${#paths[@]} -gt 0 ]; then
+    while IFS=$'\t' read -r -d '' n s p; do st[$p]="$n $s"; done \
+      < <(stat --printf '%Y\t%s\t%n\0' -- "${paths[@]}" 2>/dev/null)
+    cache_load
+    for p in "${paths[@]}"; do
+      if [ -n "${st[$p]}" ] && [ "${TC_KEY[$p]-}" = "${st[$p]}" ]; then own[$p]=${TC_TITLE[$p]}; continue; fi
+      t=$("$TITLE" "$p" --nur-eigener 2>/dev/null); k=$?; own[$p]=$t
+      if [ $k = 0 ] && [ -n "${st[$p]}" ] && [[ $p != *[$'\t\n']* && $t != *[$'\t\n']* ]] && [ ${#t} -le 2000 ] && [ ${#p} -le 1000 ]; then
+        TC_KEY[$p]=${st[$p]}; TC_TITLE[$p]=$t; dirty=1
+      fi
+    done
+    # Also rewritten when it holds entries of transcripts no longer listed (bounded to this list's ones).
+    [ "$dirty" = 1 ] || [ ${#TC_KEY[@]} != ${#paths[@]} ] && cache_save "${paths[@]}"
+  fi
+  for i in "${!rm[@]}"; do f=${rf[$i]}; n=0; t=""
+    [ -n "$f" ] && { t=${own[$f]}; n=${st[$f]%% *}; [[ $n =~ ^[0-9]+$ ]] || n=0; }
+    args+=(s "${ri[$i]}" "$t" "${rd[$i]}" "$n" "${rm[$i]}")
+  done
   for d in "$@"; do
     d=$(abs_dir "$d") || continue
     for s in "${seen[@]}"; do [ "${s%/}" = "$d" ] && continue 2; done
     id=""; n=0; f=$(newest "$d") && { id=$(basename -- "$f" .jsonl); n=$(mtime "$f"); }
     seen+=("$d")
-    items+=$(jq -cn --arg id "$id" --arg t "$(basename -- "$d")" --arg d "$d" --argjson l "$n" \
-      '{key:("p:"+$d),kind:"project",id:$id,title:$t,dir:$d,last:$l}')$'\n'
+    args+=(p "$id" "$(basename -- "$d")" "$d" "$n" "")
   done
   # The active entries of an item: by session id, or every one whose cwd is a project's folder. `running`:
   # any is active; `wait`: any waits for the owner (state/status "blocked"); `bg`: exactly one is active and it
@@ -100,7 +145,11 @@ cmd_list() {
   # unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
   # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
   # shown, the live name first, else the transcript's title (so a filter still finds it by that name).
-  printf '%s' "$items" | jq -cs --argjson a "$a" --argjson k "$known" '{v:1,agents:$k,items:map(. as $i
+  # Items as positional arguments, six per item: s id own dir last map | p id title dir last "".
+  jq -cn --argjson a "$a" --argjson k "$known" '[$ARGS.positional | range(0; length; 6) as $n | .[$n:$n + 6]
+    | if .[0] == "s" then {key:("s:"+.[1]),kind:"session",id:.[1],title:.[5],dir:.[3],last:(.[4] | tonumber),map:.[5],own:.[2]}
+      else {key:("p:"+.[3]),kind:"project",id:.[1],title:.[2],dir:.[3],last:(.[4] | tonumber)} end]
+    | {v:1,agents:$k,items:map(. as $i
     | [$a[] | select(if $i.kind == "session" then .sessionId == $i.id else .cwd == $i.dir end)] as $es
     | . + {running: ($es | length > 0), wait: any($es[]; .state == "blocked" or .status == "blocked"),
            bg: (($es | length) == 1 and $es[0].kind == "background")}
@@ -113,7 +162,7 @@ cmd_list() {
         | .title = $t
         | ([$live, $o] | map(select(test("\\S") and . != $t)) | first) as $al
         | if $al != null then . + {alias: $al} else . end
-      end)}'
+      end)}' --args -- "${args[@]}"
 }
 
 # The session lock (I4): one lock file per session (s: and p: of one session share it, a fresh start of a
