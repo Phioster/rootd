@@ -182,7 +182,8 @@ fun SettingsScreen(
                     TerminalButton("close", onClose)
                 }
             }
-            items(SettingsSection.values().toList(), key = { it.name }) { section ->
+            // `news` is listed once its section is built (plan 4, task 6).
+            items(SettingsSection.values().filter { it != SettingsSection.NEWS }, key = { it.name }) { section ->
                 val isOpen = open == section
                 Column {
                     AccordionRow(

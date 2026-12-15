@@ -71,31 +71,34 @@ fun encodeSettings(s: RootdSettings): String = JSONObject().apply {
 
 /**
  * The stored news sources: a default takes name, topic and address from the current table and only its switch
- * from storage; a custom one needs a name, a topic and an `http`/`https` address. Defaults missing from the
- * stored list (new in this version) are appended; custom ones the owner removed stay removed.
+ * from storage; a custom one needs `custom: true`, a name and topic that survive [cleanSourceLabels] and an
+ * `http`/`https` address; at most [MAX_CUSTOM_FEEDS] of them, the rest is ignored. Other entries and repeated
+ * ids are dropped. Defaults missing from the stored list (new in this version) are appended; custom ones the
+ * owner removed stay removed.
  */
 private fun decodeNewsSources(arr: JSONArray): List<NewsSource> {
     val defaults = DEFAULT_NEWS_SOURCES.associateBy { it.id }
     val out = LinkedHashMap<String, NewsSource>()
+    var customs = 0
     for (i in 0 until arr.length()) {
         val o = arr.opt(i) as? JSONObject ?: continue
         val src = runCatching {
-            val id = (o.opt("id") as? String)?.takeIf { it.isNotBlank() } ?: return@runCatching null
+            val id = (o.opt("id") as? String)?.takeIf { it.isNotBlank() && it.length <= 100 } ?: return@runCatching null
+            if (id in out) return@runCatching null
             val enabled = o.opt("enabled") as? Boolean ?: true
             val default = defaults[id]
             when {
                 default != null -> default.copy(enabled = enabled)
-                o.opt("custom") != true -> null
+                o.opt("custom") != true || customs >= MAX_CUSTOM_FEEDS -> null
                 else -> {
-                    val name = (o.opt("name") as? String)?.trim()?.takeIf { it.isNotEmpty() }
-                    val topic = (o.opt("topic") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    val labels = cleanSourceLabels(o.opt("name") as? String ?: "", o.opt("topic") as? String ?: "")
                     val url = safeNewsUrl(o.opt("url") as? String)
-                    if (name == null || topic == null || url == null) null
-                    else NewsSource(id, name, topic, url, enabled, custom = true)
+                    if (labels == null || url == null) null
+                    else NewsSource(id, labels.first, labels.second, url, enabled, custom = true).also { customs++ }
                 }
             }
         }.getOrNull() ?: continue
-        if (src.id !in out) out[src.id] = src
+        out[src.id] = src
     }
     for (d in DEFAULT_NEWS_SOURCES) if (d.id !in out) out[d.id] = d
     return out.values.toList()

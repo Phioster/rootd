@@ -184,7 +184,7 @@ class SettingsTest {
     }
 
     @Test fun newsRoundTripWithDisabledDefaultAndCustomSource() {
-        val custom = newSource("Mein Blog", "zeug", "https://blog.example/feed", DEFAULT_NEWS_SOURCES)!!
+        val custom = (newSource("Mein Blog", "zeug", "https://blog.example/feed", DEFAULT_NEWS_SOURCES) as NewSourceResult.Added).source
         val sources = DEFAULT_NEWS_SOURCES.map { if (it.id == "spiegel") it.copy(enabled = false) else it } + custom
         val s = RootdSettings(newsEnabled = false, newsSources = sources, newsTopic = "tech")
         assertEquals(s, decodeSettings(encodeSettings(s)))
@@ -192,7 +192,7 @@ class SettingsTest {
 
     @Test fun newsMissingDefaultIsAppendedRemovedCustomStaysRemoved() {
         val keep = DEFAULT_NEWS_SOURCES.filter { it.id != "gamestar" }.map { if (it.id == "heise") it.copy(enabled = false) else it }
-        val custom = newSource("Mein Blog", "zeug", "https://blog.example/feed", DEFAULT_NEWS_SOURCES)!!
+        val custom = (newSource("Mein Blog", "zeug", "https://blog.example/feed", DEFAULT_NEWS_SOURCES) as NewSourceResult.Added).source
         val stored = encodeSettings(RootdSettings(newsSources = keep + custom))
         val s = decodeSettings(stored)
         assertEquals(keep.map { it.id } + custom.id + "gamestar", s.newsSources.map { it.id })
@@ -213,5 +213,30 @@ class SettingsTest {
             assertEquals(v, DEFAULT_NEWS_SOURCES, s.newsSources)
             assertEquals(true, s.newsEnabled); assertEquals("all", s.newsTopic)
         }
+    }
+
+    @Test fun newsDuplicateIdsAndNamelessCustomsAreDropped() {
+        val stored = """{"newsSources":[
+            {"id":"c1","custom":true,"name":"Eins","topic":"zeug","url":"https://eins.example/feed","enabled":false},
+            {"id":"c1","custom":true,"name":"Doppelt","topic":"zeug","url":"https://zwei.example/feed"},
+            {"id":"c2","custom":true,"name":" \n ","topic":"zeug","url":"https://drei.example/feed"},
+            {"id":"c3","custom":true,"topic":"zeug","url":"https://vier.example/feed"},
+            {"id":"c4","custom":true,"name":"Bunt\u0007\nName","topic":"Mein Thema","url":"https://fuenf.example/feed"},
+            {"id":"heise","enabled":false},{"id":"heise","enabled":true},
+            {"id":"weg","name":"Alt","topic":"tech","url":"https://alt.example/feed"}
+        ]}"""
+        val s = decodeSettings(stored)
+        val customs = s.newsSources.filter { it.custom }
+        assertEquals(listOf("c1", "c4"), customs.map { it.id })
+        assertEquals(NewsSource("c1", "Eins", "zeug", "https://eins.example/feed", enabled = false, custom = true), customs[0])
+        assertEquals("Bunt Name" to "mein-thema", customs[1].name to customs[1].topic)
+        assertEquals(false, s.newsSources.first { it.id == "heise" }.enabled)
+        assertEquals(21 + 2, s.newsSources.size)
+    }
+
+    @Test fun newsAtMostFortyCustomFeedsAreRead() {
+        val customs = (1..45).map { NewsSource("c$it", "n$it", "x", "https://f$it.example/feed", custom = true) }
+        val s = decodeSettings(encodeSettings(RootdSettings(newsSources = DEFAULT_NEWS_SOURCES + customs)))
+        assertEquals((1..40).map { "c$it" }, s.newsSources.filter { it.custom }.map { it.id })
     }
 }
