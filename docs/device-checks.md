@@ -566,6 +566,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 
 **Verknüpfungen der Apps in der Befehlszeile**
 - [ ] `ma` zeigt Apps zuerst, darunter Chats mit `whatsapp chat` rechts (klein, blass); rechts neben jeder App steht `app`. Sonst sieht die Trefferliste aus wie in 0.4.1 (`▸` vor dem obersten Treffer).
+- [ ] `engel` (eine Person, die in WhatsApp, Nachrichten, Kontakte und Telefon vorkommt): oben steht der WhatsApp-Chat (`whatsapp chat`, Enter öffnet ihn), darunter die Kontaktzeile (`call`), dann `messages chat`; keine App steht zweimal da.
 - [ ] Ein Tipp auf einen Chat öffnet genau diesen Chat.
 - [ ] `pla` + Enter öffnet weiter den Play Store, auch wenn später ein Ziel `fahrplan` heißt.
 - [ ] Ein Wort, das zufällig einen Chat-Namen trifft (aber keine App), öffnet mit Enter diesen Chat statt der Websuche. Für die Websuche dann `:web <wort>`. Bitte sagen, ob das im Alltag stört.

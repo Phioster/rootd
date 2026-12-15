@@ -80,13 +80,14 @@ class HitsTest {
         val apps = listOf(app("Mame"))
         assertEquals(listOf("Mame"), titles(promptHits("mm", apps, emptySet(), emptyList(), listOf(pub("Mama")), emptyList())))
     }
-    @Test fun groupCOrderTierThenKindThenTitleThenKey() {
+    @Test fun groupCOrderTierThenRoleThenTitleThenKey() {
         val t = Target(TargetKind.SHORTCUT, name = "", label = "Ma owner", pkg = "com.x", shortcutId = "o", source = "x")
         val ps = listOf(pub("Ma pub b", id = "2"), pub("Ma pub a", id = "1"), pub("Ma pub a", id = "0"), pub("a ma contains", id = "3"))
         val cs = listOf(contact("Ma contact", "1"))
         val h1 = promptHits("ma", emptyList(), emptySet(), listOf(t), ps, cs, max = 20)
-        assertEquals(listOf("Ma owner", "Ma pub a", "Ma pub a", "Ma pub b", "Ma contact", "a ma contains"), titles(h1))
-        assertEquals(listOf("s:com.whatsapp/0", "s:com.whatsapp/1"), h1.filterIsInstance<ShortcutHit>().take(2).map { it.key })
+        // Ruling 2026-12-15: one row per app for one person-name (the two "Ma pub a" collapse to the lower key).
+        assertEquals(listOf("Ma owner", "Ma pub a", "Ma pub b", "Ma contact", "a ma contains"), titles(h1))
+        assertEquals(listOf("s:com.whatsapp/0", "s:com.whatsapp/2"), h1.filterIsInstance<ShortcutHit>().take(2).map { it.key })
         val h2 = promptHits("ma", emptyList(), emptySet(), listOf(t), ps.reversed(), cs, max = 20)
         assertEquals(h1, h2)
     }

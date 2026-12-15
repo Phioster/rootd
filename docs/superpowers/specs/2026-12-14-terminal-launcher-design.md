@@ -584,6 +584,12 @@ Wort darin beginnt damit, 2 enthält es, 3 die Buchstaben kommen in dieser Reihe
 3. **Gruppe C – alles andere,** nur Stufen 0 bis 2 (keine Buchstabenfolge): selbst benannte Ziele, die nur
    auf Stufe 2 oder nur über ihren ursprünglichen Namen passen; die übrigen Verknüpfungen der Apps; Kontakte
    (nur Stufe 0 und 1). Sortiert nach Stufe, dann in dieser Reihenfolge der Arten, dann Name.
+   **Entscheidung 2026-12-15 nach Gerätetest** (`engel` zeigte vier Zeilen von Nachrichten, Kontakte und Telefon,
+   aber nicht den WhatsApp-Chat): Bei gleicher Stufe zählt, was die Zeile tut, nicht der Paketname: zuerst
+   selbst eingetragene Ziele, dann Chats der Messenger in fester Reihenfolge (WhatsApp, WhatsApp Business,
+   Telegram, Signal, Discord, Teams, Messenger), dann die Zeile `call …` des Kontakts, dann SMS-Chats
+   (Nachrichten), dann alles andere (Kontakte-App, Telefon-App …). Für denselben Namen (Emoji-Varianten
+   wie ❤ und ❤️ gelten als gleich) zeigt jede App höchstens eine Zeile, ein Chat vor ihren anderen Einträgen.
 
 Folgen, die so gewollt sind: Kein fremder Chat und kein Kontakt steht je vor einer App. Ohne Ziele und
 Kontakte ist die Liste Zeichen für Zeichen die heutige. Ein selbst benanntes Ziel schlägt eine App nur, wenn

@@ -25,10 +25,14 @@ data class Published(val pkg: String, val id: String, val label: String, val sou
         Target(kind = TargetKind.SHORTCUT, label = label, pkg = pkg, shortcutId = id, source = source, word = word, added = added)
 }
 
-private val CHAT_APPS = setOf(
+/** Messenger apps in the order their chats rank among equal matches (ruling 2026-12-15): WhatsApp first. */
+private val MESSENGERS = listOf(
     "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web",
-    "org.thoughtcrime.securesms", "com.google.android.apps.messaging", "com.discord", "com.microsoft.teams", "com.facebook.orca",
+    "org.thoughtcrime.securesms", "com.discord", "com.microsoft.teams", "com.facebook.orca",
 )
+/** SMS apps: their chats come after the contact's call row. */
+private val SMS_APPS = setOf("com.google.android.apps.messaging", "com.android.messaging", "com.samsung.android.messaging")
+private val CHAT_APPS = MESSENGERS.toSet() + SMS_APPS
 private val ID_WORDS = listOf("playlist", "album", "artist", "search")
 
 fun shortcutWord(pkg: String, id: String, categories: Set<String>, manifest: Boolean, cached: Boolean): String {
@@ -129,6 +133,33 @@ private class Cand(val tier: Int, val kind: Int, val title: String, val key: Str
 
 private val candOrder = compareBy<Cand>({ it.tier }, { it.kind }, { it.title }, { it.key })
 
+/**
+ * What a group C row does, for equal matches (ruling 2026-12-15 after the device test): owner entries, then chats
+ * of messenger apps in [MESSENGERS] order, the contact's call row, SMS chats, everything else. Lower first.
+ */
+private fun roleOf(hit: Hit): Int = when (hit) {
+    is TargetHit -> 0
+    is ShortcutHit -> {
+        val p = hit.shortcut
+        val m = MESSENGERS.indexOf(p.pkg)
+        when {
+            m >= 0 && p.word == "chat" -> 10 + m
+            p.pkg in SMS_APPS -> 200
+            else -> 300
+        }
+    }
+    is CallHit -> 100
+    else -> 300
+}
+
+/** A shortcut's chat beats the same app's other entry for the same person ("phone chat" over "phone"). */
+private fun chatFirst(hit: Hit): Int = if (hit is ShortcutHit && hit.shortcut.word == "chat") 0 else 1
+
+/** The label as two apps write the same person: emoji variation selectors and joiners do not count. */
+internal fun personKey(labelLc: String): String = labelLc.filterNot { it == '\uFE0F' || it == '\uFE0E' || it == '\u200D' }
+
+private val personOrder = compareBy<Cand>({ it.tier }, { roleOf(it.hit) }, { personKey(it.title) }, { chatFirst(it.hit) }, { it.title }, { it.key })
+
 private fun low(s: String) = s.lowercase(Locale.ROOT)
 
 /** Apps, owner entries, published shortcuts and contacts in the order of spec 7.17 (A: named first, B: apps, C: the rest). */
@@ -181,8 +212,14 @@ fun promptHits(
         val tier = matchTier(ct.nameLc, q)?.takeIf { it <= 1 } ?: continue
         c.add(Cand(tier, 2, ct.nameLc, "c:${ct.name}/${number.number}", CallHit(ct, number, direct = false)))
     }
-    c.sortWith(candOrder)
-    c.forEach { out.add(it.hit) }
+    c.sortWith(personOrder)
+    // One person-name gets at most one row per app: four rows are not spent on one app's entries for one person.
+    val perPersonApp = HashSet<String>()
+    for (cand in c) {
+        val sc = cand.hit as? ShortcutHit
+        if (sc != null && !perPersonApp.add(sc.shortcut.pkg + "\u0000" + personKey(cand.title))) continue
+        out.add(cand.hit)
+    }
     return out.take(max)
 }
 
