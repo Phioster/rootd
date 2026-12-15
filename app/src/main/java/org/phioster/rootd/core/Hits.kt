@@ -1,0 +1,209 @@
+package org.phioster.rootd.core
+
+import java.util.Locale
+
+// Prompt hits (spec 7.17): apps mixed with owner entries, published shortcuts and contacts. Pure. Labels of other
+// apps and the address book are hostile input: they are cleaned here before they get anywhere near a hit.
+
+const val MAX_SHORTCUTS_PER_APP = 40
+const val MAX_SHORTCUTS = 600
+const val MAX_CONTACT_ROWS = 3000
+const val MAX_CONTACTS = 2000
+const val SHORTCUT_STALE_MS = 10 * 60 * 1000L
+
+data class RawShortcut(
+    val pkg: String, val id: String, val shortLabel: String?, val longLabel: String?,
+    val categories: Set<String>, val manifest: Boolean, val cached: Boolean, val enabled: Boolean,
+)
+
+/** A shortcut an app publishes, already cleaned and capped. */
+data class Published(val pkg: String, val id: String, val label: String, val source: String, val word: String) {
+    val targetId: String get() = "s:$pkg/$id"
+
+    fun asTarget(added: Boolean = false): Target =
+        Target(kind = TargetKind.SHORTCUT, label = label, pkg = pkg, shortcutId = id, source = source, word = word, added = added)
+}
+
+private val CHAT_APPS = setOf(
+    "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web",
+    "org.thoughtcrime.securesms", "com.google.android.apps.messaging",
+)
+private val ID_WORDS = listOf("playlist", "album", "artist", "search")
+
+fun shortcutWord(pkg: String, id: String, categories: Set<String>, manifest: Boolean, cached: Boolean): String {
+    if (cached || categories.any { it.contains("conversation", ignoreCase = true) }) return "chat"
+    if (pkg in CHAT_APPS && !manifest) return "chat"
+    val lowId = id.lowercase(Locale.ROOT)
+    return ID_WORDS.firstOrNull { lowId.contains(it) } ?: ""
+}
+
+/** Cleaned, capped (40 per app, 600 in all) and deduplicated; unusable entries are dropped silently. */
+fun publishedFrom(raw: List<RawShortcut>, appLabels: Map<String, String>): List<Published> {
+    val out = ArrayList<Published>()
+    val perApp = HashMap<String, Int>()
+    val sources = HashMap<String, String>()
+    val seen = HashSet<String>()
+    for (r in raw) {
+        if (out.size >= MAX_SHORTCUTS) break
+        if (!r.enabled || !validPackage(r.pkg)) continue
+        if (r.id.isBlank() || r.id.length > MAX_SHORTCUT_ID) continue
+        if ((perApp[r.pkg] ?: 0) >= MAX_SHORTCUTS_PER_APP) continue
+        val label = cleanLabel(r.shortLabel).ifEmpty { cleanLabel(r.longLabel) }
+        if (label.isEmpty()) continue
+        if (!seen.add(r.pkg + "/" + r.id)) continue
+        perApp[r.pkg] = (perApp[r.pkg] ?: 0) + 1
+        val source = sources.getOrPut(r.pkg) { sourceLabel(appLabels[r.pkg], r.pkg) }
+        out.add(Published(r.pkg, r.id, label, source, shortcutWord(r.pkg, r.id, r.categories, r.manifest, r.cached)))
+    }
+    return out
+}
+
+data class ContactRow(val contactId: Long, val name: String?, val number: String?, val type: Int, val superPrimary: Boolean)
+data class PhoneNumber(val number: String, val type: String)
+data class Contact(val name: String, val numbers: List<PhoneNumber>)
+
+private fun numberType(t: Int) = when (t) { 2 -> "mobile"; 1 -> "home"; 3 -> "work"; else -> "other" }
+private fun numberKey(n: String) = n.filter { it != ' ' && it != '-' && it != '/' && it != '(' && it != ')' && it != '[' && it != ']' }
+
+/** One contact per id, best number first (super-primary, then mobile, then row order); at most 3000 rows read, 2000 contacts kept. */
+fun contactsFrom(rows: List<ContactRow>): List<Contact> {
+    class Acc(val name: String) { val nums = ArrayList<Triple<Int, Int, PhoneNumber>>() }
+    val byId = LinkedHashMap<Long, Acc>()
+    var order = 0
+    for (row in rows.asSequence().take(MAX_CONTACT_ROWS)) {
+        val name = cleanLabel(row.name)
+        val number = cleanLabel(row.number, 40)
+        if (name.isEmpty() || number.isEmpty()) continue
+        val type = numberType(row.type)
+        val rank = if (row.superPrimary) 0 else if (type == "mobile") 1 else 2
+        val acc = byId[row.contactId] ?: Acc(name).also { byId[row.contactId] = it }
+        acc.nums.add(Triple(rank, order++, PhoneNumber(number, type)))
+    }
+    return byId.values.take(MAX_CONTACTS).map { acc ->
+        val sorted = acc.nums.sortedWith(compareBy({ it.first }, { it.second }))
+        val seen = HashSet<String>()
+        Contact(acc.name, sorted.map { it.third }.filter { seen.add(numberKey(it.number)) })
+    }
+}
+
+sealed interface Hit { val title: String; val tag: String; val key: String }
+data class AppHit(val app: AppEntry) : Hit {
+    override val title get() = app.displayName
+    override val tag get() = "app"
+    override val key get() = app.key
+}
+data class TargetHit(val target: Target) : Hit {
+    override val title get() = target.shown
+    override val tag get() = targetTag(target)
+    override val key get() = target.id
+}
+data class ShortcutHit(val shortcut: Published) : Hit {
+    override val title get() = shortcut.label
+    override val tag get() = targetTag(shortcut.asTarget())
+    override val key get() = shortcut.targetId
+}
+data class CallHit(val contact: Contact, val number: PhoneNumber, val direct: Boolean) : Hit {
+    override val title get() = contact.name
+    override val tag get() = if (direct) number.type else "call"
+    override val key get() = "c:${contact.name}/${number.number}"
+}
+
+private class Cand(val tier: Int, val kind: Int, val title: String, val key: String, val hit: Hit)
+
+private val candOrder = compareBy<Cand>({ it.tier }, { it.kind }, { it.title }, { it.key })
+
+private fun low(s: String) = s.lowercase(Locale.ROOT)
+
+/** Apps, owner entries, published shortcuts and contacts in the order of spec 7.17 (A: named first, B: apps, C: the rest). */
+fun promptHits(
+    query: String, apps: List<AppEntry>, hidden: Set<String>, targets: List<Target>,
+    published: List<Published>, contacts: List<Contact>, max: Int = 4,
+): List<Hit> {
+    val q = low(query.trim())
+    if (q.isEmpty() || max <= 0) return emptyList()
+    val out = ArrayList<Hit>()
+
+    // A: owner entries whose own name starts with, or has a word starting with, the query.
+    val inA = HashSet<String>()
+    val a = ArrayList<Cand>()
+    for (t in targets) {
+        if (t.name.isEmpty()) continue
+        val nameLc = low(t.name)
+        val tier = matchTier(nameLc, q)
+        if (tier != null && tier <= 1) { inA.add(t.id); a.add(Cand(tier, 0, nameLc, t.id, TargetHit(t))) }
+    }
+    a.sortWith(candOrder)
+    a.forEach { out.add(it.hit) }
+
+    // B: apps, exactly as before.
+    rankApps(q, apps, hidden).forEach { out.add(AppHit(it)) }
+
+    // C: the rest, tiers 0 to 2 (contacts 0 and 1).
+    val c = ArrayList<Cand>()
+    val ownerIds = HashSet<String>()
+    for (t in targets) {
+        ownerIds.add(t.id)
+        if (t.id in inA) continue
+        val n = if (t.name.isEmpty()) null else matchTier(low(t.name), q)
+        val l = matchTier(low(t.label), q)
+        val tier = listOfNotNull(n, l).filter { it <= 2 }.minOrNull() ?: continue
+        c.add(Cand(tier, 0, low(t.shown), t.id, TargetHit(t)))
+    }
+    if (published.isNotEmpty()) {
+        val known = HashSet<String>(); val visible = HashSet<String>()
+        for (app in apps) { known.add(app.packageName); if (app.key !in hidden) visible.add(app.packageName) }
+        for (p in published) {
+            if (p.targetId in ownerIds) continue
+            if (p.pkg in known && p.pkg !in visible) continue
+            val tier = matchTier(low(p.label), q)?.takeIf { it <= 2 } ?: continue
+            c.add(Cand(tier, 1, low(p.label), p.targetId, ShortcutHit(p)))
+        }
+    }
+    for (ct in contacts) {
+        val number = ct.numbers.firstOrNull() ?: continue
+        val tier = matchTier(low(ct.name), q)?.takeIf { it <= 1 } ?: continue
+        c.add(Cand(tier, 2, low(ct.name), "c:${ct.name}/${number.number}", CallHit(ct, number, direct = false)))
+    }
+    c.sortWith(candOrder)
+    c.forEach { out.add(it.hit) }
+    return out.take(max)
+}
+
+/** `:call <name>`: contacts by prefix or word start, one hit per number, best number first, dialled directly. */
+fun callHits(arg: String, contacts: List<Contact>, max: Int = 4): List<CallHit> {
+    val q = low(arg.trim())
+    if (q.isEmpty() || max <= 0) return emptyList()
+    val found = ArrayList<Cand>()
+    for (ct in contacts) {
+        val tier = matchTier(low(ct.name), q)?.takeIf { it <= 1 } ?: continue
+        found.add(Cand(tier, 0, low(ct.name), ct.name, CallHit(ct, ct.numbers.firstOrNull() ?: continue, direct = true)))
+    }
+    found.sortWith(candOrder)
+    val out = ArrayList<CallHit>()
+    for (f in found) {
+        val ct = (f.hit as CallHit).contact
+        for (n in ct.numbers) { if (out.size >= max) return out; out.add(CallHit(ct, n, direct = true)) }
+    }
+    return out
+}
+
+/** The read of published shortcuts: only when none was done yet, the apps say it is stale or it is 10 minutes old; never during the crash pause. */
+fun shouldLoadShortcuts(loadedAtMs: Long, nowMs: Long, dirty: Boolean, loading: Boolean, paused: Boolean): Boolean {
+    if (paused || loading) return false
+    if (loadedAtMs <= 0L) return true
+    if (dirty || nowMs < loadedAtMs) return true
+    return nowMs - loadedAtMs >= SHORTCUT_STALE_MS
+}
+
+enum class OpenResult { OK, GONE, APP_MISSING, NOT_HOME, NO_ACCESS, NO_APP, LOCKED, FAILED }
+
+fun openLine(result: OpenResult, name: String): String? = when (result) {
+    OpenResult.OK -> null
+    OpenResult.GONE -> "gone: $name"
+    OpenResult.APP_MISSING -> "app missing: $name"
+    OpenResult.NOT_HOME -> "set rootd as home app first"
+    OpenResult.NO_ACCESS -> "no access: $name"
+    OpenResult.NO_APP -> "nothing opens this: $name"
+    OpenResult.LOCKED -> "unlock first"
+    OpenResult.FAILED -> "could not open: $name"
+}

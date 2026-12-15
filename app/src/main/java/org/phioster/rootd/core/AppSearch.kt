@@ -12,7 +12,7 @@ data class AppEntry(val label: String, val packageName: String, val activityName
 private val wordSeparators = charArrayOf(' ', '-', '_', '.')
 
 /** 0 = Präfix, 1 = Wortanfang, 2 = enthält, 3 = Buchstabenfolge, null = kein Treffer. */
-private fun matchTier(name: String, q: String): Int? {
+internal fun matchTier(name: String, q: String): Int? {
     if (name.startsWith(q)) return 0
     var i = name.indexOf(q)
     while (i > 0) {
