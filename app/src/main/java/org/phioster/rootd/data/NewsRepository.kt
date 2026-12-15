@@ -8,7 +8,6 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
@@ -48,6 +47,7 @@ import org.phioster.rootd.core.FeedStatus
 import org.phioster.rootd.core.NEWS_CACHE_MAX_BYTES
 import org.phioster.rootd.core.NewsCache
 import org.phioster.rootd.core.NewsItem
+import org.phioster.rootd.core.NewsRefreshGate
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.SourceFetch
 import org.phioster.rootd.core.SourceLogo
@@ -126,10 +126,10 @@ class NewsRepository(
     private var cache = EMPTY
     /** The enabled sources' keys ([sourceKey]) at the last [sourcesChanged], or [knownAtLoad]; one outside is new. */
     private var enabledBefore: Set<String> = emptySet()
-    private val running = AtomicBoolean(false)
+    /** One refresh at a time; a request from [sourcesChanged] during a run is queued and runs after it. */
+    private val gate = NewsRefreshGate()
     /** The refresh that runs now, for [sourcesChanged] to cancel when the page is switched off. */
     @Volatile private var refreshJob: Job? = null
-    private val refreshAfterRun = AtomicBoolean(false)
     /** Page shows still deciding whether a refresh is due; `loading` stays true meanwhile. */
     private val deciding = AtomicInteger(0)
 
@@ -147,18 +147,18 @@ class NewsRepository(
         if (safeStart) return
         deciding.incrementAndGet()
         updateLoading()
-        scope.launch(Dispatchers.Default) {
-            try {
-                guarded("page show") {
-                    loadDone.await()
-                    val due = cacheLock.withLock { shouldRefreshNews(cache.attemptMs, System.currentTimeMillis()) }
-                    // A due refresh takes the gate (and `loading`) before this decision ends.
-                    if (due) launchRefresh(force = false)
-                }
-            } finally {
-                deciding.decrementAndGet()
-                updateLoading()
+        val job = scope.launch(Dispatchers.Default) {
+            guarded("page show") {
+                loadDone.await()
+                val due = cacheLock.withLock { shouldRefreshNews(cache.attemptMs, System.currentTimeMillis()) }
+                // A due refresh takes the gate (and `loading`) before this decision ends.
+                if (due) launchRefresh(force = false)
             }
+        }
+        // On every completion, also of a job cancelled before its body ran (a `finally` would not run then).
+        job.invokeOnCompletion {
+            deciding.decrementAndGet()
+            runCatching { updateLoading() }
         }
     }
 
@@ -176,7 +176,7 @@ class NewsRepository(
     fun sourcesChanged() {
         state
         if (!settings().newsEnabled) {
-            refreshAfterRun.set(false)
+            gate.dropQueued()
             refreshJob?.cancel()
         }
         scope.launch(Dispatchers.Default) {
@@ -193,7 +193,7 @@ class NewsRepository(
                 }
                 publish()
                 if (isNew) {
-                    refreshAfterRun.set(true)
+                    gate.queue()
                     launchRefresh(force = true)
                 }
             }
@@ -256,14 +256,13 @@ class NewsRepository(
         val s = settings()
         // Nothing to ask (news off, no enabled source): no request, no attempt, no `loading`.
         if (newsFetchPlan(s.newsEnabled, s.newsSources, EMPTY).isEmpty()) {
-            refreshAfterRun.set(false)
+            gate.dropQueued()
             return
         }
-        // While one runs, a request from sourcesChanged is kept in refreshAfterRun and runs after it.
-        if (!running.compareAndSet(false, true)) return
-        refreshAfterRun.set(false)
+        // While one runs, a request from sourcesChanged stays queued in the gate and runs after it.
+        if (!gate.tryStart()) return
         mutable.update { it.copy(loading = true) }
-        refreshJob = scope.launch(Dispatchers.IO) {
+        val job = scope.launch(Dispatchers.IO) {
             try {
                 loadDone.await()
                 runRefresh(force)
@@ -271,14 +270,17 @@ class NewsRepository(
                 throw e
             } catch (t: Throwable) {
                 Log.w(TAG, "news refresh failed", t)
-            } finally {
-                running.set(false)
+            }
+        }
+        refreshJob = job
+        // The one place the gate opens: on every completion, also of a job cancelled before its body ran.
+        job.invokeOnCompletion {
+            try {
+                val again = gate.finish()
                 updateLoading()
-                try {
-                    if (refreshAfterRun.getAndSet(false)) launchRefresh(force = true)
-                } catch (t: Throwable) {
-                    Log.w(TAG, "follow-up refresh failed", t)
-                }
+                if (again) launchRefresh(force = true)
+            } catch (t: Throwable) {
+                Log.w(TAG, "refresh end failed", t)
             }
         }
     }
@@ -443,7 +445,7 @@ class NewsRepository(
 
     /** `loading` = the first read is not done, a page show is deciding, or a refresh runs. */
     private fun updateLoading() {
-        mutable.update { it.copy(loading = !loadDone.isCompleted || deciding.get() > 0 || running.get()) }
+        mutable.update { it.copy(loading = !loadDone.isCompleted || deciding.get() > 0 || gate.running) }
     }
 
     /** A file over the size limit, or one that decodes to nothing, is deleted so it cannot fail at every start. */

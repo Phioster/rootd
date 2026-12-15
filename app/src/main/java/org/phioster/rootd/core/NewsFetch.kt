@@ -282,3 +282,33 @@ fun encodeNewsCacheWithin(cache: NewsCache, maxBytes: Int): String {
     }
     return text
 }
+
+/**
+ * The repository's refresh gate: at most one refresh runs; a request while one runs ([queue]) is kept once and
+ * started after it. [finish] must be called exactly once per successful [tryStart], on every way the run ends
+ * (also a job cancelled before its body ran), and tells whether the queued request is due now.
+ */
+class NewsRefreshGate {
+    private var isRunning = false
+    private var queued = false
+
+    val running: Boolean @Synchronized get() = isRunning
+
+    /** True when this caller may run; a queued request is taken along by the run that starts. */
+    @Synchronized fun tryStart(): Boolean {
+        if (isRunning) return false
+        isRunning = true
+        queued = false
+        return true
+    }
+
+    @Synchronized fun queue() { queued = true }
+
+    @Synchronized fun dropQueued() { queued = false }
+
+    /** The run ended: the gate opens; true when a request came in meanwhile (asked once). */
+    @Synchronized fun finish(): Boolean {
+        isRunning = false
+        return queued.also { queued = false }
+    }
+}

@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -106,7 +107,7 @@ private const val RESET_ARMED_MS = 4_000L
  * row scrolls to the top. Back closes settings at once, whatever is open (spec 7.13).
  *
  * `[really reset?]` goes back to `[reset home layout]` after [RESET_ARMED_MS], when its section closes, and
- * on any touch in settings that is not on that button.
+ * on any touch in settings that is not on that button; `news`'s `[tap again to reset]` the same way (3 s).
  */
 @Composable
 fun SettingsScreen(
@@ -135,9 +136,13 @@ fun SettingsScreen(
         }
     }
     LaunchedEffect(open) { if (open != SettingsSection.HOME) armed = false }
-    // Where this screen and the reset button are, for telling a touch on that button from any other.
+    // `[tap again to reset]` of `news`: when it was armed (0 = not); its 3 s run out in NewsSection.
+    var newsArmedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(open) { if (open != SettingsSection.NEWS) newsArmedAt = 0L }
+    // Where this screen and the reset buttons are, for telling a touch on such a button from any other.
     val screenAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val resetAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val newsResetAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     val listState = rememberLazyListState()
     LaunchedEffect(open) {
@@ -153,10 +158,12 @@ fun SettingsScreen(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val screen = screenAt[0]
-                    val reset = resetAt[0]?.takeIf { it.isAttached }
-                    val onReset = screen != null && reset != null &&
-                        screen.localBoundingBoxOf(reset).contains(down.position)
-                    if (!onReset) armed = false
+                    fun on(button: LayoutCoordinates?): Boolean {
+                        val b = button?.takeIf { it.isAttached } ?: return false
+                        return screen != null && screen.localBoundingBoxOf(b).contains(down.position)
+                    }
+                    if (!on(resetAt[0])) armed = false
+                    if (!on(newsResetAt[0])) newsArmedAt = 0L
                 }
             }
             .background(Term.Background)
@@ -230,7 +237,13 @@ fun SettingsScreen(
                                     buttonModifier = Modifier.onGloballyPositioned { resetAt[0] = it },
                                 )
                                 SettingsSection.CLAUDE -> ClaudeSection(settings, onChange)
-                                SettingsSection.NEWS -> NewsSection(settings, onChange)
+                                SettingsSection.NEWS -> NewsSection(
+                                    settings = settings,
+                                    onChange = onChange,
+                                    resetArmedAt = newsArmedAt,
+                                    onResetArmedAt = { newsArmedAt = it },
+                                    resetModifier = Modifier.onGloballyPositioned { newsResetAt[0] = it },
+                                )
                                 SettingsSection.SYSTEM -> SystemSection(homeRole, version)
                             }
                         }

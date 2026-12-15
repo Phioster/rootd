@@ -26,12 +26,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.FEED_CHECKING_LINE
@@ -74,6 +75,8 @@ import org.phioster.rootd.ui.term.TerminalToggle
 import org.phioster.rootd.ui.theme.Term
 
 private val NewsRowHeight = 48.dp
+/** The keyboard height has not changed for this long: it has settled. */
+private const val KEYBOARD_SETTLE_MS = 120L
 
 /**
  * The settings section `news` (spec 7.15): the switch `news page`, the sources under dim topic lines (each
@@ -83,7 +86,13 @@ private val NewsRowHeight = 48.dp
  * and fetches nothing; `[add]`'s check is the only request this section makes itself.
  */
 @Composable
-internal fun NewsSection(settings: RootdSettings, onChange: SettingsChange) {
+internal fun NewsSection(
+    settings: RootdSettings,
+    onChange: SettingsChange,
+    resetArmedAt: Long,
+    onResetArmedAt: (Long) -> Unit,
+    resetModifier: Modifier,
+) {
     val app = LocalContext.current.applicationContext as RootdApp
     fun change(edit: (RootdSettings) -> RootdSettings) {
         onChange(edit)
@@ -124,27 +133,27 @@ internal fun NewsSection(settings: RootdSettings, onChange: SettingsChange) {
     }
 
     if (newsResetAvailable(settings.newsSources)) {
-        var armedAt by remember { mutableLongStateOf(0L) }
-        LaunchedEffect(armedAt) {
-            if (armedAt > 0L) {
+        // A touch anywhere else in settings disarms it too (SettingsScreen).
+        LaunchedEffect(resetArmedAt) {
+            if (resetArmedAt > 0L) {
                 delay(NEWS_RESET_ARMED_MS)
-                armedAt = 0L
+                onResetArmedAt(0L)
             }
         }
-        val armed = armedAt > 0L
+        val armed = resetArmedAt > 0L
         TerminalButton(
             newsResetLabel(armed),
             {
                 val now = System.currentTimeMillis()
-                when (newsResetPress(armedAt, now)) {
-                    NewsResetPress.ARM -> armedAt = now
+                when (newsResetPress(resetArmedAt, now)) {
+                    NewsResetPress.ARM -> onResetArmedAt(now)
                     NewsResetPress.RESET -> {
-                        armedAt = 0L
+                        onResetArmedAt(0L)
                         change { it.resetNewsSources() }
                     }
                 }
             },
-            Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = NewsRowHeight),
+            Modifier.padding(top = 8.dp).then(resetModifier).fillMaxWidth().heightIn(min = NewsRowHeight),
             accent = if (armed) Term.Danger else Term.Ink,
         )
     }
@@ -207,11 +216,14 @@ private fun FeedForm(settings: RootdSettings, onAdd: (NewsSource) -> Unit, onClo
     var address by remember { mutableStateOf("") }
     var line by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
+    // Set by `[cancel]`/Back: a check answering afterwards adds nothing.
+    val closed = remember { booleanArrayOf(false) }
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
 
     fun close() {
+        closed[0] = true
         keyboard?.hide()
         focus.clearFocus()
         onClose()
@@ -233,6 +245,7 @@ private fun FeedForm(settings: RootdSettings, onAdd: (NewsSource) -> Unit, onClo
                     } finally {
                         checking = false
                     }
+                    if (closed[0]) return@launch
                     val problem = feedCheckLine(result)
                     if (problem != null) {
                         line = problem
@@ -241,6 +254,8 @@ private fun FeedForm(settings: RootdSettings, onAdd: (NewsSource) -> Unit, onClo
                     // Decided again against the list as it is now (it may have changed during the check).
                     when (val again = feedFormPress(name, topic, address, current.newsSources, checking = false)) {
                         is FeedFormPress.Check -> {
+                            if (closed[0]) return@launch
+                            closed[0] = true
                             onAdd(again.source)
                             onClose()
                         }
@@ -337,18 +352,21 @@ private fun FeedForm(settings: RootdSettings, onAdd: (NewsSource) -> Unit, onClo
 }
 
 /**
- * Keeps a field above the keyboard: while it has the focus it is brought into view again whenever the
- * keyboard's height changes (the settings list is padded by it), so the field is never hidden behind it.
+ * Keeps a field above the keyboard: while it has the focus it is brought into view once each time the
+ * keyboard's height has settled (the settings list is padded by it), so the field is never hidden behind it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun KeptInView(content: @Composable () -> Unit) {
     val view = remember { BringIntoViewRequester() }
     var focused by remember { mutableStateOf(false) }
-    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
-    LaunchedEffect(focused, imeBottom) {
-        if (focused) {
-            withFrameNanos { } // laid out with the new padding by then
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(focused) {
+        if (!focused) return@LaunchedEffect
+        // Once per settled keyboard height: every animation frame restarts the wait, only the last one acts.
+        snapshotFlow { ime.getBottom(density) }.collectLatest {
+            delay(KEYBOARD_SETTLE_MS)
             view.bringIntoView()
         }
     }

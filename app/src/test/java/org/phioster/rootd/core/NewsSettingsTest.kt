@@ -155,6 +155,13 @@ class NewsSettingsTest {
         assertEquals("custom-kamen-blog", source.id)
     }
 
+    @Test fun theTopicAllIsTaken() {
+        val taken = FeedFormPress.Refused("topic all is taken")
+        assertEquals(taken, feedFormPress("A", "all", "https://a.example.org/feed", DEFAULT_NEWS_SOURCES, checking = false))
+        assertEquals(taken, feedFormPress("A", " ALL ", "https://a.example.org/feed", DEFAULT_NEWS_SOURCES, checking = false))
+        assertTrue(feedFormPress("A", "allerlei", "https://a.example.org/feed", DEFAULT_NEWS_SOURCES, checking = false) is FeedFormPress.Check)
+    }
+
     @Test fun aSecondTapWhileCheckingDoesNothing() {
         assertEquals(
             FeedFormPress.Ignore,
