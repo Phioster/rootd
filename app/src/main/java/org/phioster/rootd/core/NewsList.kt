@@ -57,7 +57,8 @@ fun newsListModel(
     nowMs: Long,
     zoneOffsetMs: Long,
 ): NewsListModel {
-    val header = if (!loaded) "loading…" else newsHeader(loading, offline, fetchedMs, zoneOffsetMs)
+    // Never empty: before any state `loading…`, loaded but never fetched (and not offline) `pull to load`.
+    val header = if (!loaded) "loading…" else newsHeader(loading, offline, fetchedMs, zoneOffsetMs).ifEmpty { "pull to load" }
     val anyEnabled = sources.any { it.enabled }
     val rows = if (anyEnabled && loaded) newsShown(items, topic, sources, nowMs) else emptyList()
     val empty = when {

@@ -24,10 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -97,13 +97,17 @@ fun NewsPage(
     val topics = remember(sources) { newsTopics(sources) }
     val selected = newsSelectedTopic(topic, sources)
     val listState = rememberLazyListState()
-    // A new topic starts at its top; the first composition (coming back from the browser) keeps the place.
-    var shownTopic by remember { mutableStateOf(selected) }
-    LaunchedEffect(selected) {
-        if (selected != shownTopic) {
-            shownTopic = selected
-            listState.scrollToItem(0)
-        }
+    // With stable keys the list keeps its first visible row in place when rows come in above it, also at the very
+    // top. So: a list at its very top before new rows stays at the top (the newest headline shows); a scrolled
+    // one keeps its place; a new topic starts at its top. Checked after the composition, before the list measures
+    // the new rows; the first composition (back from the browser) keeps the place.
+    val seen = remember { SeenList(model.keys.firstOrNull(), selected) }
+    val firstKey = model.keys.firstOrNull()
+    SideEffect {
+        val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        if (selected != seen.topic || (firstKey != seen.firstKey && atTop)) listState.requestScrollToItem(0)
+        seen.topic = selected
+        seen.firstKey = firstKey
     }
     val pullPx = with(LocalDensity.current) { PullDistance.toPx() }
     val refresh by rememberUpdatedState(onRefresh)
@@ -129,7 +133,7 @@ fun NewsPage(
                 .fillMaxWidth()
                 .weight(1f)
                 .nestedScroll(pull)
-                .graphicsLayer { translationY = pull.pull.coerceAtMost(pullPx) / 2f },
+                .graphicsLayer { translationY = pull.pull / 2f },
             contentPadding = PaddingValues(bottom = bottomInset),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -155,13 +159,19 @@ fun NewsPage(
     }
 }
 
-/** One topic: `[name]`, the chosen one outlined in the accent; 48 dp tall to touch, the panel inside it. */
+/** What the list last showed: its first row's key and the topic; not state, nothing redraws from it. */
+private class SeenList(var firstKey: String?, var topic: String)
+
+/** One topic: `[name]`, only the chosen one outlined in the accent; at least 48 dp to touch, the panel inside. */
 @Composable
 private fun TopicChip(topic: String, selected: Boolean, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             Modifier
-                .border(1.dp, if (selected) Term.Ink else Term.InkFaint, RectangleShape)
+                .then(if (selected) Modifier.border(1.dp, Term.Ink, RectangleShape) else Modifier)
                 .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
@@ -194,7 +204,8 @@ private class PullToRefresh(private val thresholdPx: Float, private val onRefres
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
-        pull += available.y
+        // Capped at the threshold: past it nothing more happens, and the list moves no further.
+        pull = (pull + available.y).coerceAtMost(thresholdPx)
         if (!fired && pull >= thresholdPx) {
             fired = true
             onRefresh()

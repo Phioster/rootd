@@ -34,6 +34,8 @@ class NewsListTest {
         assertEquals("loading…", model(loading = true).header)
         assertEquals("offline", model(fetchedMs = 0L, offline = true).header)
         assertEquals("loading…", model(loaded = false, fetchedMs = 0L).header)
+        // Never empty: loaded, never fetched, not offline (a safe start, or before the first refresh).
+        assertEquals("pull to load", model(fetchedMs = 0L).header)
     }
 
     @Test fun nothingCachedYetIsLoading() {

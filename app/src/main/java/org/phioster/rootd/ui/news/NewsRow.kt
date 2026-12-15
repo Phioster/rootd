@@ -1,7 +1,6 @@
 package org.phioster.rootd.ui.news
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +34,7 @@ private val RowPadding = 12.dp
 
 /**
  * One headline (spec 7.15, variant B): source and [age] on one dim line, the title in up to 3 lines, in a
- * [Term.Panel] panel. [kind] decides where a picture goes: [NewsRowKind.HERO] full width above the text,
+ * [Term.Panel] panel without a border (mockup B). [kind] decides where a picture goes: [NewsRowKind.HERO] full width above the text,
  * [NewsRowKind.THUMB] square on the right (the age then follows the source), [NewsRowKind.TEXT] none (the age
  * on the right). [image] is the picture slot (item, hero); it is only called for the first two kinds.
  */
@@ -51,7 +50,6 @@ internal fun NewsRow(
     Column(
         modifier
             .fillMaxWidth()
-            .border(1.dp, Term.InkFaint, RectangleShape)
             .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
             .clickable(onClick = onOpen),
     ) {

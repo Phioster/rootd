@@ -120,6 +120,7 @@ fun WidgetCell(
     paused: Boolean,
     onLongPress: () -> Unit,
     onRemove: () -> Unit,
+    hiddenFromAccessibility: Boolean = false,
 ) {
     if (paused) {
         WidgetPlaceholder("widget paused", onRemove)
@@ -144,6 +145,12 @@ fun WidgetCell(
                 f.editMode = editMode
                 f.onLongPress = { latestLongPress() }
                 f.reportSize(widthDp, heightDp)
+                // Covered by the news page: TalkBack must not find the widget's views behind it.
+                f.importantForAccessibility = if (hiddenFromAccessibility) {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                } else {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                }
             },
         )
     }

@@ -80,4 +80,49 @@ class NewsSwipeTest {
         assertEquals(true, settleNews(0.5f, 0f, 100f, wasOpen = true))
         assertEquals(false, settleNews(0.5f, 0f, 100f, wasOpen = false))
     }
+
+    private fun owner(
+        axis: DragAxis,
+        dx: Float = 20f,
+        enabled: Boolean = true,
+        page: Int = 0,
+        fraction: Float = 0f,
+        edit: Boolean = false,
+        newsBlocked: Boolean = false,
+        pagingBlocked: Boolean = false,
+        shown: Float = 0f,
+    ) = homeDragOwner(axis, dx, enabled, page, fraction, edit, newsBlocked, pagingBlocked, shown)
+
+    @Test fun closedLayerKeepsTheOldOwners() {
+        // Exactly 0.3.0: sideways is the pager's unless an overlay blocks it; up/down is the home screen's.
+        assertEquals(HomeDragOwner.PAGER, owner(DragAxis.Horizontal, dx = -20f))
+        assertEquals(HomeDragOwner.PAGER, owner(DragAxis.Horizontal, page = 2))
+        assertEquals(HomeDragOwner.PAGER, owner(DragAxis.Horizontal, enabled = false))
+        assertEquals(HomeDragOwner.PAGER, owner(DragAxis.Horizontal, edit = true))
+        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, dx = -20f, pagingBlocked = true))
+        assertEquals(HomeDragOwner.HOME_VERTICAL, owner(DragAxis.Vertical))
+        assertEquals(HomeDragOwner.HOME_VERTICAL, owner(DragAxis.Vertical, edit = true, newsBlocked = true, pagingBlocked = true))
+    }
+
+    @Test fun rightwardPullOnPageOneIsTheNewsLayers() {
+        assertEquals(HomeDragOwner.NEWS, owner(DragAxis.Horizontal))
+        // The home menu is open: no news, and the pager keeps 0.3.0's answer (the menu is not a paging block).
+        assertEquals(HomeDragOwner.PAGER, owner(DragAxis.Horizontal, newsBlocked = true))
+        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, newsBlocked = true, pagingBlocked = true))
+    }
+
+    @Test fun shownLayerOwnsSidewaysAndLeavesUpDownToTheList() {
+        assertEquals(HomeDragOwner.NEWS, owner(DragAxis.Horizontal, dx = -20f, shown = 1f))
+        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, dx = 20f, shown = 1f))
+        assertEquals(HomeDragOwner.NONE, owner(DragAxis.Horizontal, dx = -20f, shown = 1f, newsBlocked = true))
+        assertEquals(HomeDragOwner.LIST, owner(DragAxis.Vertical, shown = 1f))
+        assertEquals(HomeDragOwner.LIST, owner(DragAxis.Vertical, shown = 0.1f))
+    }
+
+    @Test fun onlyTheListOwnerIsDeclined() {
+        assertFalse(homeDragClaimed(HomeDragOwner.LIST))
+        for (o in listOf(HomeDragOwner.NEWS, HomeDragOwner.PAGER, HomeDragOwner.HOME_VERTICAL, HomeDragOwner.NONE)) {
+            assertTrue(homeDragClaimed(o))
+        }
+    }
 }

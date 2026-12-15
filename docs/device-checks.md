@@ -401,10 +401,10 @@ Raster füllt die Höhe:
 
 ### Task 3
 
-- [ ] Mit Netz in der Befehlszeile `:news` eingeben: nach höchstens etwa 25 s steht dort kurz `news: N items` mit einer Zahl über 0 (bei allen 21 Quellen eher mehrere Hundert).
-- [ ] Gleich danach noch einmal `:news`: wieder `news: N items`, die Zahl ist ungefähr gleich (die meisten Feeds antworten jetzt nur „nicht geändert“; ob es schneller geht, hängt vom Netz ab).
-- [ ] Flugmodus an, `:news`: nach kurzer Zeit wieder `news: N items` mit ungefähr derselben Zahl wie vorher (aus dem gespeicherten Stand); RootD läuft normal weiter, kein Fehlerdialog.
-- [ ] Flugmodus an lassen, RootD per „Beenden erzwingen“ beenden, Home, `:news`: wieder ungefähr dieselbe Zahl (der Stand kommt aus `news.json`). Danach Flugmodus aus.
+- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Mit Netz in der Befehlszeile `:news` eingeben: nach höchstens etwa 25 s steht dort kurz `news: N items` mit einer Zahl über 0 (bei allen 21 Quellen eher mehrere Hundert).
+- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Gleich danach noch einmal `:news`: wieder `news: N items`, die Zahl ist ungefähr gleich (die meisten Feeds antworten jetzt nur „nicht geändert“; ob es schneller geht, hängt vom Netz ab).
+- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Flugmodus an, `:news`: nach kurzer Zeit wieder `news: N items` mit ungefähr derselben Zahl wie vorher (aus dem gespeicherten Stand); RootD läuft normal weiter, kein Fehlerdialog.
+- (ersetzt durch Task 4, `:news` öffnet jetzt die Seite) Flugmodus an lassen, RootD per „Beenden erzwingen“ beenden, Home, `:news`: wieder ungefähr dieselbe Zahl (der Stand kommt aus `news.json`). Danach Flugmodus aus.
 - Die 15-Minuten-Regel (Seite zeigen lädt nur, wenn der letzte Versuch 15 Minuten alt ist), die Anzeige `offline` und das Wiedereinschalten einer Quelle lassen sich erst prüfen, wenn es die Seite und die Einstellungen gibt; das prüfen die Punkte der späteren Tasks.
 
 ### Task 4
@@ -416,6 +416,7 @@ Seite öffnen und schließen
 - [ ] Auf der Nachrichtenseite nach links wischen (auch mitten auf der Liste): sie schließt sich mit dem Finger, Seite 1 kommt zurück.
 - [ ] Zurück auf der Nachrichtenseite: Seite 1. Home auf der Nachrichtenseite: Seite 1, Befehlszeile leer.
 - [ ] `:news` auf Seite 1 und auf Seite 2: die Nachrichtenseite öffnet sich; Zurück landet danach auf Seite 1 (auch wenn vorher Seite 2 offen war).
+- [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg (nicht plötzlich).
 - [ ] Auf der Nachrichtenseite: kein Dock, keine Karte „als Startbildschirm“; die Befehlszeile steht an ihrem Platz. Die Liste endet über der Befehlszeile, die letzte Meldung ist ganz lesbar.
 - [ ] Befehlszeile auf der Nachrichtenseite antippen: die Tastatur geht auf, die Zeile steht über der Tastatur, App-Suche findet Apps und startet sie; `:settings` öffnet die Einstellungen, Zurück führt wieder auf die Nachrichtenseite. Die Tastatur geht nie von selbst auf.
 - [ ] `:c` auf der Nachrichtenseite: der Claude-Bereich erscheint über der Seite, direkt über der Befehlszeile; Zurück schließt ihn, die Nachrichtenseite ist noch da.
@@ -427,8 +428,12 @@ Liste
 - [ ] Kopf: `> news`, rechts `updated HH:MM` mit der Uhrzeit des letzten Stands; Tipp darauf: `loading…`, danach neue Uhrzeit.
 - [ ] Themenzeile `[all] [lokal] [polizei] …`: bricht in eine zweite Zeile um, scrollt nicht seitlich. Tipp auf `[tech]`: nur Tech-Meldungen, `[tech]` ist umrandet hervorgehoben. RootD neu starten („Beenden erzwingen“, Home), Seite öffnen: `[tech]` ist noch gewählt.
 - [ ] Meldungen: Quelle links und Alter rechts in einer gedimmten Zeile, Schlagzeile höchstens 3 Zeilen, 8 dp Abstand, gleiche Seitenränder wie die Statuskacheln. Noch keine Bilder (kommen in Task 5).
+- [ ] 20-mal mit schrägem Daumen scrollen, langsam und schnell: die Liste folgt jedes Mal.
+- [ ] Nach dem Herunterziehen steht die neueste Meldung oben (die Liste war vorher ganz oben). Weiter unten gescrollt und über den Kopf neu laden: die Liste bleibt an ihrer Stelle.
+- [ ] Liste etwas gescrollt, dann ein anderes Thema antippen: das Thema wechselt beim ersten Tipp, die Liste beginnt oben.
 - [ ] Am Listenanfang deutlich nach unten ziehen: die Liste geht ein Stück mit, der Kopf zeigt `loading…`, dann eine neue Uhrzeit. Kein Kreis-Symbol. Einmal ziehen löst nur ein Laden aus.
-- [ ] Tipp auf eine Meldung: der Browser öffnet den Artikel. Zurück im Browser: wieder die Nachrichtenseite, dieselbe Stelle in der Liste.
+- [ ] Tipp auf eine Meldung: der Browser öffnet den Artikel. Zurück im Browser: wieder die Nachrichtenseite, dieselbe Stelle in der Liste. Ein schneller Doppeltipp öffnet den Artikel nur einmal.
+- [ ] Auf der Nachrichtenseite eine App über die Befehlszeile starten, dann Home: Seite 1, nicht die Nachrichtenseite. Ebenso Bildschirm aus und wieder an: Seite 1.
 - [ ] Ohne Browser (nur wenn leicht möglich, sonst überspringen): Tipp auf eine Meldung zeigt in der Befehlszeile kurz `no browser`.
 - [ ] Flugmodus an, Seite öffnen: der gespeicherte Stand bleibt stehen; nach dem Herunterziehen zeigt der Kopf `offline HH:MM`. Danach Flugmodus aus.
 - [ ] Erster Start ohne gespeicherten Stand und ohne Netz (nur wenn per `adb` `news.json` gelöscht werden kann, sonst überspringen): Kopf `offline`, darunter `nothing loaded yet` und `pull to retry`; mit Netz Herunterziehen lädt die Liste.
@@ -440,5 +445,10 @@ Alles aus 0.3.0 geht noch
 - [ ] Langer Druck auf eine freie Stelle öffnet das Homemenü; bei offenem Homemenü nach rechts wischen: keine Nachrichtenseite.
 - [ ] Bearbeiten-Modus auf Seite 1 (langer Druck auf ein Element): nach rechts wischen öffnet nicht die Nachrichtenseite; ein Element an den rechten Rand ziehen wechselt die Seite wie bisher, an den linken Rand von Seite 2 zurück auf Seite 1.
 - [ ] Claude-Kachel antippen (Bereich offen), dann nach rechts wischen: keine Nachrichtenseite. Drawer halb hochziehen und seitlich bewegen: keine Nachrichtenseite.
+- [ ] Bearbeiten-Modus auf Seite 1: ein Element an den LINKEN Rand ziehen: keine Nachrichtenseite, nichts passiert außer dem Ziehen.
+- [ ] Auf Seite 1 in einem Zug nach rechts und gleich wieder nach links wischen: Seite 1 bleibt stehen (die Nachrichtenseite geht kurz auf und wieder zu). Gewollter Unterschied zu 0.3.0: dieser Zug führt nicht mehr auf Seite 2.
+- [ ] Befehlszeile antippen (Tastatur offen), dann auf Seite 1 nach rechts wischen: die Nachrichtenseite öffnet sich, die Befehlszeile bleibt über der Tastatur bedienbar.
+- [ ] Eine Statuskachel (Wetter, Claude) reagiert auf Seite 1 weiter auf einen Tipp.
+- [ ] Nur wenn TalkBack ohnehin zur Hand ist (sonst überspringen): auf der offenen Nachrichtenseite liest TalkBack nichts von Seite 1 vor (keine Kacheln, keine Widgets).
 - [ ] Ein Widget, das selbst seitlich scrollt (falls vorhanden), auf Seite 1: es behält seine Geste.
 - [ ] Dock-Symbol lange drücken (`[from dock]`), dann nach rechts wischen: das Feld schließt sich, die Nachrichtenseite öffnet sich; nach dem Schließen ist das Dock wieder da.

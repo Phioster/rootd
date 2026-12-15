@@ -45,8 +45,11 @@ class MainActivity : ComponentActivity() {
     private var widgetPickerOpen by mutableStateOf(false)
     private var editOpen by mutableStateOf(false)
     private var claudeOpen by mutableStateOf(false)
-    /** The news page (left of page 1): closed by Back and Home, left as it is by a stop (the browser's Back returns to it). */
+    /** The news page (left of page 1): closed by Back, Home and a stop, except the stop after an opened article. */
     private var newsOpen by mutableStateOf(false)
+
+    /** An article was opened from the news page since the last resume: the stop that follows keeps the page. */
+    private var leftForArticle = false
     private var promptResetTick by mutableIntStateOf(0)
     private var pageResetTick by mutableIntStateOf(0)
 
@@ -120,6 +123,7 @@ class MainActivity : ComponentActivity() {
                     onClaudeOpenChange = { claudeOpen = it },
                     newsOpen = newsOpen,
                     onNewsOpenChange = { newsOpen = it },
+                    onArticleOpened = { leftForArticle = true },
                     safeStart = safeStart,
                     promptResetTick = promptResetTick,
                     pageResetTick = pageResetTick,
@@ -187,6 +191,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         inFront = true
+        leftForArticle = false
         // Back on the home screen: the claude list (throttled; a no-op that only notes what is missing
         // without Termux or its permission). With the tile off the repository is not even created.
         if (guardPassed) {
@@ -199,9 +204,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         inFront = false
         // Leaving the app ends the edit mode (a move already dropped is written; one mid-drag goes back) and
-        // closes the claude panel. The news page stays: coming back from an article shows the same list.
+        // closes the claude panel. The news page closes too (page 1, as before), unless the stop came from an
+        // article it opened: the browser's Back returns to the same list.
         editOpen = false
         claudeOpen = false
+        if (!leftForArticle) newsOpen = false
         // Not while an add flow's bind or configure screen is in front (WidgetHost.keepListening).
         if (guardPassed) (application as RootdApp).widgetHost.stopListening()
     }
