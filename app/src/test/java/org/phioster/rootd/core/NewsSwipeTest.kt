@@ -64,21 +64,23 @@ class NewsSwipeTest {
         assertTrue(starts(shown = 0.5f, dx = 20f))
     }
 
-    @Test fun settleOpensPastHalf() {
-        assertTrue(settleNews(0.6f, 0f, 100f, wasOpen = false))
-        assertFalse(settleNews(0.4f, 0f, 100f, wasOpen = true))
+    // settleNews(shown, start, …): from closed (0) or open (1); a quarter is enough (owner decision 2026-12-15).
+    @Test fun settleOpensPastAQuarter() {
+        assertTrue(settleNews(0.6f, 0f, 0f, 100f, wasOpen = false))
+        assertFalse(settleNews(0.4f, 1f, 0f, 100f, wasOpen = true))
+        assertTrue(settleNews(0.3f, 0f, 0f, 100f, wasOpen = false))   // was: closed (under half)
     }
 
     @Test fun settleFollowsAFling() {
-        assertTrue(settleNews(0.1f, 150f, 100f, wasOpen = false))
-        assertFalse(settleNews(0.9f, -150f, 100f, wasOpen = true))
+        assertTrue(settleNews(0.1f, 0f, 150f, 100f, wasOpen = false))
+        assertFalse(settleNews(0.9f, 1f, -150f, 100f, wasOpen = true))
     }
 
-    @Test fun slowReleaseGoesToTheNearerEnd() {
-        assertTrue(settleNews(0.9f, -50f, 100f, wasOpen = false))
-        assertFalse(settleNews(0.1f, 50f, 100f, wasOpen = true))
-        assertEquals(true, settleNews(0.5f, 0f, 100f, wasOpen = true))
-        assertEquals(false, settleNews(0.5f, 0f, 100f, wasOpen = false))
+    @Test fun slowReleaseUnderAQuarterKeepsItsWay() {
+        assertTrue(settleNews(0.9f, 1f, -50f, 100f, wasOpen = true))
+        assertFalse(settleNews(0.1f, 0f, 50f, 100f, wasOpen = false))
+        assertEquals(true, settleNews(0.5f, 0.5f, 0f, 100f, wasOpen = true))
+        assertEquals(false, settleNews(0.5f, 0.5f, 0f, 100f, wasOpen = false))
     }
 
     private fun owner(

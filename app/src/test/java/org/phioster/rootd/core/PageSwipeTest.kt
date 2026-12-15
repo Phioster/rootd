@@ -26,32 +26,36 @@ class PageSwipeTest {
         assertEquals(DragAxis.Vertical, dragAxis(-8f, 8f, slop))
     }
 
-    @Test fun slowReleaseSnapsToTheNearestPage() {
-        assertEquals(2, settlePage(2, 0.4f, 0f, fling, 5))
-        assertEquals(3, settlePage(2, 0.6f, 0f, fling, 5))
-        assertEquals(1, settlePage(2, -0.6f, 0f, fling, 5))
-        assertEquals(2, settlePage(2, -0.4f, 50f, fling, 5)) // below the fling speed
+    // settlePage(position, start, …): the drags below begin at rest on page 2 (owner decision 2026-12-15: a quarter).
+    private fun settle(page: Int, fraction: Float, v: Float, count: Int) = settlePage(page + fraction, page.toFloat(), v, fling, count)
+
+    @Test fun slowReleaseGoesPastAQuarter() {
+        assertEquals(3, settle(2, 0.4f, 0f, 5))   // was: back to 2 (nearest page)
+        assertEquals(3, settle(2, 0.6f, 0f, 5))
+        assertEquals(1, settle(2, -0.6f, 0f, 5))
+        assertEquals(1, settle(2, -0.4f, 50f, 5)) // below the fling speed, past a quarter
+        assertEquals(2, settle(2, 0.2f, 0f, 5))
     }
 
     @Test fun flingLeftGoesToTheNextPage() {
-        assertEquals(3, settlePage(2, 0.1f, -150f, fling, 5))
-        assertEquals(2, settlePage(2, -0.1f, -150f, fling, 5)) // already pulled back past the page: to it
+        assertEquals(3, settle(2, 0.1f, -150f, 5))
+        assertEquals(2, settle(2, -0.1f, -150f, 5)) // already pulled back past the page: to it
     }
 
     @Test fun flingRightGoesToThePreviousPage() {
-        assertEquals(1, settlePage(2, -0.1f, 150f, fling, 5))
-        assertEquals(2, settlePage(2, 0.1f, 150f, fling, 5))
+        assertEquals(1, settle(2, -0.1f, 150f, 5))
+        assertEquals(2, settle(2, 0.1f, 150f, 5))
     }
 
     @Test fun flingWithoutAnyMoveStays() {
-        assertEquals(2, settlePage(2, 0f, -150f, fling, 5))
-        assertEquals(2, settlePage(2, 0f, 150f, fling, 5))
+        assertEquals(2, settle(2, 0f, -150f, 5))
+        assertEquals(2, settle(2, 0f, 150f, 5))
     }
 
     @Test fun clampedToThePages() {
-        assertEquals(4, settlePage(4, 0.3f, -500f, fling, 5))
-        assertEquals(0, settlePage(0, -0.3f, 500f, fling, 5))
-        assertEquals(0, settlePage(0, 0.9f, 0f, fling, 1))
-        assertEquals(0, settlePage(3, 0f, 0f, fling, 0))
+        assertEquals(4, settle(4, 0.3f, -500f, 5))
+        assertEquals(0, settle(0, -0.3f, 500f, 5))
+        assertEquals(0, settle(0, 0.9f, 0f, 1))
+        assertEquals(0, settle(3, 0f, 0f, 0))
     }
 }

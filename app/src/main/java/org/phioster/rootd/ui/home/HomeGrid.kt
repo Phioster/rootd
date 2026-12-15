@@ -73,6 +73,7 @@ import org.phioster.rootd.core.gridFill
 import org.phioster.rootd.core.itemsOn
 import org.phioster.rootd.core.pageCount
 import org.phioster.rootd.core.repaired
+import org.phioster.rootd.core.SWIPE_FLING_DP_PER_S
 import org.phioster.rootd.core.settlePage
 import org.phioster.rootd.data.IconCache
 import org.phioster.rootd.data.LayoutStore
@@ -83,7 +84,7 @@ private val GridMargin = 20.dp
 private val WidgetInset = 11.dp
 private val BottomMargin = 16.dp // under the prompt, above the navigation bar
 private val StackGap = 8.dp // between card, dock and prompt
-private val PageFling = 400.dp // per second
+private val PageFling = SWIPE_FLING_DP_PER_S.dp // per second, the same for the news layer
 
 /**
  * Where the home grid's cells are, in a page's coordinates (the area below the status bar): cells
@@ -515,9 +516,12 @@ internal suspend fun PointerInputScope.detectHomeDrags(
  */
 class PageSwipe internal constructor(private val pager: PagerState, private val scope: CoroutineScope, private val flingPx: Float) {
     private val tracker = VelocityTracker()
+    // Where the pull began (page + fraction), for the quarter-width rule of settlePage.
+    private var startPosition = 0f
 
     fun start() {
         tracker.resetTracking()
+        startPosition = pager.currentPage + pager.currentPageOffsetFraction
         // Stops a snap still running, so it does not fight the finger.
         scope.launch(start = CoroutineStart.UNDISPATCHED) { pager.stopScroll() }
     }
@@ -529,7 +533,7 @@ class PageSwipe internal constructor(private val pager: PagerState, private val 
 
     fun end(fling: Boolean) {
         val velocity = if (fling) tracker.calculateVelocity().x else 0f
-        val target = settlePage(pager.currentPage, pager.currentPageOffsetFraction, velocity, flingPx, pager.pageCount)
+        val target = settlePage(pager.currentPage + pager.currentPageOffsetFraction, startPosition, velocity, flingPx, pager.pageCount)
         scope.launch { pager.animateScrollToPage(target) }
     }
 }

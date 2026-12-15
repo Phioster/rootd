@@ -318,7 +318,7 @@ Sanctumd-Kachel ohne Auswahl). Die Widgets aus dem Nothing-Launcher müssen einm
 
 ### Seiten und Apps
 
-- [ ] Seitlich wischen: ohne Elemente gibt es nur Seite 1; liegt etwas auf Seite 2, folgt die Seite dem Finger, Schnippen wechselt, halbes Ziehen springt zur näheren Seite zurück. Statuskacheln nur auf Seite 1 (wandern mit weg), Dock und Befehlszeile bleiben stehen. Kein Pfeil unter der Befehlszeile.
+- [ ] Seitlich wischen: ohne Elemente gibt es nur Seite 1; liegt etwas auf Seite 2, folgt die Seite dem Finger, Schnippen wechselt; langsam losgelassen nach mehr als einem Viertel der Breite blättert es weiter, weniger springt zurück. Statuskacheln nur auf Seite 1 (wandern mit weg), Dock und Befehlszeile bleiben stehen. Kein Pfeil unter der Befehlszeile.
 - [ ] Auf jeder Seite: hoch = Drawer (folgt dem Finger), runter = Benachrichtigungen, langer Druck auf freie Stelle = Homemenü. Schräg wischen: nur eines passiert, je nach anfangs überwiegender Richtung.
 - [ ] `[+ app]` im Homemenü: App-Liste im Drawer-Look, Suche unten; Tipp legt die App auf die erste freie Zelle der aktuellen Seite und schließt die Liste. Zurück oder Home schließen ohne Hinzufügen.
 - [ ] Drawer, langer Druck auf eine App: alle fünf Aktionen ohne Wischen sichtbar (`[info]`, `[uninstall]`, `[to dock]`/`[from dock]`, `[to home]`, `[hide]`/`[show]`, bei Bedarf zwei Zeilen). `[to home]`: Aktionsfeld und Drawer schließen sich, die Seite, auf der die App gelandet ist, wird angezeigt. `[to dock]`/`[hide]`: nur das Aktionsfeld schließt sich.
@@ -407,7 +407,8 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 
 - [ ] Auf Seite 1 nach rechts ziehen und loslassen: die Nachrichtenseite öffnet sich und bleibt offen.
 - [ ] Nachrichtenseite schließen; sobald Seite 1 wieder steht, lange auf eine freie Stelle drücken: das Menü öffnet sich.
-- [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als der Hälfte (oder schnell wischen): die Seite geht ganz auf. Weniger als die Hälfte und langsam: sie geht wieder zu.
+- [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als einem Viertel (oder schnell wischen): die Seite geht ganz auf. Weniger als ein Viertel und langsam: sie geht wieder zu. Ebenso beim Schließen.
+- [ ] Kurzer langsamer Wisch über ein Viertel der Breite blättert (Seite 2 → 1 und zurück); ein Wisch, der in der rechten Bildschirmhälfte beginnt, öffnet auf Seite 1 die Nachrichten (auch ohne bis über die Mitte zu ziehen). Hin und zurück ziehen (erst ein Stück, dann zurück zum Anfang) lässt alles, wie es war.
 - [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg, nicht plötzlich.
 - [ ] Auf der offenen Nachrichtenseite nach links wischen, auch mitten auf der Liste: sie schließt sich mit dem Finger, Seite 1 kommt zurück.
 - [ ] Zurück auf der Nachrichtenseite führt auf Seite 1. Home auf der Nachrichtenseite führt auf Seite 1, die Befehlszeile ist leer.

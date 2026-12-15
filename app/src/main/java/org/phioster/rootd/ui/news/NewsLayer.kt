@@ -36,6 +36,9 @@ import org.phioster.rootd.core.NewsItem
 import org.phioster.rootd.core.NewsPauseLift
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.safeNewsUrl
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import org.phioster.rootd.core.SWIPE_FLING_DP_PER_S
 import org.phioster.rootd.core.settleNews
 
 /** The news layer's dim over the wallpaper, at full open. */
@@ -88,16 +91,28 @@ class NewsControl internal constructor(val motion: NewsMotion) {
     fun dragStart() {
         tracker.resetTracking()
         motion.stop()
+        startShown = motion.shown
     }
+
+    /** Where the current pull began (for the quarter-width rule of [settleNews]). */
+    private var startShown = 0f
+
+    /** The release speed for the layer: the pages' ([SWIPE_FLING_DP_PER_S]), set by [rememberNewsControl]. */
+    internal var flingPx = 0f
 
     fun drag(change: PointerInputChange, dx: Float) {
         tracker.addPosition(change.uptimeMillis, change.position)
         motion.dragBy(dx, widthPx)
     }
 
-    /** Released: settles by [settleNews] (open past half or on a rightward fling) and says where it went. */
-    fun dragEnd(flingPx: Float) {
-        val to = settleNews(motion.shown, tracker.calculateVelocity().x, flingPx, open)
+    /**
+     * Released: settles by [settleNews] (a quarter width, or a fling) and says where it went. [callerFlingPx] is
+     * the home detector's (the drawer's 600 dp/s); the layer uses the pages' speed instead once it is known (owner
+     * decision 2026-12-15: one value for pages and news).
+     */
+    fun dragEnd(callerFlingPx: Float) {
+        val fling = if (flingPx > 0f) flingPx else callerFlingPx
+        val to = settleNews(motion.shown, startShown, tracker.calculateVelocity().x, fling, open)
         motion.settle(to)
         setOpen(to)
     }
@@ -129,7 +144,9 @@ fun rememberNewsControl(
 ): NewsControl {
     val motion = rememberNewsMotion()
     val control = remember(motion) { NewsControl(motion) }
+    val flingPx = with(LocalDensity.current) { SWIPE_FLING_DP_PER_S.dp.toPx() }
     SideEffect {
+        control.flingPx = flingPx
         control.enabled = enabled
         control.open = newsOpen
         control.setOpen = onNewsOpenChange
