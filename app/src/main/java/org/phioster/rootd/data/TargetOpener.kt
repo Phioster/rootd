@@ -81,16 +81,29 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
 
     private suspend fun openFolder(target: Target): Opened {
         val tree = Uri.parse(target.uri)
-        val state = documentState(tree, isTree = true, granted = withContext(Dispatchers.IO) { grantedUris() })
-        if (state != null && state != OpenResult.OK) return Opened.Done(state)
+        // Only the lasting grant decides here: a provider query that fails or hangs never blocks the view.
+        val granted = withContext(Dispatchers.IO) { grantedUris() }
+        if (granted != null && tree !in granted) return Opened.Done(OpenResult.NO_ACCESS)
         val view = when (FOLDER_OPEN) {
             FolderOpen.PICKER -> return Opened.PickFolder
-            // As the spike built it (G3): the tree's own document, no grant flag.
-            FolderOpen.VIEW_DOCUMENT -> documentOf(tree) ?: return Opened.Done(OpenResult.FAILED)
+            // As the spike built it (G3): the tree's own plain document uri, no grant flag.
+            FolderOpen.VIEW_DOCUMENT -> documentOf(tree) ?: return Opened.PickFolder
             FolderOpen.VIEW_TREE -> tree
         }
-        val r = start(Intent(Intent.ACTION_VIEW).setDataAndType(view, DIRECTORY_TYPE))
-        return if (r == OpenResult.NO_APP) Opened.PickFolder else Opened.Done(r)
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(view, DIRECTORY_TYPE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return withContext(Dispatchers.Main) {
+            try {
+                appContext.startActivity(intent)
+                Opened.Done(OpenResult.OK)
+            } catch (e: ActivityNotFoundException) {
+                Opened.PickFolder
+            } catch (e: SecurityException) {
+                Opened.PickFolder // the viewer refused the uri: the picker at that folder is the documented way
+            } catch (t: Throwable) {
+                Log.w(TAG, "could not start: ${t.javaClass.name}")
+                Opened.Done(OpenResult.FAILED)
+            }
+        }
     }
 
     /** On the main thread, in its own task; no app → [OpenResult.NO_APP]. */
@@ -162,7 +175,7 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
      * may take long. Never throws.
      */
     fun describe(uri: Uri): Pair<String?, String?> = try {
-        val doc = if (DocumentsContract.isTreeUri(uri)) documentOf(uri) ?: uri else uri
+        val doc = if (DocumentsContract.isTreeUri(uri)) queryUriOf(uri) ?: uri else uri
         resolver.query(doc, arrayOf(OpenableColumns.DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null)
             ?.use { c ->
                 if (!c.moveToFirst()) null to null
@@ -198,12 +211,20 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
         if (docs.isEmpty()) return out
         val job = ioScope.async {
             val granted = grantedUris()
+            // A provider that did not answer once is not asked again in this round (each hung call keeps a thread).
+            val silent = HashSet<String?>()
             for (t in docs) {
                 val uri = runCatching { Uri.parse(t.uri) }.getOrNull() ?: continue
-                documentState(uri, isTree = t.kind == TargetKind.FOLDER, granted = granted)?.let { out[t.id] = it }
+                if (uri.authority in silent) continue
+                val state = documentState(uri, isTree = t.kind == TargetKind.FOLDER, granted = granted)
+                if (state == null) silent.add(uri.authority) else out[t.id] = state
             }
         }
-        if (withTimeoutOrNull(STATES_TIMEOUT_MS) { job.await() } == null) job.cancel()
+        try {
+            withTimeoutOrNull(STATES_TIMEOUT_MS) { job.await() }
+        } finally {
+            job.cancel() // also when the caller (the section) is gone
+        }
         return HashMap(out)
     }
 
@@ -224,7 +245,7 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
         granted: Set<Uri>?,
     ): OpenResult? {
         if (granted != null && uri !in granted) return OpenResult.NO_ACCESS
-        val doc = if (isTree) documentOf(uri) ?: return OpenResult.GONE else uri
+        val doc = if (isTree) queryUriOf(uri) ?: return OpenResult.GONE else uri
         return bounded {
             try {
                 resolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
@@ -246,7 +267,17 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
         return withTimeoutOrNull(DOCUMENT_TIMEOUT_MS) { job.await() }
     }
 
-    /** The tree's own document (the folder itself), as the spike built it. */
+    /**
+     * The tree's own document addressed under the tree, for RootD's own queries: the lasting grant is on the
+     * tree and covers only uris below it (a plain `/document/` uri would need MANAGE_DOCUMENTS).
+     */
+    private fun queryUriOf(tree: Uri): Uri? = try {
+        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+    } catch (t: Throwable) {
+        null
+    }
+
+    /** The tree's own plain document uri (the folder itself), as the spike built it: for the view intent and the picker. */
     private fun documentOf(tree: Uri): Uri? = try {
         DocumentsContract.buildDocumentUri(tree.authority, DocumentsContract.getTreeDocumentId(tree))
     } catch (t: Throwable) {

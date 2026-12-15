@@ -29,7 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -96,7 +96,8 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
     val app = context.applicationContext as RootdApp
     val repository = app.shortcutRepository
     val opener = app.targetOpener
-    val current by rememberUpdatedState(settings)
+    // The store itself, never the composition's snapshot: right after an `onChange` only the store has the change.
+    fun now(): RootdSettings = app.settingsStore.settings.value
     val host by repository.hostPermission.collectAsState()
     var states by remember { mutableStateOf<Map<String, OpenResult>>(emptyMap()) }
     var naming by remember { mutableStateOf<Naming?>(null) }
@@ -109,7 +110,7 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
 
     LaunchedEffect(Unit) {
         repository.sectionOpened()
-        states = opener.states(current.targets)
+        states = opener.states(now().targets)
     }
 
     /** Every change of an entry; a shortcut's pinned set follows the list (Task 5's contract). */
@@ -136,10 +137,10 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
                 app.appScope.async(Dispatchers.IO) { opener.describe(uri) }.await()
             } ?: (null to null)
             val probe = Target(kind, label = "", uri = uri.toString())
-            when (val r = newDocument(kind, uri.toString(), name, mime, current.targets)) {
+            when (val r = newDocument(kind, uri.toString(), name, mime, now().targets)) {
                 is NewTarget.Added -> {
                     onChange { it.addTarget(r.target) }
-                    if (current.target(r.target.id) != null) {
+                    if (now().target(r.target.id) != null) {
                         linkOpen = false
                         naming = Naming(r.target.id, fresh = true)
                     } else {
@@ -150,7 +151,7 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
                 is NewTarget.Refused -> {
                     addNote = r.line
                     // `already there` keeps the grant: the entry that is there holds the same one.
-                    if (current.target(probe.id) == null) opener.release(probe)
+                    if (now().target(probe.id) == null) opener.release(probe)
                 }
             }
         }
@@ -183,7 +184,7 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
         )
     }
 
-    settings.targets.forEach { t ->
+    settings.targets.forEach { t -> key(t.id) {
         val tiled = settings.isTargetTiled(t.id)
         TargetRow(
             target = t,
@@ -200,7 +201,7 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
                 }
             },
             onTile = {
-                if (!tiled && settings.tiles.count { it is TargetTile } >= MAX_TARGET_TILES) {
+                if (!now().isTargetTiled(t.id) && now().tiles.count { it is TargetTile } >= MAX_TARGET_TILES) {
                     rowNote = t.id to "tiles full ($MAX_TARGET_TILES)"
                 } else {
                     rowNote = null
@@ -226,7 +227,7 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
                 onDone = { value ->
                     fold()
                     naming = null
-                    current.target(t.id)?.let { stored -> change(stored) { it.nameTarget(stored, value) } }
+                    now().target(t.id)?.let { stored -> change(stored) { it.nameTarget(stored, value) } }
                 },
                 onFold = {
                     fold()
@@ -234,7 +235,7 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
                 },
             )
         }
-    }
+    } }
 
     FlowRow(
         Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -258,7 +259,7 @@ internal fun ShortcutsSection(settings: RootdSettings, onChange: SettingsChange,
     if (linkOpen) {
         LinkForm(
             context = context,
-            targets = { current.targets },
+            targets = { now().targets },
             onAdd = { t ->
                 onChange { it.addTarget(t) }
                 fold()
@@ -396,7 +397,9 @@ private fun LinkForm(context: Context, targets: () -> List<Target>, onAdd: (Targ
             Log.w("ShortcutsSection", "no clipboard: ${t.javaClass.name}")
             null
         } ?: return
-        link = (if (text.length > MAX_LINK) text.subSequence(0, MAX_LINK) else text).toString()
+        // Cut by code points: a surrogate pair is never split.
+        val s = text.toString()
+        link = if (s.codePointCount(0, s.length) > MAX_LINK) s.substring(0, s.offsetByCodePoints(0, MAX_LINK)) else s
         line = null
     }
 
