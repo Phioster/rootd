@@ -27,14 +27,16 @@ const val SWIPE_GO_FRACTION = 0.12f
 const val SWIPE_FLICK_FRACTION = 0.06f
 
 /**
- * Whether a release that travelled [travel] widths in its direction goes on without a release fling: at least
- * [SWIPE_GO_FRACTION], or at least [SWIPE_FLICK_FRACTION] when the drag's average speed (travel over
- * [elapsedMs], with the width [widthPx]) beat [flingThreshold] (px per second). Pages and news alike.
+ * Whether a release that travelled [travel] widths in its direction (net, since the drag began) goes on without
+ * a release fling: at least [SWIPE_GO_FRACTION], or at least [SWIPE_FLICK_FRACTION] when the average speed after
+ * the first applied move ([flickTravel] widths in [elapsedMs], width [widthPx]) beat [flingThreshold] (px per
+ * second). The first move is left out of the speed: after a widget hands a drag over it carries everything since
+ * the down at once. [flickTravel] defaults to [travel] (no lump). Pages and news alike.
  */
-fun swipeGoes(travel: Float, widthPx: Float, elapsedMs: Long, flingThreshold: Float): Boolean {
+fun swipeGoes(travel: Float, widthPx: Float, elapsedMs: Long, flingThreshold: Float, flickTravel: Float = travel): Boolean {
     if (travel >= SWIPE_GO_FRACTION) return true
-    if (travel < SWIPE_FLICK_FRACTION || elapsedMs <= 0L || widthPx <= 0f) return false
-    return travel * widthPx * 1000f / elapsedMs > flingThreshold
+    if (travel < SWIPE_FLICK_FRACTION || elapsedMs <= 0L || widthPx <= 0f || flickTravel <= 0f) return false
+    return flickTravel * widthPx * 1000f / elapsedMs > flingThreshold
 }
 
 /**
@@ -48,14 +50,17 @@ fun swipeGoes(travel: Float, widthPx: Float, elapsedMs: Long, flingThreshold: Fl
 fun settlePage(
     position: Float, startPosition: Float, velocityX: Float, flingThreshold: Float, pageCount: Int,
     widthPx: Float, elapsedMs: Long,
+    /** Where the pager stood after the first applied move ([elapsedMs] counts from it); default: no lump. */
+    flickFrom: Float = startPosition,
 ): Int {
     val travel = position - startPosition
+    val flick = position - flickFrom
     val anchor = startPosition.roundToInt()
     val target = when {
         velocityX < -flingThreshold -> ceil(position).toInt()
         velocityX > flingThreshold -> floor(position).toInt()
-        swipeGoes(travel, widthPx, elapsedMs, flingThreshold) -> maxOf(anchor + 1, position.roundToInt())
-        swipeGoes(-travel, widthPx, elapsedMs, flingThreshold) -> minOf(anchor - 1, position.roundToInt())
+        swipeGoes(travel, widthPx, elapsedMs, flingThreshold, flick) -> maxOf(anchor + 1, position.roundToInt())
+        swipeGoes(-travel, widthPx, elapsedMs, flingThreshold, -flick) -> minOf(anchor - 1, position.roundToInt())
         else -> anchor
     }
     return target.coerceIn(0, (pageCount - 1).coerceAtLeast(0))

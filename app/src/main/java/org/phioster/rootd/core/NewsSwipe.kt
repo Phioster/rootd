@@ -33,13 +33,16 @@ fun newsDragStarts(
 fun settleNews(
     shown: Float, startShown: Float, velocityX: Float, flingThreshold: Float, wasOpen: Boolean,
     widthPx: Float, elapsedMs: Long,
+    /** Where the layer stood after the first applied move ([elapsedMs] counts from it); default: no lump. */
+    flickFrom: Float = startShown,
 ): Boolean {
     val travel = shown - startShown
+    val flick = shown - flickFrom
     return when {
         velocityX > flingThreshold -> true
         velocityX < -flingThreshold -> false
-        swipeGoes(travel, widthPx, elapsedMs, flingThreshold) -> true
-        swipeGoes(-travel, widthPx, elapsedMs, flingThreshold) -> false
+        swipeGoes(travel, widthPx, elapsedMs, flingThreshold, flick) -> true
+        swipeGoes(-travel, widthPx, elapsedMs, flingThreshold, -flick) -> false
         else -> wasOpen
     }
 }

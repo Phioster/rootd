@@ -525,6 +525,9 @@ class PageSwipe internal constructor(
     // Where and when the pull began (page + fraction; the first move's uptime), for settlePage's rules.
     private var startPosition = 0f
     private var startMs = -1L
+    // Where the pager stood after the first applied move: rule 3's speed leaves that move out (after a widget
+    // hands a drag over, it carries everything since the down at once).
+    private var flickFrom = 0f
 
     fun start() {
         tracker.resetTracking()
@@ -535,9 +538,15 @@ class PageSwipe internal constructor(
     }
 
     fun drag(change: PointerInputChange, dx: Float) {
-        if (startMs < 0L) startMs = change.uptimeMillis
+        val first = startMs < 0L
+        if (first) startMs = change.uptimeMillis
         tracker.addPosition(change.uptimeMillis, change.position)
         pager.dispatchRawDelta(-dx)
+        // From the move itself: the pager's own position follows only at its next layout pass.
+        if (first) {
+            val stride = (pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing).toFloat()
+            flickFrom = if (stride > 0f) startPosition - dx / stride else startPosition
+        }
     }
 
     fun end(fling: Boolean) {
@@ -546,6 +555,7 @@ class PageSwipe internal constructor(
         val target = settlePage(
             pager.currentPage + pager.currentPageOffsetFraction, startPosition, velocity, flingPx, pager.pageCount,
             widthPx = pager.layoutInfo.viewportSize.width.toFloat(), elapsedMs = elapsed,
+            flickFrom = if (startMs < 0L) startPosition else flickFrom,
         )
         scope.launch { pager.animateScrollToPage(target) }
     }

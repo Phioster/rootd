@@ -98,6 +98,8 @@ class NewsControl internal constructor(val motion: NewsMotion) {
     /** Where and when the current pull began (the first move's uptime), for [settleNews]'s rules. */
     private var startShown = 0f
     private var startMs = -1L
+    /** Where the layer stood after the first applied move (left out of rule 3's speed, see settleNews). */
+    private var flickFrom = 0f
 
     /** The release time, on the same clock as the moves' uptime. */
     internal var now: () -> Long = SystemClock::uptimeMillis
@@ -106,9 +108,11 @@ class NewsControl internal constructor(val motion: NewsMotion) {
     internal var flingPx = 0f
 
     fun drag(change: PointerInputChange, dx: Float) {
-        if (startMs < 0L) startMs = change.uptimeMillis
+        val first = startMs < 0L
+        if (first) startMs = change.uptimeMillis
         tracker.addPosition(change.uptimeMillis, change.position)
         motion.dragBy(dx, widthPx)
+        if (first) flickFrom = motion.shown
     }
 
     /**
@@ -119,7 +123,10 @@ class NewsControl internal constructor(val motion: NewsMotion) {
     fun dragEnd(callerFlingPx: Float) {
         val fling = if (flingPx > 0f) flingPx else callerFlingPx
         val elapsed = if (startMs < 0L) 0L else now() - startMs
-        val to = settleNews(motion.shown, startShown, tracker.calculateVelocity().x, fling, open, widthPx, elapsed)
+        val to = settleNews(
+            motion.shown, startShown, tracker.calculateVelocity().x, fling, open, widthPx, elapsed,
+            flickFrom = if (startMs < 0L) startShown else flickFrom,
+        )
         motion.settle(to)
         setOpen(to)
     }

@@ -83,4 +83,41 @@ class ShortSwipeTest {
         assertEquals(HomeDragOwner.NEWS, owner(0, 0f, 20f))
         assertEquals(HomeDragOwner.PAGER, owner(0, 0.3f, 20f))
     }
+
+    // ---- re-review M1: after a widget hand-over the first applied move is a lump (everything since the down
+    // minus one slop) at nearly no time; rule 3's speed counts only what came after that first move.
+    private fun pageAfterLump(lumpDp: Float, moreDp: Float, ms: Long, w: Float = width, thr: Float = fling, density: Float = 1f) =
+        settlePage(
+            position = 2f - (lumpDp + moreDp) * density / w, startPosition = 2f, velocityX = 0f, flingThreshold = thr,
+            pageCount = 5, widthPx = w, elapsedMs = ms, flickFrom = 2f - lumpDp * density / w,
+        )
+
+    @Test fun aLumpAfterAWidgetHandOverDoesNotMakeAFlick() {
+        assertEquals(2, pageAfterLump(12f, 21f, 85))   // ≈ 247 dp/s after the lump: stays
+        assertEquals(1, pageAfterLump(12f, 40f, 85))   // goes
+        assertEquals(2, pageAfterLump(30f, 0f, 85))    // only the first event: no time base, rule 3 off
+        // The lump would have made it a flick: 35 dp in 70 ms ≈ 500 dp/s, but only 21 dp in 70 ms ≈ 300 after it.
+        assertEquals(2, pageAfterLump(14f, 21f, 70))
+        assertFalse(settleNews(35f / width, 0f, 0f, fling, false, width, 70, flickFrom = 14f / width))
+        assertTrue(settleNews(35f / width, 0f, 0f, fling, false, width, 70))   // without the lump known: a flick
+        assertFalse(settleNews(12f / width, 0f, 0f, fling, false, width, 85, flickFrom = 12f / width))
+        assertFalse(settleNews(33f / width, 0f, 0f, fling, false, width, 85, flickFrom = 12f / width))
+    }
+
+    // ---- re-review M2: the same at density 3 (px), and 8 % in 90 ms (≈ 366 dp/s) stays.
+    @Test fun densityThree() {
+        val w = 1236f; val thr = 1200f
+        fun p3(travel: Float, ms: Long, v: Float = 0f) =
+            settlePage(2f - travel, 2f, v, thr, 5, widthPx = w, elapsedMs = ms)
+        assertEquals(1, p3(0.20f, 90, v = 300f))        // the recording's flick (100 dp/s at the release)
+        assertEquals(1, p3(0.08f, 60))                  // ≈ 549 dp/s
+        assertEquals(2, p3(0.08f, 90))                  // ≈ 366 dp/s
+        assertEquals(2, p3(0.059f, 20))                 // under 6 %
+        assertEquals(1, p3(0.12f, 5000))                // 12 % slow
+        assertEquals(2, pageAfterLump(12f, 21f, 85, w, thr, density = 3f))
+        assertEquals(1, pageAfterLump(12f, 40f, 85, w, thr, density = 3f))
+    }
+    @Test fun eightPercentInNinetyMsStays() {
+        assertEquals(2, page(2f, -0.08f, 90)); assertFalse(news(0f, 0.08f, 90))
+    }
 }
