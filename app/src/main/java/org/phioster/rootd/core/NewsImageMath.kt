@@ -532,6 +532,30 @@ fun picturePauseLeftMs(firstActivityAtMs: Long?, nowMs: Long, widgetsPaused: Boo
  */
 fun newsPausedAt(flag: Boolean, leftMs: () -> Long?): Boolean = flag && leftMs() != 0L
 
+/**
+ * The pause lifted while the news page is shown (visible and resumed): [update] says true exactly once, at the
+ * flip from paused to not paused seen while visible; the caller then asks for one page-show refresh (the
+ * 15-minute rule still applies). A lift while hidden, or one made by the page show itself, asks nothing: that
+ * show's own refresh covers it. Main thread only.
+ */
+class NewsPauseLift {
+    private var pausedWhileVisible = false
+
+    fun update(visible: Boolean, paused: Boolean): Boolean {
+        if (!visible) {
+            pausedWhileVisible = false
+            return false
+        }
+        if (paused) {
+            pausedWhileVisible = true
+            return false
+        }
+        val lifted = pausedWhileVisible
+        pausedWhileVisible = false
+        return lifted
+    }
+}
+
 private val PICTURE_FORMATS = setOf("image/jpeg", "image/png", "image/webp", "image/gif", "image/heif", "image/avif")
 
 /** The formats a picture is decoded from (the bounds' MIME type); anything else is refused for good. */

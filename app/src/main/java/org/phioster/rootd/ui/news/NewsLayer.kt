@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import org.phioster.rootd.RootdApp
 import kotlinx.coroutines.launch
 import org.phioster.rootd.core.NewsItem
+import org.phioster.rootd.core.NewsPauseLift
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.safeNewsUrl
 import org.phioster.rootd.core.settleNews
@@ -162,7 +163,8 @@ fun BoxScope.NewsScrim(news: NewsControl) {
  * earlier. [NewsPage] slides in from the left with the motion. `pageShown` runs when the page becomes fully
  * visible and again on every resume while it is, but not while [covered] (settings or the claude panel over
  * it; their closing counts as the page becoming visible), and not while it is on its way closed ([open] false,
- * e.g. the return after a stop that closed it, before the layer is gone). A tap on a row opens its link in the browser
+ * e.g. the return after a stop that closed it, before the layer is gone), and once more when a safe start's
+ * pause is lifted while the page is shown ([NewsPauseLift]). A tap on a row opens its link in the browser
  * ([onArticleOpened]; no app for it → `no browser` through [say]); a second tap within 600 ms is ignored.
  */
 @Composable
@@ -185,6 +187,14 @@ fun NewsLayer(
     val visible = open && news.fullyOpen && resumed && !covered
     // The news pause as it is at this show (a safe start's pause may have been lifted since).
     LaunchedEffect(visible) { if (visible) repo.pageShown(app.newsPausedNow()) }
+    // The pause lifted while the page stays shown (the pictures come back then): the feeds once too, by the same
+    // page-show rule. Declared after the show's effect and reading the flow's value, so a pause the show lifted
+    // itself is seen as already lifted (no second ask).
+    val newsPaused by app.picturesPaused.collectAsState()
+    val pauseLift = remember { NewsPauseLift() }
+    LaunchedEffect(visible, newsPaused) {
+        if (pauseLift.update(visible, app.picturesPaused.value)) repo.pageShown(app.newsPausedNow())
+    }
     val lastOpen = remember { LastOpen() }
     NewsPage(
         state = state,
