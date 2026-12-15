@@ -24,9 +24,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.phioster.rootd.ui.theme.Term
 
-/** `> filter`: the keyboard opens only on a tap into it; its done key only closes the keyboard. */
+/**
+ * `> filter`: the keyboard opens only on a tap into it; its done key closes the keyboard, then calls [onDone]
+ * (nothing else by default).
+ */
 @Composable
-internal fun FilterLine(query: String, onQuery: (String) -> Unit) {
+internal fun FilterLine(query: String, onQuery: (String) -> Unit, onDone: () -> Unit = {}) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     Row(
@@ -46,7 +49,7 @@ internal fun FilterLine(query: String, onQuery: (String) -> Unit) {
                 capitalization = KeyboardCapitalization.None,
                 imeAction = ImeAction.Done,
             ),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); focus.clearFocus() }),
+            keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); focus.clearFocus(); onDone() }),
             decorationBox = { inner ->
                 // Fills the line's height, so a tap anywhere on it reaches the field.
                 Box(contentAlignment = Alignment.CenterStart) {

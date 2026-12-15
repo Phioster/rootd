@@ -75,3 +75,15 @@ fun claudeFolderLine(answer: ClaudeFolderAnswer?, offered: Int = -1): String? = 
     is ClaudeFolderAnswer.Failed -> answer.problem.line
     is ClaudeFolderAnswer.Names -> if ((if (offered >= 0) offered else answer.names.size) == 0) "no more folders" else null
 }
+
+/**
+ * The `filter` field over the offered folders: the text trimmed; empty keeps all; else the folders whose name
+ * contains it (case ignored), those that start with it first, each group in [offer]'s order (alphabetical).
+ */
+fun claudeFolderFilter(offer: List<ClaudeFolderChoice>, query: String): List<ClaudeFolderChoice> {
+    val q = query.trim().lowercase(java.util.Locale.ROOT)
+    if (q.isEmpty()) return offer
+    val hits = offer.filter { it.name.lowercase(java.util.Locale.ROOT).contains(q) }
+    val (starts, rest) = hits.partition { it.name.lowercase(java.util.Locale.ROOT).startsWith(q) }
+    return starts + rest
+}

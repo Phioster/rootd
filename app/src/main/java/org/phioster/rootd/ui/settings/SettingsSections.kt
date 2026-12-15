@@ -36,6 +36,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.phioster.rootd.RootdApp
+import org.phioster.rootd.ui.home.FilterLine
+import org.phioster.rootd.core.claudeFolderFilter
+import org.phioster.rootd.core.ClaudeFolderChoice
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.data.ClaudeRepository
 import org.phioster.rootd.core.claudeFolderOffer
@@ -248,7 +253,9 @@ internal fun ClaudeSection(settings: RootdSettings, onChange: SettingsChange) {
  * `[+ folder]` under the folders: a tap unfolds right below it the folders directly in the Termux home that are
  * not in the list yet (asked by this tap only, `rootd-claude folders`; `loading…` meanwhile, `no more folders`,
  * or the section's own line for a Termux problem); a tap on one adds it and folds up; a second tap on
- * `[+ folder]` folds up without adding. Nothing is kept once the section closes.
+ * `[+ folder]` folds up without adding. Nothing is kept once the section closes. Once loaded, a `filter` field
+ * over the rows narrows them as typed ([claudeFolderFilter]; `no match`); it takes no focus by itself, is kept
+ * above the keyboard while focused, and its done key adds the one row left, if exactly one. Every fold clears it.
  */
 @Composable
 private fun ClaudeFolderAdd(settings: RootdSettings, onChange: SettingsChange, repository: ClaudeRepository) {
@@ -257,14 +264,25 @@ private fun ClaudeFolderAdd(settings: RootdSettings, onChange: SettingsChange, r
     var answer by remember { mutableStateOf<ClaudeFolderAnswer?>(null) }
     // Each unfolding's own ask: an answer that comes after a fold (or a newer ask) is dropped.
     var ask by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    fun fold() {
+        ask++
+        open = false
+        answer = null
+        query = ""
+        keyboard?.hide()
+        focus.clearFocus()
+    }
     TerminalButton(
         "+ folder",
         {
-            ask++
             if (open) {
-                open = false
-                answer = null
+                fold()
             } else {
+                ask++
+                query = ""
                 open = true
                 answer = null
                 val mine = ask
@@ -287,20 +305,28 @@ private fun ClaudeFolderAdd(settings: RootdSettings, onChange: SettingsChange, r
             modifier = Modifier.padding(vertical = 4.dp),
         )
     }
-    offer.forEach { choice ->
-        val add = {
-            onChange { s -> s.addClaudeFolder(choice.dir) }
-            ask++
-            open = false
-            answer = null
+    fun add(choice: ClaudeFolderChoice) {
+        onChange { s -> s.addClaudeFolder(choice.dir) }
+        fold()
+    }
+    val shown = claudeFolderFilter(offer, query)
+    if (offer.isNotEmpty()) {
+        KeptInView {
+            FilterLine(query, { query = it }, onDone = { shown.singleOrNull()?.let(::add) })
         }
+        if (shown.isEmpty()) {
+            Text("no match", color = Term.InkDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+        }
+    }
+    shown.forEach { choice ->
+        val pick = { add(choice) }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = add).padding(vertical = 3.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = pick).padding(vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppName(choice.name, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            TerminalButton("add", add, Modifier.heightIn(min = 48.dp))
+            TerminalButton("add", pick, Modifier.heightIn(min = 48.dp))
         }
     }
 }

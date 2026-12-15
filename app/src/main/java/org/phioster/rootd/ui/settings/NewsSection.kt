@@ -359,7 +359,7 @@ private fun FeedForm(settings: RootdSettings, onAdd: (NewsSource) -> Unit, onClo
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun KeptInView(content: @Composable () -> Unit) {
+internal fun KeptInView(content: @Composable () -> Unit) {
     val view = remember { BringIntoViewRequester() }
     var focused by remember { mutableStateOf(false) }
     val ime = WindowInsets.ime

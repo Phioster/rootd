@@ -131,7 +131,7 @@ Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
   Ordner; `[+ new project]` fügt seinen Ordner hinzu. `[remove]` wirkt sofort. `[+ folder]` unter der Liste klappt
   die Ordner direkt im Termux-Home auf, die noch fehlen (ohne versteckte, `storage` und
   `claude-aufraeum-sicherung-*`); ein Tipp auf einen fügt ihn hinzu und klappt zu, ein zweiter Tipp auf
-  `[+ folder]` klappt ohne Hinzufügen zu. Meldet es `run termux/install.sh in termux`, ist das Termux-Skript älter
+  `[+ folder]` klappt ohne Hinzufügen zu; das Feld `filter` über den Ordnern kürzt die lange Liste beim Tippen. Meldet es `run termux/install.sh in termux`, ist das Termux-Skript älter
   als RootD: `install.sh` noch einmal laufen lassen
 
 ### Termux-Teil einrichten
