@@ -257,7 +257,7 @@ class HitsTest {
     // --- review fix round 1
     private val whatsapp = AppEntry("WhatsApp", "com.whatsapp", "com.whatsapp.Main")
     @Test fun shortcutOfInstalledVisibleAppAppearsButNeverAboveAnApp() {
-        // Camera matches "ma" only at tier 2, Mama at tier 0: the app still comes first.
+        // Camera matches "ma" only at tier 3 (letters in order), Mama at tier 0: the app still comes first.
         val h = promptHits("ma", listOf(app("Camera"), whatsapp), emptySet(), emptyList(), listOf(pub("Mama")), listOf(contact("Mama", "1")))
         assertEquals(listOf("Camera", "Mama", "Mama"), titles(h))
         assertTrue(h[0] is AppHit); assertTrue(h[1] is ShortcutHit); assertTrue(h[2] is CallHit)

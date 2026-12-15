@@ -483,6 +483,20 @@ class TargetsTest {
         assertEquals(NewTarget.Refused("name and link needed"), newLink("\u200B", "a.b", emptyList()))
     }
 
+    // Task 9: a pasted link often carries a zero-width space or a BOM at an end; those are dropped, not refused.
+    @Test fun checkLinkStripsInvisibleCharactersAtTheEnds() {
+        assertEquals(LinkCheck.Ok("https://example.org/a"), checkLink("\uFEFFexample.org/a\u200B"))
+        assertEquals(LinkCheck.Ok("https://example.org/a"), checkLink(" \u200B https://example.org/a \u2060\u00AD "))
+        assertEquals(LinkCheck.Ok("tel:110"), checkLink("\u200Btel:110\uFEFF"))
+        assertEquals(LinkCheck.Empty, checkLink("\u200B\uFEFF \u2060"))
+        // Inside the link they still refuse it, and so do bidi marks and lone surrogates at an end.
+        assertEquals(LinkCheck.Forbidden, checkLink("\u200Bexample.org/a\u200Bb"))
+        assertEquals(LinkCheck.Forbidden, checkLink("example.org/a\u202E"))
+        assertEquals(LinkCheck.Forbidden, checkLink("example.org/a\uD800"))
+        assertTrue(newLink("x", "\uFEFFexample.org\u200B", emptyList()) is NewTarget.Added)
+        assertEquals(NewTarget.Refused("name and link needed"), newLink("x", "\u200B", emptyList()))
+    }
+
     @Test fun schemesAreLowercasedRestKeepsCase() {
         assertEquals(LinkCheck.Ok("http://x.y/Path?Q=1"), checkLink("HTTP://x.y/Path?Q=1"))
         assertEquals(LinkCheck.Ok("tel:1"), checkLink("Tel:1"))

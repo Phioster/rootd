@@ -48,8 +48,6 @@ class MainActivity : ComponentActivity() {
     private var claudeOpen by mutableStateOf(false)
     /** The news page (left of page 1): closed by Back, Home and a stop, except the stop after an opened article. */
     private var newsOpen by mutableStateOf(false)
-    /** The 0.5.0 device spike's panel (`:spike`): closed by Back and Home, never opened by itself. */
-    private var spikeOpen by mutableStateOf(false)
 
     /** Whether an article was opened from the news page since RootD was last in front: a stop then keeps the page. */
     private val articleLeave = ArticleLeave()
@@ -97,7 +95,7 @@ class MainActivity : ComponentActivity() {
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
         onBackPressedDispatcher.addCallback(this) {
             menuOpen = false; pickerOpen = false; widgetPickerOpen = false; settingsOpen = false; drawerOpen = false
-            editOpen = false; claudeOpen = false; newsOpen = false; spikeOpen = false
+            editOpen = false; claudeOpen = false; newsOpen = false
         }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
@@ -136,14 +134,6 @@ class MainActivity : ComponentActivity() {
                     newsStopTick = newsStopTick,
                     promptResetTick = promptResetTick,
                     pageResetTick = pageResetTick,
-                    spikeOpen = spikeOpen,
-                    onSpikeOpenChange = { open ->
-                        spikeOpen = open
-                        if (open) {
-                            drawerOpen = false; menuOpen = false; pickerOpen = false; widgetPickerOpen = false
-                            editOpen = false; claudeOpen = false; settingsOpen = false
-                        }
-                    },
                 )
             }
         }
@@ -184,8 +174,7 @@ class MainActivity : ComponentActivity() {
         // nothing open over it (the edit mode counts as open), also back to page 0. Coming back from another
         // app keeps the page. The news page closes in any case, onto page 1 (it opens only over page 1).
         val toFirstPage = inFront &&
-            !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen || claudeOpen || newsOpen ||
-                spikeOpen)
+            !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen || claudeOpen || newsOpen)
         editOpen = false
         claudeOpen = false
         // Home from another app (the browser after an article): the page is closed quietly, like after a stop.
@@ -196,7 +185,6 @@ class MainActivity : ComponentActivity() {
         menuOpen = false
         pickerOpen = false
         widgetPickerOpen = false
-        spikeOpen = false
         promptResetTick++
         if (toFirstPage) pageResetTick++
     }

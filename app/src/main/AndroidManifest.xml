@@ -10,7 +10,7 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Termux's RUN_COMMAND service runs rootd-claude (claude area). -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
-    <!-- Reads whether Wi-Fi is on (the 0.5.0 spike's `[wifi off + on]`); switching goes through Termux:API. -->
+    <!-- Reads whether Wi-Fi is on (the honest line after :wifi restart); switching goes through Termux:API. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- 0.5.0, asked at first use only: contacts for `:call <name>` and the prompt's call hits; `:call` dials
          directly (denied: the dialler with the number). -->

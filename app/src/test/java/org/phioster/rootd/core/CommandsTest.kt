@@ -252,7 +252,16 @@ class CommandsTest {
         assertEquals("+4923112345", dialable("+49 231 / 123-45"))
         assertEquals("*100#", dialable("*100#"))
         assertEquals("112", dialable("112"))
-        for (s in listOf("mama", "12", "1+2", "", "0231x123", "1".repeat(60), "+", "++123")) assertNull(s, dialable(s))
+        // Task 9 ruling (follows the owner's "a typed number only opens the dial pad"): one digit is enough, so "12"
+        // moved from the refused list to the accepted one below.
+        for (s in listOf("mama", "1+2", "", "0231x123", "1".repeat(60), "+", "++123")) assertNull(s, dialable(s))
+    }
+
+    @Test fun dialableNeedsOnlyOneDigit() {
+        for ((s, d) in listOf("1" to "1", "12" to "12", "*#06#" to "*#06#", "#31#" to "#31#", "+1" to "+1", " 1 " to "1", "(1)" to "1"))
+            assertEquals(s, d, dialable(s))
+        for (s in listOf("+", "-", "*", "#", "*#", " - ", "()", ".", "/", "1".repeat(31), "1 a")) assertNull(s, dialable(s))
+        assertEquals("1".repeat(30), dialable("1".repeat(30)))
     }
 
     // ---- SysAck ----

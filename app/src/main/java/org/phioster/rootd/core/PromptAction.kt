@@ -30,3 +30,13 @@ fun resolveHits(query: String, hits: List<Hit>): PromptAction {
         else -> PromptAction.Open(top)
     }
 }
+
+/** Whether the long-pressed [held] hit is still among [hits] (by key); a reload that drops it closes the hold panel. */
+fun heldStillThere(held: Hit, hits: List<Hit>): Boolean = hits.any { it.key == held.key }
+
+/**
+ * The caller's [message] drawn over the command rows: only while the field holds exactly the text it held when the
+ * message came ([typedWhenSaid]). Once the owner types on, a stale line is not drawn there (it times out by itself).
+ */
+fun callerLineOverRows(message: String?, typedWhenSaid: String?, query: String): String? =
+    message?.takeIf { query.isNotEmpty() && query == typedWhenSaid }

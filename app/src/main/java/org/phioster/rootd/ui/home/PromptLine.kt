@@ -1,7 +1,5 @@
 package org.phioster.rootd.ui.home
 
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -12,11 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,10 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -53,13 +45,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.AppHit
 import org.phioster.rootd.core.CallHit
 import org.phioster.rootd.core.CommandId
 import org.phioster.rootd.core.CommandPanel
-import org.phioster.rootd.core.CommandStep
 import org.phioster.rootd.core.Contact
 import org.phioster.rootd.core.Hit
 import org.phioster.rootd.core.PromptAction
@@ -68,23 +58,17 @@ import org.phioster.rootd.core.Published
 import org.phioster.rootd.core.ShortcutHit
 import org.phioster.rootd.core.Target
 import org.phioster.rootd.core.TargetHit
-import org.phioster.rootd.core.commandHint
 import org.phioster.rootd.core.commandPanel
-import org.phioster.rootd.core.commandRowTap
-import org.phioster.rootd.core.contactRowTap
 import org.phioster.rootd.core.commandSubmit
 import org.phioster.rootd.core.enterTooSoon
 import org.phioster.rootd.core.fillArmsEnterGuard
+import org.phioster.rootd.core.callerLineOverRows
+import org.phioster.rootd.core.heldStillThere
 import org.phioster.rootd.core.promptHits
 import org.phioster.rootd.core.resolveHits
-import org.phioster.rootd.crash.triggerCrash
 import org.phioster.rootd.ui.theme.Term
 
 private const val MAX_SUGGESTIONS = 4
-private const val CRASH_DELAY_MS = 150L
-
-/** Command rows visible at once; the list scrolls vertically past them (spec 7.17). */
-private const val COMMAND_ROWS_SHOWN = 6
 /** How long a `usage:` line stays over the command rows (the field keeps its text). */
 private const val USAGE_LINE_MS = 2000L
 private val PanelHeight = 48.dp
@@ -109,7 +93,7 @@ internal val PromptPanelHeight = PanelHeight
  * argument only fills the field (keyboard open, cursor at the end), and so do `:crash`, `:crashloop`, `:wifi restart`
  * and a part contact name unless written out (owner's decision 2026-12-15). Behind `:call ` with a name the rows are
  * contacts ([contacts], [contactsGranted]; else `allow contacts`, [onAskContacts]) and the chosen one goes to
- * [onDirectCall]. [morpheInstalled] picks `:yt`'s hint. The exact text `:spike` calls [onSpike] (0.5.0 spike).
+ * [onDirectCall]. [morpheInstalled] picks `:yt`'s hint. The rows and what Enter or a tap does live in PromptCommands.kt.
  */
 @Composable
 fun PromptLine(
@@ -133,7 +117,6 @@ fun PromptLine(
     contactsGranted: Boolean = true,
     onAskContacts: () -> Unit = {},
     onDirectCall: (CallHit) -> Unit = {},
-    onSpike: () -> Unit = {},
     contactsReady: Boolean = true,
     onNeedContacts: () -> Unit = {},
 ) {
@@ -220,6 +203,15 @@ fun PromptLine(
     }
     // Only while the hold panel is open; otherwise Back is the home screen's as before.
     BackHandler(enabled = held != null) { closeHeld() }
+    // A reload (shortcuts, targets, apps) that drops the held hit closes the hold panel: nothing stands for a hit
+    // that is no longer found. The query cannot change while it is open (typing closes it), so only a reload does this.
+    LaunchedEffect(hits) {
+        val h = held
+        if (h != null && !heldStillThere(h, hits)) closeHeld()
+    }
+    // The caller's line over the command rows belongs to the text typed when it came (Task 9): once the owner types
+    // on, a stale line is not drawn there any more; it still times out by itself.
+    val typedWhenSaid = remember(message) { queryValue.text }
 
     fun targetOf(hit: Hit): Target? = when (hit) {
         is TargetHit -> hit.target
@@ -229,39 +221,24 @@ fun PromptLine(
 
     fun tap(hit: Hit) = act(if (hit is AppHit) PromptAction.Launch(hit.app) else PromptAction.Open(hit))
 
-    /** What Enter or a tap decided in command mode (core/CommandPanel.kt). */
-    fun perform(command: PromptCommand) {
-        when (command) {
-            PromptCommand.Spike -> { onSpike(); finish() }
-            // Android's question (or RootD's app page) comes up; the line stays, so the contacts show once allowed.
-            PromptCommand.AskContacts -> onAskContacts()
-            // Contacts still being read: nothing happens (no call, no line); the dim `loading contacts` row stays
-            // until the list is there (owner's decision 2026-12-15).
-            PromptCommand.WaitForContacts -> latestNeedContacts()
-            is PromptCommand.Call -> { onDirectCall(command.hit); finish() }
-            is PromptCommand.Step -> when (val step = command.step) {
-                is CommandStep.Run -> if (step.id == CommandId.CRASH || step.id == CommandId.CRASHLOOP) {
-                    finish()
-                    // Thrown a moment later, not now: the hide request must reach the keyboard before the process dies.
-                    val loop = step.id == CommandId.CRASHLOOP
-                    Handler(Looper.getMainLooper()).postDelayed({ triggerCrash(loop = loop) }, CRASH_DELAY_MS)
-                } else {
-                    onRun(step.id, step.arg)
-                    finish()
-                }
-                // The command's name (and a space where an argument follows), the cursor after it, the keyboard open.
-                is CommandStep.Fill -> {
-                    fillGuardAt = if (fillArmsEnterGuard(step.text)) SystemClock.uptimeMillis() else null
-                    queryValue = TextFieldValue(step.text, TextRange(step.text.length))
-                    usageLine = null
-                    runCatching { field.requestFocus() }
-                    keyboard?.show()
-                }
-                is CommandStep.Say -> { usageLine = step.line; usageTick++ }
-                CommandStep.Clear -> finish() // unknown text or a bare ":": the field clears, nothing else
-            }
-        }
-    }
+    /** What Enter or a tap decided in command mode (core/CommandPanel.kt; carried out in PromptCommands.kt). */
+    fun perform(command: PromptCommand) = performCommand(
+        command,
+        finish = ::finish,
+        // The command's name (and a space where an argument follows), the cursor after it, the keyboard open.
+        fill = { text ->
+            fillGuardAt = if (fillArmsEnterGuard(text)) SystemClock.uptimeMillis() else null
+            queryValue = TextFieldValue(text, TextRange(text.length))
+            usageLine = null
+            runCatching { field.requestFocus() }
+            keyboard?.show()
+        },
+        say = { line -> usageLine = line; usageTick++ },
+        onRun = onRun,
+        onAskContacts = onAskContacts,
+        onNeedContacts = { latestNeedContacts() },
+        onDirectCall = onDirectCall,
+    )
 
     fun submit() {
         if (enterTooSoon(fillGuardAt, SystemClock.uptimeMillis())) return
@@ -332,7 +309,7 @@ fun PromptLine(
                 panel = shownCommands,
                 // A line said while the field keeps its text (a `usage:` line, or one from the caller such as
                 // `contacts denied: …`): the empty field that normally shows [message] is not empty here.
-                line = usageLine ?: message?.takeIf { query.isNotEmpty() },
+                line = usageLine ?: callerLineOverRows(message, typedWhenSaid, query),
                 lineIsError = usageLine != null || messageIsError,
                 morpheInstalled = morpheInstalled,
                 fill = fill,
@@ -406,89 +383,6 @@ fun PromptLine(
                     }
                 },
             )
-        }
-    }
-}
-
-/**
- * The command mode's rows (spec 7.17): the commands with their hint, at most [COMMAND_ROWS_SHOWN] visible and the
- * rest scrolled to vertically; behind `:call <name>` the matching contacts (their number's type on the right) or the
- * one row `allow contacts`. No row has a long press. [line], if set, stands over the rows (red with [lineIsError]).
- */
-@Composable
-private fun CommandRows(
-    panel: CommandPanel,
-    line: String?,
-    lineIsError: Boolean,
-    morpheInstalled: Boolean,
-    fill: androidx.compose.ui.graphics.Color,
-    onCommand: (PromptCommand) -> Unit,
-) {
-    // One row's height: measured from a drawn row, seeded from HitRow's own make-up (a bodyLarge line and 6 dp above
-    // and below), so the first frame already has the right cap; kept while the rows switch between commands and contacts.
-    val density = LocalDensity.current
-    val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-    val seedPx = with(density) { ((if (lineHeight.isSp) lineHeight.toPx() else 24.dp.toPx()) + 12.dp.toPx()).roundToInt() }
-    var rowPx by remember { mutableIntStateOf(0) }
-    val measure = Modifier.onSizeChanged { if (it.height > 0) rowPx = it.height }
-    val empty = when (panel) {
-        is CommandPanel.Commands -> panel.input.hits.isEmpty()
-        is CommandPanel.Calls -> panel.hits.isEmpty()
-        CommandPanel.AllowContacts, is CommandPanel.LoadingContacts -> false
-        CommandPanel.Spike -> true
-    }
-    if (empty && line == null) return
-    Column(Modifier.fillMaxWidth().background(fill, RectangleShape).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        if (line != null) {
-            Text(
-                line,
-                color = if (lineIsError) Term.Danger else Term.Ink,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-        }
-        when (panel) {
-            is CommandPanel.Commands -> {
-                val cap = with(density) { ((if (rowPx > 0) rowPx else seedPx) * COMMAND_ROWS_SHOWN).toDp() }
-                // Back to the top whenever the first row changes (filtering, backspacing to ":"): the ▸ row is always seen.
-                val listState = rememberLazyListState()
-                val firstId = panel.input.hits.firstOrNull()?.id
-                LaunchedEffect(firstId) { runCatching { listState.scrollToItem(0) } }
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = cap), state = listState) {
-                    itemsIndexed(panel.input.hits, key = { _, spec -> spec.id }) { i, spec ->
-                        Box(measure) {
-                            HitRow(
-                                title = spec.title,
-                                tag = commandHint(spec, morpheInstalled),
-                                top = i == 0,
-                                onClick = { onCommand(commandRowTap(spec)) },
-                                onLongClick = null,
-                            )
-                        }
-                    }
-                }
-            }
-            is CommandPanel.Calls -> panel.hits.forEachIndexed { i, hit ->
-                // Keyed by place and hit (contact keys may repeat): a list that changes under the finger is a new row.
-                key(i, hit) {
-                    Box(measure) {
-                        HitRow(title = hit.title, tag = hit.tag, top = i == 0, onClick = { onCommand(contactRowTap(hit)) }, onLongClick = null)
-                    }
-                }
-            }
-            CommandPanel.AllowContacts ->
-                HitRow(title = "allow contacts", tag = "", top = true, onClick = { onCommand(PromptCommand.AskContacts) }, onLongClick = null)
-            // Dim and not clickable; Enter does nothing until the list is there.
-            is CommandPanel.LoadingContacts -> Text(
-                "  loading contacts",
-                color = Term.InkDim,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-            CommandPanel.Spike -> Unit
         }
     }
 }

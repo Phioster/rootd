@@ -60,13 +60,15 @@ class PinActivity : ComponentActivity() {
             } catch (t: Throwable) {
                 null
             }
+            // Cast before the pending flag is taken: nothing that can throw stands between taking it and the
+            // coroutine whose finally gives it back.
+            val app = applicationContext as RootdApp
             // Only unparcelled so far: no call into the request's binder before the pending check. One decision
             // at a time, process-wide, on its own single thread: a forged binder that never answers holds at most
             // that one thread, and every request meanwhile is refused at once without touching its binder.
             if (request == null || !decisionPending.compareAndSet(false, true)) {
                 line.value = pinLine(PinOutcome.INVALID, "")
             } else {
-                val app = applicationContext as RootdApp
                 app.appScope.launch {
                     val (outcome, name) = withContext(decisionThread) {
                         try {

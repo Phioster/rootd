@@ -140,7 +140,8 @@ private fun isLocalHost(l: String): Boolean {
 
 /** What the owner typed as a link: `https://` put in front of a bare address, dangerous schemes and odd characters refused. */
 fun checkLink(raw: String): LinkCheck {
-    val l = raw.trim()
+    // A pasted link often brings a zero-width space or a BOM at an end: dropped there with the white space; inside it refuses.
+    val l = raw.trim { it.isWhitespace() || it.code == 0x200B || it.code == 0x2060 || it.code == 0xFEFF || it.code == 0x00AD }
     if (l.isEmpty()) return LinkCheck.Empty
     if (l.length > MAX_LINK) return LinkCheck.TooLong
     if (l.codePoints().anyMatch { isControl(it) || isFoldedSpace(it) || Character.isWhitespace(it) }) return LinkCheck.Spaces

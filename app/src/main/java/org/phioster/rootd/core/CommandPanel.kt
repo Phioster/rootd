@@ -10,8 +10,6 @@ sealed interface CommandPanel {
     data object AllowContacts : CommandPanel
     /** `:call <name>` with the permission but no finished read yet (or one running): a dim `loading contacts` row. */
     data class LoadingContacts(val input: CommandInput) : CommandPanel
-    /** The 0.5.0 device spike's panel, for the exact text `:spike` only; not a command of the table (Task 9 removes it). */
-    data object Spike : CommandPanel
 }
 
 /** What Enter or a tap on a row does in command mode. */
@@ -23,7 +21,6 @@ sealed interface PromptCommand {
     data object AskContacts : PromptCommand
     /** The contacts are still being read: Enter does nothing (no call, no line) until the list is there. */
     data object WaitForContacts : PromptCommand
-    data object Spike : PromptCommand
 }
 
 /**
@@ -32,7 +29,6 @@ sealed interface PromptCommand {
  * or `loading contacts` while no read has finished or one is running ([contactsReady] false).
  */
 fun commandPanel(query: String, contacts: List<Contact>, contactsGranted: Boolean, contactsReady: Boolean = true): CommandPanel? {
-    if (query.trim() == ":spike") return CommandPanel.Spike
     val input = commandInput(query) ?: return null
     if (input.resolved?.id == CommandId.CALL && input.arg.isNotBlank()) {
         // A typed number is always dialled exactly as typed: no contact rows, no waiting, whatever the contacts are
@@ -75,11 +71,18 @@ fun commandSubmit(panel: CommandPanel): PromptCommand = when (panel) {
     }
     CommandPanel.AllowContacts -> PromptCommand.AskContacts
     is CommandPanel.LoadingContacts -> PromptCommand.WaitForContacts
-    CommandPanel.Spike -> PromptCommand.Spike
 }
 
-/** A tap on a command row. */
-fun commandRowTap(spec: CommandSpec): PromptCommand = PromptCommand.Step(commandTap(spec))
+/**
+ * A tap on a command row. When the field already holds that command with its argument (`:call 0171 1234`, `:timer 5`:
+ * [input] resolved to [spec] with a non-empty argument), the tap does what Enter does instead of writing `:call `
+ * over the typed argument; otherwise it is [commandTap]. Commands without an argument and the written-out-only ones
+ * are unchanged.
+ */
+fun commandRowTap(spec: CommandSpec, input: CommandInput? = null): PromptCommand =
+    if (input != null && input.resolved == spec && spec.arg != ArgKind.NONE && !spec.fullOnly && input.arg.isNotEmpty())
+        PromptCommand.Step(commandEnter(input))
+    else PromptCommand.Step(commandTap(spec))
 
 /** How long Enter is ignored after a command that acts only written out was written into the field (a fast double Enter). */
 const val FILL_ENTER_GUARD_MS = 400L

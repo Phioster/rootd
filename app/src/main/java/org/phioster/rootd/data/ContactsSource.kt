@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,9 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
     /** When the last read ended (elapsedRealtime), also a failed one; 0 before the first. */
     private val loadedAtMs = AtomicLong(0L)
 
+    /** Counts [clear]s: a read that started before one never publishes its (now unpermitted) list after it. */
+    private val generation = AtomicInteger(0)
+
     /** Empty without READ_CONTACTS or before the first read; a stable instance between reads. */
     val contacts: StateFlow<List<Contact>> = state.asStateFlow()
 
@@ -78,6 +82,7 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
 
     /** The permission was taken back: nothing of the old list stays shown. */
     fun clear() {
+        generation.incrementAndGet()
         state.value = emptyList()
         loadedAtMs.set(0L)
         readyState.value = false
@@ -89,9 +94,12 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
         inFlight.set(true)
         scope.launch {
             var timedOut = false
+            // The stamp before this read: the timeout path below resets only this one, never a late answer's own.
+            val before = loadedAtMs.get()
             try {
                 // Not a child: a hanging provider cannot hold this past the bound; its late answer is still published.
-                val query = scope.async(Dispatchers.IO) { readAndPublish() }
+                val gen = generation.get()
+                val query = scope.async(Dispatchers.IO) { readAndPublish(gen) }
                 if (withTimeoutOrNull(READ_TIMEOUT_MS) { query.await() } == null) {
                     timedOut = true
                     Log.w(TAG, "contacts read timed out")
@@ -103,8 +111,9 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
             } finally {
                 // Timed out with the provider call still out: done for this attempt, the next focus may try again once
                 // it returned. Its late answer stamps the time itself (readAndPublish), so a provider that is always
-                // slower than the bound is read at most every 10 minutes, not at every focus.
-                loadedAtMs.set(if (timedOut && inFlight.get()) 0L else SystemClock.elapsedRealtime())
+                // slower than the bound is read at most every 10 minutes, not at every focus. compareAndSet: a late
+                // answer that lands between the timeout and this line keeps its stamp (never overwritten with 0).
+                if (timedOut) loadedAtMs.compareAndSet(before, 0L) else loadedAtMs.set(SystemClock.elapsedRealtime())
                 loading.set(false)
                 readyState.value = true
             }
@@ -112,12 +121,13 @@ class ContactsSource(context: Context, private val scope: CoroutineScope, privat
     }
 
     /** On IO; never throws. */
-    private fun readAndPublish() {
+    private fun readAndPublish(gen: Int) {
         try {
             val rows = read()
             val list = contactsFrom(rows)
             Log.i(TAG, "contacts: ${list.size} from ${rows.size} rows")
-            state.value = list
+            // Permission taken back meanwhile (clear()): the late answer is dropped, nothing of it is shown.
+            if (generation.get() == gen) state.value = list
         } catch (t: Throwable) {
             Log.w(TAG, "contacts read failed: ${t.javaClass.name}")
         } finally {

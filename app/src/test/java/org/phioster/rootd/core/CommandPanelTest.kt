@@ -27,12 +27,13 @@ class CommandPanelTest {
         assertEquals(COMMANDS, p.input.hits)
     }
 
-    @Test fun spikeIsTheExactTextOnly() {
-        assertEquals(CommandPanel.Spike, panel(":spike"))
-        assertEquals(CommandPanel.Spike, panel("  :spike "))
-        assertTrue(panel(":spik") is CommandPanel.Commands)
-        assertTrue(panel(":spike x") is CommandPanel.Commands)
-        assertEquals(PromptCommand.Spike, submit(":spike"))
+    // Task 9: the 0.5.0 device spike is gone; `:spike` is unknown text like any other (Enter clears the field).
+    @Test fun spikeIsUnknownTextNow() {
+        for (q in listOf(":spike", "  :spike ", ":spike x")) {
+            val p = panel(q) as CommandPanel.Commands
+            assertTrue(q, p.input.hits.isEmpty())
+            assertEquals(q, PromptCommand.Step(CommandStep.Clear), submit(q))
+        }
     }
 
     @Test fun callWithANameShowsContactsDialledDirectly() {
@@ -260,8 +261,8 @@ class CommandPanelTest {
         assertEquals(PromptCommand.Call(CallHit(anna, anna.numbers[0], direct = true)), commandSubmit(commandPanel(fill.text, list, true)!!))
     }
 
-    // Fix round 3: a typed number is always dialled exactly as typed, whatever the contacts are called.
-    @Test fun aTypedNumberAlwaysDialsTheTypedText() {
+    // Fix round 3 / owner's decision: a typed number only opens the dial pad with the typed text, whatever the contacts are called.
+    @Test fun aTypedNumberOpensTheDialPadWithTheTypedText() {
         val named110 = Contact("110", listOf(PhoneNumber("0171 999", "mobile")))
         val nameless = Contact("0231 555", listOf(PhoneNumber("0170 1", "mobile"), PhoneNumber("0231 555", "home")))
         val list = listOf(named110, nameless)
@@ -281,7 +282,13 @@ class CommandPanelTest {
         val minas = p.hits.filter { callNameKey(it.contact.name) == "mina" }
         assertEquals(2, minas.size)
         assertEquals(PromptCommand.Call(p.hits[0]), commandSubmit(p))   // Enter: the top row
-        for (h in minas) assertEquals(PromptCommand.Call(h), contactRowTap(h)) // each reachable by tap
+        // Each reachable by tap, with its own stored number.
+        assertEquals(2, minas.map { it.number.number }.toSet().size)
+        for (h in minas) {
+            val tapped = (contactRowTap(h) as PromptCommand.Call).hit
+            assertEquals(h.number.number, tapped.number.number)
+            assertEquals(h.contact.name, tapped.contact.name)
+        }
     }
 
     @Test fun aNameWithAnEmptyKeyIsNeverShownOrDialled() {
@@ -307,5 +314,51 @@ class CommandPanelTest {
             assertEquals(n, TypedCall.OpenDialer(n), typedCall(n))
         }
         assertEquals(TypedCall.NoContact("no contact: zoe"), typedCall("zoe"))
+    }
+
+    // ---- Task 9 ruling: one digit makes a number; short codes open the dial pad too ----
+
+    @Test fun shortNumbersAndCodesOnlyOpenTheDialPad() {
+        val named12 = Contact("12", listOf(PhoneNumber("0171 999", "mobile")))
+        for (n in listOf("1", "12", "*#06#", "#31#")) {
+            for (list in listOf(listOf(named12, mama), emptyList())) for (granted in listOf(true, false)) for (ready in listOf(true, false)) {
+                val p = commandPanel(":call $n", list, granted, ready)!!
+                assertTrue("$n $granted $ready", p is CommandPanel.Commands)
+                assertEquals("$n $granted $ready", PromptCommand.Step(CommandStep.Run(CommandId.CALL, n)), commandSubmit(p))
+            }
+            assertEquals(n, TypedCall.OpenDialer(n), typedCall(n))
+        }
+    }
+
+    @Test fun aSignAloneIsNoNumber() {
+        for (n in listOf("+", "-")) {
+            assertTrue(n, panel(":call $n") is CommandPanel.Calls)
+            assertTrue(n, typedCall(n) is TypedCall.NoContact)
+        }
+    }
+
+    // ---- Task 9: a tap on the command row keeps a typed argument ----
+
+    private fun spec(id: CommandId) = COMMANDS.first { it.id == id }
+
+    @Test fun tapOnTheCallRowKeepsATypedNumber() {
+        val input = commandInput(":call 0171 1234")!!
+        assertEquals(PromptCommand.Step(CommandStep.Run(CommandId.CALL, "0171 1234")), commandRowTap(spec(CommandId.CALL), input))
+        // Without an argument, or on another row, a tap fills as before.
+        assertEquals(PromptCommand.Step(CommandStep.Fill(":call ")), commandRowTap(spec(CommandId.CALL), commandInput(":call")!!))
+        assertEquals(PromptCommand.Step(CommandStep.Fill(":call ")), commandRowTap(spec(CommandId.CALL), commandInput(":ca")!!))
+        assertEquals(PromptCommand.Step(CommandStep.Fill(":call ")), commandRowTap(spec(CommandId.CALL), null))
+    }
+
+    @Test fun tapOnARowWithItsArgumentDoesWhatEnterDoes() {
+        for (q in listOf(":timer 5", ":timer x", ":alarm 7:30", ":yt cats", ":maps dortmund hbf", ":web rootd")) {
+            val input = commandInput(q)!!
+            assertEquals(q, PromptCommand.Step(commandEnter(input)), commandRowTap(input.resolved!!, input))
+        }
+        // A fullOnly command and one without argument are unchanged by what is typed.
+        for (q in listOf(":r", ":wifi r", ":cr", ":t", ":wifi restart")) {
+            val input = commandInput(q)!!
+            for (s in input.hits) assertEquals("$q ${s.name}", PromptCommand.Step(commandTap(s)), commandRowTap(s, input))
+        }
     }
 }

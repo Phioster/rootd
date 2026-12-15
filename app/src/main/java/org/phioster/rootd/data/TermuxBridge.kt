@@ -101,7 +101,7 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
         const val TERMUX_HOME = "/data/data/com.termux/files/home"
         /** The device-chores script (`:wifi restart`, plan 5); not installed before 0.5.0. */
         const val SYS_SCRIPT = "/data/data/com.termux/files/home/.local/bin/rootd-sys"
-        /** Termux's `$PREFIX/bin`, for running one of its binaries directly (the spike's `termux-wifi-enable`). */
+        /** Termux's `$PREFIX/bin`, for running one of its binaries directly. */
         const val TERMUX_BIN = "/data/data/com.termux/files/usr/bin"
 
         /**

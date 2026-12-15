@@ -59,7 +59,8 @@ internal fun cleanCommandText(raw: String, max: Int): String {
         if (Character.isISOControl(cp) || t == Character.FORMAT.toInt() || t == Character.UNASSIGNED.toInt() ||
             t == Character.SURROGATE.toInt() || t == Character.PRIVATE_USE.toInt()
         ) continue
-        if (pendingSpace) { sb.append(' '); count++; pendingSpace = false; if (count >= max) break }
+        // A space only where a character still fits after it: the cap never leaves a trailing space.
+        if (pendingSpace) { if (count + 1 >= max) break; sb.append(' '); count++; pendingSpace = false }
         sb.appendCodePoint(cp); count++
     }
     return sb.toString()
@@ -159,7 +160,10 @@ fun alarmLine(hour: Int, minute: Int): String = "alarm: %02d:%02d".format(hour, 
 
 private const val MAX_DIAL = 30
 
-/** "+49 231 / 123-45" -> "+4923112345": digits, a leading +, * and #; at least 3 digits; anything else is not a number. */
+/**
+ * "+49 231 / 123-45" -> "+4923112345": digits, a leading +, * and #, the separators space - / ( ) . dropped; at least
+ * one digit (Task 9 ruling: `1`, `12`, `*#06#`, `#31#` are numbers too); at most 30 kept; anything else is not a number.
+ */
 fun dialable(arg: String): String? {
     val out = StringBuilder()
     for (c in arg.trim()) {
@@ -171,7 +175,7 @@ fun dialable(arg: String): String? {
         }
         if (out.length > MAX_DIAL) return null
     }
-    return if (out.count { it in '0'..'9' } >= 3) out.toString() else null
+    return if (out.any { it in '0'..'9' }) out.toString() else null
 }
 
 data class SysAck(val ok: Boolean, val error: String?)
