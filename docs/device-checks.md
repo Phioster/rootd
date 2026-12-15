@@ -534,3 +534,15 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 - [ ] Sicherer Start wie oben, dann `[load widgets]` tippen (oder ohne Widgets auf den Seiten 10 Sekunden warten). Die Nachrichtenseite schließen und nach mehr als 15 Minuten wieder öffnen: kurz `loading…`, dann eine neue Uhrzeit im Kopf, ohne Herunterziehen; die Bilder laden.
 
 Nebenbei beobachten (lässt sich nicht gezielt herbeiführen): Antwortet eine einzelne Quelle einmal nicht, bleiben ihre alten Meldungen stehen, die anderen Quellen werden trotzdem neu geladen, und es erscheint keine Fehlermeldung. Eine eigene Quelle mit einer toten Adresse lässt sich dafür nicht anlegen, weil `[+ feed]` die Adresse beim Hinzufügen prüft und `not reachable` meldet.
+
+## 0.4.1
+
+Vorher in Termux `bash ~/rootd/termux/install.sh` laufen lassen (neues Skript mit `folders`).
+
+- [ ] Claude-Liste: die Kachel `claude` antippen. Die Liste ist spürbar schneller da als in 0.4.0 (beim zweiten Öffnen, wenn die Titel schon gemerkt sind); Titel und Reihenfolge sind dieselben wie vorher.
+- [ ] Namen mit Leerzeichen: in `~/.claude-sessions` vor und hinter einen Namen ein Leerzeichen setzen. In der Liste steht der Name ohne die Leerzeichen; nach einem Tipp auf die Zeile heißt die Sitzung in der Claude-App genauso (ohne Leerzeichen). Danach die Zeile wieder zurücksetzen.
+- [ ] Langer Druck auf eine laufende Hintergrund-Sitzung: zwischen `[terminal]`, `[stop]` und `[pin]` sind die Abstände gleich groß; der Titel steht einzeilig davor und endet bei Platzmangel mit `…`, die Knöpfe werden nicht gequetscht.
+- [ ] Sicherer Start ohne Widgets auf den Seiten (wie im Abschnitt 0.4.0), die Nachrichtenseite gleich öffnen und offen lassen: nach etwa 10 Sekunden kommen die Bilder, und wenn der letzte Abruf älter als 15 Minuten ist, zeigt der Kopf kurz `loading…` und dann eine neue Uhrzeit, ohne Herunterziehen.
+- [ ] `[+ folder]` klappt die Ordner aus dem Termux-Home auf, ein Tipp fügt hinzu und klappt zu; der Ordner steht danach in der Liste und als Zeile im Claude-Bereich. Ein zweiter Tipp auf `[+ folder]` klappt ohne Hinzufügen zu.
+- [ ] Akku zeigt ein kleines, blasses % (beim Laden `% +`); Speicher zeigt den freien Platz in GB (kleines, blasses `gb`), ungefähr wie „frei“ in den Android-Einstellungen unter Speicher. RAM zeigt weiter den freien Arbeitsspeicher, jetzt als Zahl mit kleinem `gb` (kein %: RAM hatte nie einen Prozentwert, siehe Bericht).
+- [ ] Meldungen, deren Überschrift mit ‚Anzeige:' beginnt, erscheinen nicht; mit `hide ads` aus erscheinen sie wieder (`settings → news`).

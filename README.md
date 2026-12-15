@@ -191,8 +191,12 @@ Aus 0.1.1 bleibt:
 
 ## Was folgt
 
-- Gerätetest von 0.4.0 (`docs/device-checks.md`, Abschnitt `0.4.0`), danach Korrekturen und erst dann das
-  Release
+- 0.4.1 (kleine Reste): die Claude-Liste kommt schneller (Titel der Transkripte zwischengespeichert, gleiche
+  Ausgabe); Namen in `~/.claude-sessions` ohne Leerzeichen an den Enden; gleiche Abstände zwischen `[terminal]`
+  `[stop]` `[pin]`; die Nachrichten laden einmal nach, wenn die Pause nach einem sicheren Start bei offener Seite
+  endet; `[+ folder]` in `settings → claude`; Statuskacheln mit kleiner, blasser Einheit und freiem Speicher in GB;
+  `hide ads` blendet als Werbung gekennzeichnete Meldungen aus. Gerätetest: `docs/device-checks.md`, Abschnitt
+  `0.4.1`
 - Ein Google-Feed (Discover) links vom Startbildschirm kommt nicht: Google gibt ihn nur für ausgewählte
   Launcher frei. An seiner Stelle steht seit 0.4.0 die eigene Nachrichtenseite.
 - Für die Nachrichtenseite nicht in dieser Version: Suche nach Stichworten, Gelesen-Markierung,
