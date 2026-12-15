@@ -41,6 +41,7 @@ agents() { local a; a=$(exec 9>&-; "$CLAUDE" agents --json "$@" 2>/dev/null </de
   && a=$(jq -c 'if type == "array" then map(objects) else error end' <<<"$a" 2>/dev/null) \
   && { printf '%s' "$a"; return 0; }; printf '[]'; return 1; }
 title_of() { local f t=""; f=$(transcript "$1") && t=$("$TITLE" "$f" --nur-eigener 2>/dev/null); printf '%s' "${t:-$2}"; }
+nonblank() { [[ $1 =~ [^[:space:]] ]]; }
 abs_dir() { [ -n "$1" ] && (cd -- "$1" 2>/dev/null && pwd); }
 claude_env() { env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" "$@" 9>&-; }
 
@@ -60,7 +61,10 @@ resolve() { local key=$1 f
   R_ID="" R_DIR="" R_TITLE="" R_SAVED=0 R_KIND=""
   case $key in
     s:*) R_KIND=session; R_ID=${key#s:}; is_id "$R_ID" || fail unknown "bad session id"
-         found() { [ "$2" = "$R_ID" ] && [ -z "$R_DIR" ] && { R_DIR=$3; R_TITLE=$(title_of "$2" "$1"); }; }
+         # The map's name if it has one, else the transcript's own title (a live name only exists while the
+         # session runs, and then nothing is started with this title).
+         found() { [ "$2" = "$R_ID" ] && [ -z "$R_DIR" ] && { R_DIR=$3
+           if nonblank "$1"; then R_TITLE=$1; else R_TITLE=$(title_of "$2" "$1"); fi; }; }
          each_line found; [ -n "$R_DIR" ] || fail unknown "no line for $R_ID in $MAP"
          [ -n "$R_TITLE" ] || R_TITLE=claude
          transcript "$R_ID" >/dev/null && R_SAVED=1 ;;
@@ -78,9 +82,9 @@ cmd_list() {
   local items="" a known=true d n f id seen=() s
   a=$(agents) || { known=false; echo "rootd-claude: claude agents --json failed; running unknown" >&2; }
   row() { local t f last=0
-    seen+=("$3"); t=$(title_of "$2" "$1"); f=$(transcript "$2") && last=$(mtime "$f")
+    seen+=("$3"); t=$(title_of "$2" ""); f=$(transcript "$2") && last=$(mtime "$f")
     items+=$(jq -cn --arg id "$2" --arg t "$t" --arg d "$3" --argjson l "$last" --arg m "$1" \
-      '{key:("s:"+$id),kind:"session",id:$id,title:$t,dir:$d,last:$l,map:$m}')$'\n'; }
+      '{key:("s:"+$id),kind:"session",id:$id,title:$m,dir:$d,last:$l,map:$m,own:$t}')$'\n'; }
   each_line row
   for d in "$@"; do
     d=$(abs_dir "$d") || continue
@@ -92,17 +96,24 @@ cmd_list() {
   done
   # The active entries of an item: by session id, or every one whose cwd is a project's folder. `running`:
   # any is active; `wait`: any waits for the owner (state/status "blocked"); `bg`: exactly one is active and it
-  # runs in the background (what `stop` may end). A session's live name (as the
-  # Claude app shows it) replaces the title unless it is blank; `alias`: the map's name where it differs
-  # from the title shown (so a filter still finds it).
+  # runs in the background (what `stop` may end). A session's title: the map's name (the owner's own list)
+  # unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
+  # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
+  # shown, the live name first, else the transcript's title (so a filter still finds it by that name).
   printf '%s' "$items" | jq -cs --argjson a "$a" --argjson k "$known" '{v:1,agents:$k,items:map(. as $i
     | [$a[] | select(if $i.kind == "session" then .sessionId == $i.id else .cwd == $i.dir end)] as $es
     | . + {running: ($es | length > 0), wait: any($es[]; .state == "blocked" or .status == "blocked"),
            bg: (($es | length) == 1 and $es[0].kind == "background")}
-    | (if $i.kind == "session" then ($es[0].name? // "") else "" end) as $live
-    | if ($live | type) == "string" and ($live | test("\\S")) then .title = $live else . end
-    | ((.map? // "") | if type == "string" then . else "" end) as $m | del(.map)
-    | if $m != "" and $m != .title then . + {alias: $m} else . end)}'
+    | ((if $i.kind == "session" then ($es[0].name? // "") else "" end)
+        | if type == "string" and test("\\S") then . else "" end) as $live
+    | ((.map? // "") | if type == "string" then . else "" end) as $m
+    | ((.own? // "") | if type == "string" then . else "" end) as $o | del(.map, .own)
+    | if $i.kind != "session" then . else
+        (if ($m | test("\\S")) then $m elif $live != "" then $live elif ($o | test("\\S")) then $o else $m end) as $t
+        | .title = $t
+        | ([$live, $o] | map(select(test("\\S") and . != $t)) | first) as $al
+        | if $al != null then . + {alias: $al} else . end
+      end)}'
 }
 
 # The session lock (I4): one lock file per session (s: and p: of one session share it, a fresh start of a

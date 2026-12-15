@@ -56,7 +56,9 @@ EOF
 cat > "$T/bin/claude-titel" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 [ "$2" = "--nur-eigener" ] || exit 0
-case $1 in *00000001-aaaa-0000-0000-000000000001.jsonl) printf 'Title From App' ;; esac
+case $1 in *00000001-aaaa-0000-0000-000000000001.jsonl) printf 'Title From App' ;;
+  *1000000c-bbbb-0000-0000-00000000001c.jsonl) printf 'Own Title C' ;;
+  *1000000d-bbbb-0000-0000-00000000001d.jsonl) printf 'Own Title D' ;; esac
 EOF
 chmod +x "$T/bin/claude" "$T/bin/claude-titel"
 starts() { grep -c '^started ' "$HOME/stub.log" 2>/dev/null || true; }
@@ -74,6 +76,8 @@ ID8=$(id 8)    # saved, the only session in folder beta
 ID9=$(id 9)    # saved; its title contains the copy phrase
 IDA=$(id a)    # saved; claude claims a "copy" that is an active session
 IDB=$(id b)    # name containing '|'
+IDN=1000000c-bbbb-0000-0000-00000000001c   # blank name in the map, saved with its own title
+IDR=1000000d-bbbb-0000-0000-00000000001d   # blank name in the map, saved with its own title, running with a live name
 NEWID=cccccccc-0000-0000-0000-00000000000c # id the stub's --bg hands out for a fresh session
 HOSTILE='Say "hi" \ back $(touch pwned) `id` 🦊 '
 while [ ${#HOSTILE} -lt 200 ]; do HOSTILE+=x; done
@@ -89,7 +93,7 @@ echo '{}' > "$P_PROJ/$ID5.jsonl"; touch -d @1700000100 "$P_PROJ/$ID5.jsonl"
 echo '{}' > "$P_PROJ/$ID4.jsonl"; touch -d @1700000200 "$P_PROJ/$ID4.jsonl"
 echo '{}' > "$P_NAMED/$ID3.jsonl"; touch -d @1700000300 "$P_NAMED/$ID3.jsonl"
 echo '{}' > "$P_BETA/$ID8.jsonl"
-for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB"; do echo '{}' > "$P_ALPHA/$i.jsonl"; done
+for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB" "$IDN" "$IDR"; do echo '{}' > "$P_ALPHA/$i.jsonl"; done
 {
   printf 'Alpha fallback|%s|%s\n' "$ID1" "$HOME/alpha"
   printf '%s|%s|%s\n' "$HOSTILE" "$ID2" "$HOME"
@@ -98,12 +102,15 @@ for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB"; do echo '{}' > "$P_ALPHA/$i.jsonl";
   printf '\n'
   printf 'a|b|%s|%s\n' "$IDB" "$HOME/alpha"
   printf 'Beta|%s|%s\n' "$ID8" "$HOME/beta"
+  printf ' |%s|%s\n' "$IDN" "$HOME/alpha"
+  printf '|%s|%s\n' "$IDR" "$HOME/alpha"
   printf 'Comma, name|%s|%s' "$ID3" "$HOME/named"     # last line without newline
 } > "$HOME/.claude-sessions"
 printf '[{"sessionId":"%s","id":"00000003","cwd":"%s","kind":"background","state":"blocked","name":"Live Name"},
 {"sessionId":"bbbbbbbb-0000-0000-0000-000000000009","pid":1,"cwd":"%s","kind":"interactive","status":"idle","name":"other"},
 {"sessionId":"%s","pid":2,"cwd":"%s","kind":"interactive","status":"blocked","name":""},
-42, null, "x"]\n' "$ID3" "$HOME/named" "$HOME/proj" "$IDB" "$HOME/alpha" > "$HOME/agents.json"
+{"sessionId":"%s","id":"1000000d","cwd":"%s","kind":"background","state":"working","name":"Live D"},
+42, null, "x"]\n' "$ID3" "$HOME/named" "$HOME/proj" "$IDB" "$HOME/alpha" "$IDR" "$HOME/alpha" > "$HOME/agents.json"
 cp "$HOME/agents.json" "$T/agents.orig"
 printf '[{"sessionId":"%s","id":"00000006","kind":"background","state":"stopped"},
 {"sessionId":"%s","id":"cccccccc","kind":"background","state":"working"}, {"id":"ffffffff"}, 7]\n' \
@@ -113,17 +120,19 @@ printf '[{"sessionId":"%s","id":"00000006","kind":"background","state":"stopped"
 L=$(run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" ""); rc=$?
 [ $rc = 0 ] && ok "list exits 0 (non-objects in agents, empty folder argument)" || bad "list exits 0" "rc=$rc"
 check "list is v1, agents known" "$L" '.v == 1 and .agents == true and (.items | type) == "array"'
-check "title from claude-titel" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Title From App" and .key == "s:"+$id and .kind == "session"'
+check "map name beats the transcript title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Alpha fallback" and .key == "s:"+$id and .kind == "session"'
+check "blank map name: the transcript title" "$L" --arg id "$IDN" '.items[] | select(.id == $id) | .title == "Own Title C" and (has("alias") | not)'
+check "blank map name, running: the live name, alias the transcript title" "$L" --arg id "$IDR" '.items[] | select(.id == $id) | .title == "Live D" and .alias == "Own Title D"'
 check "hostile title byte-identical" "$L" --arg id "$ID2" --arg t "$HOSTILE" '.items[] | select(.id == $id) | .title == $t'
 [ -e "$HOME/pwned" ] || [ -e pwned ] && bad "no command substitution" || ok "no command substitution"
-check "active session: title is the agents name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .title == "Live Name"'
+check "active session: map name beats the live name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .title == "Comma, name"'
 check "active session with empty agents name keeps its title" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .title == "a|b"'
 check "blocked background session waits (state)" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .wait == true and .running == true'
 check "blocked interactive session waits (status)" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .wait == true'
 check "idle project does not wait, keeps its folder title" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .wait == false and .title == "proj"'
 check "inactive session does not wait" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .wait == false'
 check "name with | parsed from the right" "$L" --arg id "$IDB" --arg d "$HOME/alpha" '.items[] | select(.id == $id) | .title == "a|b" and .dir == $d'
-check "lines without id skipped" "$L" '[.items[] | select(.kind == "session")] | length == 5'
+check "lines without id skipped" "$L" '[.items[] | select(.kind == "session")] | length == 7'
 check "active session running" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .running == true'
 check "inactive session not running" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .running == false'
 check "last = transcript mtime" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .last == 1700000000'
@@ -140,9 +149,9 @@ check "bg: interactive session is not" "$L" --arg id "$IDB" '.items[] | select(.
 check "bg: inactive session is not" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .bg == false'
 check "bg: project with an interactive session is not" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .bg == false'
 check "bg: inactive project is not" "$L" --arg d "$HOME/empty" '.items[] | select(.key == "p:"+$d) | .bg == false'
-# alias: the name from ~/.claude-sessions, only where it differs from the title shown
-check "alias: map name under a live name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .alias == "Comma, name"'
-check "alias: map name under a claude-titel title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Alpha fallback"'
+# alias: the other known name (live first, else the transcript title), only where it differs from the title shown
+check "alias: live name under a map name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .alias == "Live Name"'
+check "alias: transcript title under a map name" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .alias == "Title From App"'
 check "alias: none where the title is the map name" "$L" --arg id "$ID2" '.items[] | select(.id == $id) | has("alias") | not'
 check "alias: none on project rows" "$L" '[.items[] | select(.kind == "project") | has("alias")] | any | not'
 
@@ -152,7 +161,7 @@ jq --arg id "$ID1" --arg d "$HOME/proj" '. + [{"sessionId":$id,"id":"00000001","
   {"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background","state":"blocked"}]' \
   "$T/agents.orig" > "$HOME/agents.json"
 L=$(run list "$HOME/proj")
-check "whitespace-only live name keeps the title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Title From App" and .running == true'
+check "whitespace-only live name keeps the title" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .title == "Alpha fallback" and .alias == "Title From App" and .running == true'
 check "project: waits if any session in its folder waits" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .running == true and .wait == true'
 check "bg: project with two active sessions (one background) is not" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .bg == false'
 jq --arg d "$HOME/proj" '[.[] | objects | select(.cwd != $d)] + [{"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background"}]' \
@@ -182,11 +191,13 @@ S1=$(run start "s:$ID1"); sleep 1; S2=$(run start "s:$ID1")
 check "first start: started" "$S1" '. == {"ok":true,"state":"started"}'
 check "second start within lock, not listed yet: starting" "$S2" '. == {"ok":true,"state":"starting"}'
 [ "$(starts)" = 1 ] && ok "lock: start called once" || bad "lock: start called once" "$(cat "$HOME/stub.log")"
-yes_ "saved: --resume with title" grep -qxF -- "--bg --remote-control=Title From App --resume $ID1" "$HOME/stub.log"
+yes_ "saved: --resume with the map name" grep -qxF -- "--bg --remote-control=Alpha fallback --resume $ID1" "$HOME/stub.log"
 yes_ "start runs in the session folder" grep -qxF "started $HOME/alpha" "$HOME/stub.log"
 jq --arg id "$ID1" '. + [{"sessionId":$id,"id":"00000001","kind":"background"}]' "$T/agents.orig" > "$HOME/agents.json"
 S=$(run start "s:$ID1"); check "within lock and listed: running" "$S" '. == {"ok":true,"state":"running"}'
 cp "$T/agents.orig" "$HOME/agents.json"
+: > "$HOME/stub.log"; S=$(run start "s:$IDN")
+yes_ "blank map name: --resume with the transcript title" grep -qxF -- "--bg --remote-control=Own Title C --resume $IDN" "$HOME/stub.log"
 
 : > "$HOME/stub.log"
 S1=$(run start "s:$ID8"); S2=$(run start "p:$HOME/beta")

@@ -31,11 +31,12 @@ obwohl die Zeile schon drinsteht, ist genau das der Grund. Termux nie „Beenden
 beendet alle laufenden Claude-Sitzungen.
 
 `list` gibt `{"v":1,"agents":true|false,"items":[…]}` aus, je Eintrag
-`{key,kind,id,title,dir,last,running,wait,bg}` und wahlweise `alias`. Bei einer aktiven Sitzung kommt
-`title` aus dem Namen, den `claude agents --json` meldet (wie in der Claude-App; ein leerer oder nur
-aus Leerzeichen bestehender Name zählt nicht), sonst aus `claude-titel` bzw. `~/.claude-sessions`.
-`alias` ist der Name aus `~/.claude-sessions`, wenn er vom gezeigten Titel abweicht (damit der Filter
-in RootD die Sitzung auch unter ihm findet). `running`: die Sitzung ist aktiv, bei einer
+`{key,kind,id,title,dir,last,running,wait,bg}` und wahlweise `alias`. `title` einer Sitzung ist der
+Name aus `~/.claude-sessions`, sonst (Name leer oder nur Leerzeichen) bei einer aktiven Sitzung der Name,
+den `claude agents --json` meldet (wie in der Claude-App; leer zählt nicht), sonst der eigene Titel aus
+`claude-titel`. Derselbe Name geht beim Start an `--remote-control`. `alias` ist der andere bekannte
+Name, wenn er vom gezeigten Titel abweicht: zuerst der Name aus der Claude-App, sonst der Titel aus
+`claude-titel` (damit der Filter in RootD die Sitzung auch unter ihm findet). `running`: die Sitzung ist aktiv, bei einer
 Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf den Besitzer
 (`state`/`status` = `blocked`). `bg`: genau eine Sitzung ist aktiv (bei einer
 Projektzeile: genau eine in ihrem Ordner), und sie läuft im Hintergrund – nur dann bietet RootD `[stop]` an

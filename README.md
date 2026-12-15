@@ -90,7 +90,8 @@ Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
 - Kachel `claude` (siebte Kachel, dritte Reihe; in `tiles` abschaltbar und sortierbar): `N run`, `N wait`, sobald
   eine Sitzung auf eine Antwort wartet, sonst `idle`; `setup`, wenn in Termux etwas fehlt
 - Tipp auf die Kachel oder `:c` öffnet die Liste: wartende Sitzungen zuerst, dann laufende, angeheftete Projekte,
-  zuletzt benutzte; laufende Sitzungen tragen den Namen, den sie in der Claude-App haben
+  zuletzt benutzte; jede Sitzung trägt den Namen aus der eigenen Liste `~/.claude-sessions`, nur wenn der
+  dort leer ist, den Namen aus der Claude-App (laufend) oder ihren eigenen Titel
 - Tipp auf eine Zeile startet die Sitzung im Hintergrund und holt die Claude-App nach vorne; läuft sie schon, nur
   die App. Nie zwei Prozesse auf einer Sitzung, mit einer Lücke: startet das Termux-Widget bzw. ein Shortcut
   dieselbe Sitzung in denselben zwei Sekunden, kennt es RootDs Sperre nicht (siehe `termux/README.md`)
@@ -99,7 +100,7 @@ Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
   Sicherung), die Zeile zeigt `stopping`, die Liste bleibt offen. Das Gespräch bleibt erhalten, ein Tipp auf die
   Zeile setzt es fort. Kein `[stop]` für eine Sitzung im Termux-Fenster, für eine Zeile, die gerade startet, und
   für eine Projektzeile mit mehreren laufenden Sitzungen
-- `[all N]`: die ganze Liste mit Filterzeile (Titel, alter Name aus `~/.claude-sessions`, Ordnername)
+- `[all N]`: die ganze Liste mit Filterzeile (Titel, Name aus der Claude-App oder eigener Titel, Ordnername)
 - `[+ new project]`: Name und Beschreibung; legt Ordner, Sitzung und die Zeile in `~/.claude-sessions` an wie
   „Neue Idee“ und öffnet die Claude-App
 - Fehlt etwas (Termux, Berechtigung, `allow-external-apps`, das Skript, `claude`, `jq` oder `flock`), sagt eine
