@@ -569,4 +569,5 @@ Nur ein Test vor dem Bau: RootD nimmt dabei nichts an und speichert nichts. Nur 
 - [ ] In den Kontakten oder in WhatsApp (Chat → Menü → „Verknüpfung hinzufügen“): `added: …`.
 - [ ] Das Handy neu starten und die Startseite öffnen: sie ist sofort da, nichts hängt. Danach `:sc` wie oben.
 - [ ] Den Nothing-Launcher als Start-App wählen, RootD über sein App-Symbol öffnen, `:sc` → `not the home app`. Danach RootD wieder als Start-App einstellen.
+- [ ] RootD wieder als Start-App setzen, `:sc` noch einmal: die Zahl ist wieder da.
 - [ ] Nach `:crash` (sicherer Start): in Chrome noch einmal „Zum Startbildschirm hinzufügen“ mit einer neuen Seite → `added: <name>` wie sonst; die App, in der man ist, bleibt vorn.

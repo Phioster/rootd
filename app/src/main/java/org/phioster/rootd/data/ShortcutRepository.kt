@@ -95,16 +95,12 @@ class ShortcutRepository(
         inFlight.set(true)
         scope.launch {
             try {
-                // Not a child: a hung binder call cannot hold this coroutine past the time-out.
+                // Not a child: a hung binder call cannot hold this coroutine past the time-out. The query
+                // publishes its own result, so a late answer still arrives; inFlight keeps a second one out.
                 val query = scope.async(Dispatchers.IO) { query() }
-                when (val r = withTimeoutOrNull(LOAD_TIMEOUT_MS) { query.await() }) {
-                    null -> Log.w(TAG, "shortcut query timed out")
-                    Load.NoHost -> hostState.value = false
-                    is Load.Done -> {
-                        hostState.value = true
-                        publishedState.value = r.list
-                    }
-                    Load.Failed -> Unit
+                if (withTimeoutOrNull(LOAD_TIMEOUT_MS) { query.await() } == null) {
+                    dirty.set(true) // the next trigger after the stuck call returned loads again
+                    Log.w(TAG, "shortcut query timed out")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -123,10 +119,15 @@ class ShortcutRepository(
         class Done(val list: List<Published>) : Load
     }
 
-    /** On IO; never throws. */
+    /**
+     * On IO; never throws; applies its own result (also when it comes after the time-out). Home -> not home: the
+     * old list is kept until it is stale or dirty (only [hostPermission] flips); opening one of its shortcuts then
+     * says NOT_HOME ([open]'s SecurityException path).
+     */
     private fun query(): Load = try {
         val apps = launcherApps ?: throw IllegalStateException("no launcher apps")
         if (!apps.hasShortcutHostPermission()) {
+            hostState.value = false
             Load.NoHost
         } else {
             dirty.set(false) // a change during the query makes the list stale again
@@ -134,6 +135,8 @@ class ShortcutRepository(
             val raw = rawFrom(apps.getShortcuts(ShortcutQuery().setQueryFlags(QUERY_FLAGS), user).orEmpty())
             val list = publishedFrom(raw, runCatching { appLabels() }.getOrDefault(emptyMap()))
             Log.i(TAG, "shortcuts: ${list.size} of ${raw.size} in ${SystemClock.elapsedRealtime() - t0} ms")
+            hostState.value = true
+            publishedState.value = list
             Load.Done(list)
         }
     } catch (t: Throwable) {
@@ -190,7 +193,7 @@ class ShortcutRepository(
         } catch (e: SecurityException) {
             if (hasHost() == false) OpenResult.NOT_HOME else OpenResult.GONE
         } catch (t: Throwable) {
-            Log.w(TAG, "could not open shortcut of $pkg: ${t.javaClass.name}")
+            Log.w(TAG, "could not open a shortcut: ${t.javaClass.name}")
             OpenResult.FAILED
         }
     }
@@ -223,7 +226,7 @@ class ShortcutRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                Log.w(TAG, "could not ask shortcuts of $pkg: ${t.javaClass.name}")
+                Log.w(TAG, "could not ask shortcuts: ${t.javaClass.name}")
             }
         }
         out
@@ -243,7 +246,7 @@ class ShortcutRepository(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
-                    Log.w(TAG, "could not pin shortcuts of $pkg: ${t.javaClass.name}")
+                    Log.w(TAG, "could not pin shortcuts: ${t.javaClass.name}")
                 }
             }
         }

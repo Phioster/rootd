@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,17 +60,26 @@ class PinActivity : ComponentActivity() {
             } catch (t: Throwable) {
                 null
             }
-            val app = applicationContext as RootdApp
-            app.appScope.launch {
-                val (outcome, name) = withContext(Dispatchers.IO) {
-                    try {
-                        if (request == null) PinOutcome.INVALID to "" else app.shortcutRepository.accept(request)
-                    } catch (t: Throwable) {
-                        Log.w("PinActivity", "pin request failed: ${t.javaClass.name}")
-                        PinOutcome.INVALID to ""
+            // Only unparcelled so far: no call into the request's binder before the pending check. One decision
+            // at a time, process-wide, on its own single thread: a forged binder that never answers holds at most
+            // that one thread, and every request meanwhile is refused at once without touching its binder.
+            if (request == null || !decisionPending.compareAndSet(false, true)) {
+                line.value = pinLine(PinOutcome.INVALID, "")
+            } else {
+                val app = applicationContext as RootdApp
+                app.appScope.launch {
+                    val (outcome, name) = withContext(decisionThread) {
+                        try {
+                            app.shortcutRepository.accept(request)
+                        } catch (t: Throwable) {
+                            Log.w("PinActivity", "pin request failed: ${t.javaClass.name}")
+                            PinOutcome.INVALID to ""
+                        } finally {
+                            decisionPending.set(false) // also when the answer comes after the window closed
+                        }
                     }
+                    line.value = pinLine(outcome, name)
                 }
-                line.value = pinLine(outcome, name)
             }
             setContent {
                 RootdTheme(paletteById(null), BackgroundMode.PRESET, 1f) {
@@ -118,5 +129,12 @@ class PinActivity : ComponentActivity() {
     private companion object {
         const val SHOW_MS = 1500L
         const val MAX_WAIT_MS = 8_000L
+
+        /** Process-wide: a pin decision is running (set before its first binder call, cleared when it returns). */
+        val decisionPending = AtomicBoolean(false)
+
+        /** At most one IO thread is ever spent on pin decisions. */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val decisionThread = Dispatchers.IO.limitedParallelism(1)
     }
 }
