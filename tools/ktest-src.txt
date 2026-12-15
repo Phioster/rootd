@@ -14,3 +14,4 @@ core/SettingsSummary.kt
 core/ClaudeList.kt
 core/ClaudeGate.kt
 core/ClaudePanelLogic.kt
+core/Feed.kt
