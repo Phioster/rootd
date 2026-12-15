@@ -19,3 +19,5 @@ core/FeedText.kt
 core/FeedDate.kt
 core/News.kt
 core/NewsFetch.kt
+core/NewsSwipe.kt
+core/NewsList.kt

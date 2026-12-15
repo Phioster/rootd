@@ -47,3 +47,14 @@ internal fun openAppDetails(context: Context): Boolean {
         .onFailure { Log.w("HomeScreen", "could not open the app details", it) }
         .isSuccess
 }
+
+/**
+ * Opens a news link in the default browser: only an `http`/`https` address ([safeNewsUrl]); false when the link
+ * is not one or no app takes it.
+ */
+internal fun openNewsLink(context: Context, link: String): Boolean {
+    val url = org.phioster.rootd.core.safeNewsUrl(link) ?: return false
+    return runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { Log.w("HomeScreen", "no app for a news link", it) }.isSuccess
+}

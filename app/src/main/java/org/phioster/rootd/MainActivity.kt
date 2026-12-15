@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
     private var widgetPickerOpen by mutableStateOf(false)
     private var editOpen by mutableStateOf(false)
     private var claudeOpen by mutableStateOf(false)
+    /** The news page (left of page 1): closed by Back and Home, left as it is by a stop (the browser's Back returns to it). */
+    private var newsOpen by mutableStateOf(false)
     private var promptResetTick by mutableIntStateOf(0)
     private var pageResetTick by mutableIntStateOf(0)
 
@@ -83,7 +85,7 @@ class MainActivity : ComponentActivity() {
         // A launcher never closes on Back; drawer and settings register their own handlers above this one.
         onBackPressedDispatcher.addCallback(this) {
             menuOpen = false; pickerOpen = false; widgetPickerOpen = false; settingsOpen = false; drawerOpen = false
-            editOpen = false; claudeOpen = false
+            editOpen = false; claudeOpen = false; newsOpen = false
         }
         setContent {
             val settings by (application as RootdApp).settingsStore.settings.collectAsState()
@@ -116,6 +118,9 @@ class MainActivity : ComponentActivity() {
                     onEditOpenChange = { editOpen = it },
                     claudeOpen = claudeOpen,
                     onClaudeOpenChange = { claudeOpen = it },
+                    newsOpen = newsOpen,
+                    onNewsOpenChange = { newsOpen = it },
+                    safeStart = safeStart,
                     promptResetTick = promptResetTick,
                     pageResetTick = pageResetTick,
                 )
@@ -156,11 +161,12 @@ class MainActivity : ComponentActivity() {
         if (isRetry(intent)) retryRootd(this)
         // Home pressed while RootD is in front: back to the bare home screen with an empty prompt. With
         // nothing open over it (the edit mode counts as open), also back to page 0. Coming back from another
-        // app keeps the page.
+        // app keeps the page. The news page closes in any case, onto page 1 (it opens only over page 1).
         val toFirstPage = inFront &&
-            !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen || claudeOpen)
+            !(drawerOpen || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || editOpen || claudeOpen || newsOpen)
         editOpen = false
         claudeOpen = false
+        newsOpen = false
         drawerOpen = false
         settingsOpen = false
         menuOpen = false
@@ -193,7 +199,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         inFront = false
         // Leaving the app ends the edit mode (a move already dropped is written; one mid-drag goes back) and
-        // closes the claude panel.
+        // closes the claude panel. The news page stays: coming back from an article shows the same list.
         editOpen = false
         claudeOpen = false
         // Not while an add flow's bind or configure screen is in front (WidgetHost.keepListening).

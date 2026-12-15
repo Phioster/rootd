@@ -63,13 +63,12 @@ private fun commandTable(openSettings: () -> Unit, openClaude: () -> Unit, news:
     "settings" to { openSettings(); true },
     "c" to { openClaude(); true },
     "claude" to { openClaude(); true },
-    // Temporary proof of life of the news repository (Plan 4, Task 3); Task 4 replaces what it does.
     "news" to { news(); true },
 )
 
 /**
  * Runs the `:command` [name]; false for unknown commands. [openSettings] shows the settings screen,
- * [openClaude] the claude panel, [news] refreshes the news and reports the count.
+ * [openClaude] the claude panel, [news] the news page (or says that it is off).
  */
 fun runPromptCommand(name: String, openSettings: () -> Unit, openClaude: () -> Unit, news: () -> Unit): Boolean =
     commandTable(openSettings, openClaude, news)[name]?.invoke() ?: false

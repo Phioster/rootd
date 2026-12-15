@@ -456,10 +456,11 @@ private fun Modifier.itemPress(onTap: () -> Unit, onLongPress: () -> Unit): Modi
  * the widget's: its moves are only counted until the widget's frame hands it over ([WidgetTouchGate.isReleased],
  * a drag the widget did not claim); then the axis is chosen from the whole move since the down, as usual.
  * A widget that claims the drag (a list scrolling) has Compose consume its moves, which ends it here.
+ * [onStart] gets the axis and the whole move since the down (its sign says which way the drag goes).
  */
 internal suspend fun PointerInputScope.detectHomeDrags(
     gate: WidgetTouchGate?,
-    onStart: (DragAxis) -> Unit,
+    onStart: (axis: DragAxis, total: Offset) -> Unit,
     onDrag: (axis: DragAxis, change: PointerInputChange, delta: Offset) -> Unit,
     onEnd: (DragAxis) -> Unit,
     onCancel: (DragAxis) -> Unit,
@@ -479,7 +480,7 @@ internal suspend fun PointerInputScope.detectHomeDrags(
         val a = dragAxis(total.x, total.y, slop) ?: continue
         axis = a
         change.consume()
-        onStart(a)
+        onStart(a, total)
         val distance = total.getDistance()
         onDrag(a, change, total * ((distance - slop) / distance)) // the part past the slop
     }

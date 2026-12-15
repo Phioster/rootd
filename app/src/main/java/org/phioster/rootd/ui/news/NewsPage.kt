@@ -1,0 +1,210 @@
+package org.phioster.rootd.ui.news
+
+import androidx.compose.foundation.ExperimentalLayoutApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import java.util.TimeZone
+import kotlinx.coroutines.delay
+import org.phioster.rootd.core.NewsItem
+import org.phioster.rootd.core.NewsSource
+import org.phioster.rootd.core.newsAge
+import org.phioster.rootd.core.newsListModel
+import org.phioster.rootd.core.newsRowKind
+import org.phioster.rootd.core.newsSelectedTopic
+import org.phioster.rootd.core.newsTopics
+import org.phioster.rootd.data.NewsState
+import org.phioster.rootd.ui.theme.Term
+
+/** A downward pull at the top of the list past this refreshes, once per gesture. */
+private val PullDistance = 72.dp
+private const val AGE_TICK_MS = 60_000L
+
+/**
+ * The news page (spec 7.15, variant B): `> news` with the state on the right (a tap refreshes), the topic row
+ * (wraps, never scrolls sideways), and the list, newest first, ending [bottomInset] above the page's bottom
+ * (the prompt stays there). A pull down at the top of the list refreshes. [hasPicture] says which items get a
+ * picture slot ([image]: item, hero); without it every row is a text row.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NewsPage(
+    state: NewsState,
+    topic: String,
+    sources: List<NewsSource>,
+    onTopic: (String) -> Unit,
+    onOpen: (NewsItem) -> Unit,
+    onRefresh: () -> Unit,
+    bottomInset: Dp,
+    modifier: Modifier = Modifier,
+    hasPicture: (NewsItem) -> Boolean = { false },
+    image: @Composable (NewsItem, Boolean) -> Unit = { _, _ -> },
+) {
+    // The ages and the 3-day cut follow the clock while the page is composed.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state) {
+        now = System.currentTimeMillis()
+        while (true) {
+            delay(AGE_TICK_MS)
+            now = System.currentTimeMillis()
+        }
+    }
+    val model = remember(state, topic, sources, now) {
+        newsListModel(
+            state.items, state.fetchedMs, state.loading, state.offline, state.loaded, topic, sources, now,
+            TimeZone.getDefault().getOffset(state.fetchedMs.coerceAtLeast(0L)).toLong(),
+        )
+    }
+    val topics = remember(sources) { newsTopics(sources) }
+    val selected = newsSelectedTopic(topic, sources)
+    val listState = rememberLazyListState()
+    // A new topic starts at its top; the first composition (coming back from the browser) keeps the place.
+    var shownTopic by remember { mutableStateOf(selected) }
+    LaunchedEffect(selected) {
+        if (selected != shownTopic) {
+            shownTopic = selected
+            listState.scrollToItem(0)
+        }
+    }
+    val pullPx = with(LocalDensity.current) { PullDistance.toPx() }
+    val refresh by rememberUpdatedState(onRefresh)
+    val pull = remember(pullPx) { PullToRefresh(pullPx) { refresh() } }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("> news", color = Term.Ink, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Box(
+                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable { refresh() }.padding(horizontal = 4.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(model.header, color = Term.InkDim, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (t in topics) TopicChip(t, t == selected) { onTopic(t) }
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .nestedScroll(pull)
+                .graphicsLayer { translationY = pull.pull.coerceAtMost(pullPx) / 2f },
+            contentPadding = PaddingValues(bottom = bottomInset),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val empty = model.empty
+            if (empty != null) {
+                item(key = "empty") {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                        Text(empty.line, color = Term.InkDim, style = MaterialTheme.typography.bodyMedium)
+                        empty.hint?.let { Text(it, color = Term.InkFaint, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+            itemsIndexed(model.items, key = { i, _ -> model.keys[i] }) { i, item ->
+                NewsRow(
+                    item = item,
+                    age = newsAge(item.publishedMs, now),
+                    kind = newsRowKind(i, hasPicture(item)),
+                    onOpen = { onOpen(item) },
+                    image = image,
+                )
+            }
+        }
+    }
+}
+
+/** One topic: `[name]`, the chosen one outlined in the accent; 48 dp tall to touch, the panel inside it. */
+@Composable
+private fun TopicChip(topic: String, selected: Boolean, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .border(1.dp, if (selected) Term.Ink else Term.InkFaint, RectangleShape)
+                .background(Term.Panel.copy(alpha = Term.TileAlpha), RectangleShape)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+            Text(
+                "[$topic]",
+                color = if (selected) Term.Ink else Term.InkDim,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Pull to refresh without a container: the part of a drag down that the list does not use at its top is
+ * collected in [pull]; past [thresholdPx] [onRefresh] runs once, and the drag's end (its fling) resets both.
+ * Pulling back up first gives back the collected way before the list scrolls.
+ */
+private class PullToRefresh(private val thresholdPx: Float, private val onRefresh: () -> Unit) : NestedScrollConnection {
+    var pull by mutableFloatStateOf(0f)
+        private set
+    private var fired = false
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || available.y >= 0f || pull <= 0f) return Offset.Zero
+        val used = available.y.coerceAtLeast(-pull)
+        pull += used
+        return Offset(0f, used)
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+        pull += available.y
+        if (!fired && pull >= thresholdPx) {
+            fired = true
+            onRefresh()
+        }
+        return Offset(0f, available.y)
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        pull = 0f
+        fired = false
+        return Velocity.Zero
+    }
+}

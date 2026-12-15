@@ -47,9 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.DragAxis
@@ -74,6 +72,13 @@ import org.phioster.rootd.core.ClaudeTap
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.claudeTileValue
 import org.phioster.rootd.core.toggleClaudePin
+import org.phioster.rootd.core.newsDragStarts
+import org.phioster.rootd.core.settleNews
+import org.phioster.rootd.ui.news.NewsPage
+import org.phioster.rootd.ui.news.rememberNewsMotion
+import androidx.compose.foundation.background
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.Color
 import org.phioster.rootd.data.TermuxBridge
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
@@ -93,7 +98,8 @@ private val OpenDistance = 72.dp
 private val OpenFling = 600.dp // per second, upward
 private const val SETTINGS_FADE_MS = 180
 private const val NOT_FOUND_MS = 2000L
-private const val NEWS_COMMAND_WAIT_MS = 40_000L
+/** The news layer's dim over the wallpaper, at full open. */
+private const val NEWS_SCRIM_ALPHA = 0.5f
 
 /**
  * The home screen: pages of a 4-column grid (page 0 with the status tiles on top), and fixed under them on
@@ -116,6 +122,9 @@ fun HomeScreen(
     onEditOpenChange: (Boolean) -> Unit,
     claudeOpen: Boolean,
     onClaudeOpenChange: (Boolean) -> Unit,
+    newsOpen: Boolean = false,
+    onNewsOpenChange: (Boolean) -> Unit = {},
+    safeStart: Boolean = false,
     promptResetTick: Int = 0,
     pageResetTick: Int = 0,
 ) {
@@ -144,17 +153,6 @@ fun HomeScreen(
         }
     }
     val say = { text: String -> messageText = text; messageTick++ }
-    // `:news` (temporary, Plan 4 Task 3): refresh, then `news: N items` once no refresh runs any more.
-    val newsScope = rememberCoroutineScope()
-    val newsCommand = {
-        val news = app.newsRepository
-        news.refresh()
-        newsScope.launch {
-            val s = withTimeoutOrNull(NEWS_COMMAND_WAIT_MS) { news.state.first { it.loaded && !it.loading } }
-            say(if (s == null) "news: still loading" else "news: ${s.items.size} items")
-        }
-        Unit
-    }
     LaunchedEffect(widgetAdd.failures) { if (widgetAdd.failures > 0) say("widget not added") }
 
     // The claude area (ClaudePanel.kt). The repository is touched only once the tile is on or the panel was
@@ -216,6 +214,8 @@ fun HomeScreen(
     }
     // Distance from the window's bottom to the top of the dock (or the prompt): the panel's anchor.
     var claudeBottom by remember { mutableStateOf(0.dp) }
+    // The bottom column's content height (paused line, card, dock, prompt), for the news list's end.
+    var bottomColumnPx by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val claudeTap: (ClaudeEntry, ClaudeTap) -> Unit = { entry, tap ->
         val claude = app.claudeRepository
@@ -279,6 +279,28 @@ fun HomeScreen(
     val openDrawer: (Boolean) -> Unit = remember(motion) { { open -> motion.settle(open); setDrawerOpen(open) } }
     LaunchedEffect(drawerOpen) { motion.settle(drawerOpen) }
 
+    // The news layer left of page 1 (spec 7.15; ui/news). [newsOpen] is where it is going; a change from outside
+    // (`:news`, Back, Home) settles it there, the pull on the home screen and the pull back on it move it. With
+    // the page off nothing of it exists and the pull does what it did before (nothing).
+    val news = rememberNewsMotion()
+    val setNewsOpen by rememberUpdatedState(onNewsOpenChange)
+    val latestNewsOpen by rememberUpdatedState(newsOpen)
+    val newsEnabled = settings.newsEnabled
+    val latestNewsEnabled by rememberUpdatedState(newsEnabled)
+    var newsWidthPx by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(newsOpen) { news.settle(newsOpen) }
+    LaunchedEffect(newsEnabled) {
+        if (!newsEnabled) {
+            news.snapClosed()
+            setNewsOpen(false)
+        }
+    }
+    // Any part of it on screen: the layer is composed (and only then is the repository touched).
+    val newsComposed by remember { derivedStateOf { news.shown > 0f } }
+    // Mostly on screen: the dock, the home-app card and the edit panel are not composed; the prompt stays.
+    val newsCovers by remember { derivedStateOf { news.shown > 0.5f } }
+    val newsFullyOpen by remember { derivedStateOf { news.shown >= 1f } }
+
     // The dock's `[from dock]` panel (the app key), here so that anything else closes it: a tap or swipe
     // anywhere outside it, Back, Home, the drawer, the menu, the settings.
     var dockConfirm by remember { mutableStateOf<String?>(null) }
@@ -288,9 +310,16 @@ fun HomeScreen(
     LaunchedEffect(promptResetTick) {
         dockConfirm = null
         if (!latestDrawerOpen) motion.settle(false)
+        if (!latestNewsOpen) news.settle(false)
     }
     val covered = drawerOpen || drawerShown || menuOpen || settingsOpen || pickerOpen || claudeOpen
     LaunchedEffect(covered) { if (covered) { dockConfirm = null; setEditOpen(false) } }
+    LaunchedEffect(newsCovers) { if (newsCovers) dockConfirm = null }
+    // What keeps the news pull away (Review Focus 3): any overlay, the home menu included, and the edit mode.
+    val newsBlocked by rememberUpdatedState(
+        drawerOpen || drawerShown || settingsOpen || menuOpen || pickerOpen || widgetPickerOpen || claudeOpen,
+    )
+    val latestEditOpen by rememberUpdatedState(editOpen)
 
     // The pages: the pager, the grid's metrics and adding apps (HomeGrid.kt).
     val pages = rememberHomePages(
@@ -301,6 +330,18 @@ fun HomeScreen(
         pageResetTick = pageResetTick,
     )
     val pageSwipe = pages.swipe
+    // `:news`: the page opens over page 1 (the pager goes there first, so Back and Home land on page 1).
+    val newsScope = rememberCoroutineScope()
+    val openNews: () -> Unit = {
+        if (!settings.newsEnabled) say("news page is off")
+        else {
+            newsScope.launch { pages.pager.scrollToPage(0) }
+            setNewsOpen(true)
+        }
+    }
+    val openArticle: (org.phioster.rootd.core.NewsItem) -> Unit = { item ->
+        if (!openNewsLink(context, item.link)) say("no browser")
+    }
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
     // The edit mode (EditMode.kt): on by a long press on an item, off by done, Back, Home, the drawer, a stop.
     val edit = rememberEditState()
@@ -364,7 +405,10 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .focusable()
-            .onSizeChanged { motion.heightPx = it.height.toFloat() }
+            .onSizeChanged {
+                motion.heightPx = it.height.toFloat()
+                newsWidthPx = it.width.toFloat()
+            }
             .onGloballyPositioned { geometry.root = it }
             // Watches every gesture first (nothing is consumed here): one that starts outside the dock's panel
             // closes it once it ends as a tap or moves past the touch slop. Not at the down: the panel's going
@@ -386,6 +430,14 @@ fun HomeScreen(
             }
     ) {
         EditDim(edit)
+        // Under the news layer the wallpaper shows, dimmed with the layer's position.
+        if (newsEnabled && newsComposed) {
+            Box(
+                Modifier.matchParentSize()
+                    .graphicsLayer { alpha = news.shown }
+                    .background(Color.Black.copy(alpha = NEWS_SCRIM_ALPHA))
+            )
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -396,7 +448,7 @@ fun HomeScreen(
                 // or a drag consumes its moves, which cancels the tap.
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onLongPress = { if (!overlayOpen && !edit.active) setMenuOpen(true) },
+                        onLongPress = { if (!overlayOpen && !edit.active && news.shown == 0f) setMenuOpen(true) },
                         onTap = {
                             when {
                                 !edit.active || edit.dragging || edit.settling -> Unit
@@ -409,18 +461,42 @@ fun HomeScreen(
                 // Sideways: the pages (see detectHomeDrags for how the axis is chosen). Up: the drawer rises
                 // with the finger from the first pixel past the touch slop. Down: the notification shade, once
                 // past the threshold. The direction is fixed by the first move.
-                .pointerInput(thresholdPx, openPx, openFlingPx, pageSwipe, widgetViews) {
+                .pointerInput(thresholdPx, openPx, openFlingPx, pageSwipe, widgetViews, pages, news) {
                     val tracker = VelocityTracker()
+                    val newsTracker = VelocityTracker()
                     var drawerDrag = false
                     var decided = false
                     var dragged = 0f
                     var fired = false
                     var paging = false
+                    var newsDrag = false
+                    var newsHeld = false
                     detectHomeDrags(
                         gate = widgetViews.gate,
-                        onStart = { axis ->
+                        onStart = { axis, total ->
+                            // Gesture ownership (Plan 4 Task 4): a sideways drag is the news layer's or the
+                            // pager's, decided here once, before the pager is touched, and never handed over
+                            // mid-gesture. The layer takes only a rightward pull from page 1 at rest, outside
+                            // the edit mode, with no overlay open, or a drag on the layer itself
+                            // (newsDragStarts); everything else runs exactly the code path of 0.3.0. While the
+                            // layer shows at all, this detector does nothing else: no page swipe, no drawer
+                            // swipe up, no notification pull (and no long-press menu, above).
+                            newsHeld = news.shown > 0f
                             if (axis == DragAxis.Horizontal) {
-                                paging = !overlayOpen
+                                newsDrag = newsDragStarts(
+                                    enabled = latestNewsEnabled,
+                                    page = pages.pager.currentPage,
+                                    pageFraction = pages.pager.currentPageOffsetFraction,
+                                    dx = total.x,
+                                    editActive = edit.active || latestEditOpen,
+                                    overlayOpen = newsBlocked,
+                                    newsShown = news.shown,
+                                )
+                                if (newsDrag) {
+                                    newsTracker.resetTracking()
+                                    news.stop()
+                                }
+                                paging = !newsDrag && !newsHeld && !overlayOpen
                                 if (paging) pageSwipe.start()
                             } else {
                                 tracker.resetTracking()
@@ -432,6 +508,12 @@ fun HomeScreen(
                         },
                         onEnd = { axis ->
                             if (axis == DragAxis.Horizontal) {
+                                if (newsDrag) {
+                                    val velocity = newsTracker.calculateVelocity().x
+                                    val open = settleNews(news.shown, velocity, openFlingPx, latestNewsOpen)
+                                    news.settle(open)
+                                    setNewsOpen(open)
+                                }
                                 if (paging) pageSwipe.end(fling = true)
                             } else if (drawerDrag) {
                                 // Up is negative. Far enough up, or flung up: open from where it is; a fling
@@ -443,20 +525,27 @@ fun HomeScreen(
                             }
                             drawerDrag = false
                             paging = false
+                            newsDrag = false
                         },
                         onCancel = { axis ->
                             if (axis == DragAxis.Horizontal) {
+                                if (newsDrag) news.settle(latestNewsOpen)
                                 if (paging) pageSwipe.end(fling = false)
                             } else if (drawerDrag) {
                                 motion.settle(open = latestDrawerOpen)
                             }
                             drawerDrag = false
                             paging = false
+                            newsDrag = false
                         },
                         onDrag = { axis, change, delta ->
                             if (axis == DragAxis.Horizontal) {
+                                if (newsDrag) {
+                                    newsTracker.addPosition(change.uptimeMillis, change.position)
+                                    news.dragBy(delta.x, newsWidthPx)
+                                }
                                 if (paging) pageSwipe.drag(change, delta.x)
-                            } else {
+                            } else if (!newsHeld) {
                                 val dy = delta.y
                                 tracker.addPosition(change.uptimeMillis, change.position)
                                 if (!decided) {
@@ -486,7 +575,8 @@ fun HomeScreen(
                 icons = app.iconCache,
                 tintIcons = settings.tintIcons,
                 onLaunch = launchApp,
-                modifier = editGestures,
+                // Pushed aside by the news layer, so it reads as a page; at rest (0) where it always was.
+                modifier = Modifier.graphicsLayer { translationX = news.shown * size.width }.then(editGestures),
                 widget = widget,
                 onItemLongPress = onItemLongPress,
                 editLook = edit.look(resizeHandles = { ResizeHandles(resizeSpec) }),
@@ -508,23 +598,42 @@ fun HomeScreen(
                     }
                 },
             )
+            // Over the pages, under the bottom column (the prompt stays usable on it), under every overlay.
+            if (newsEnabled && newsComposed) {
+                val newsRepo = app.newsRepository
+                val newsState by newsRepo.state.collectAsState()
+                // The page became visible, or RootD came back to the front with it open (15-minute rule there).
+                LaunchedEffect(newsFullyOpen, resumed) { if (newsFullyOpen && resumed) newsRepo.pageShown(safeStart) }
+                NewsPage(
+                    state = newsState,
+                    topic = settings.newsTopic,
+                    sources = settings.newsSources,
+                    onTopic = { t -> store.update { it.copy(newsTopic = t) } },
+                    onOpen = openArticle,
+                    onRefresh = { newsRepo.refresh() },
+                    bottomInset = with(density) { bottomColumnPx.toDp() } + 16.dp + 8.dp,
+                    modifier = Modifier.graphicsLayer { translationX = -(1f - news.shown) * size.width },
+                )
+            }
             // Children that draw nothing (empty dock, no card) take no space and no gap.
             Column(
                 // Not over the keyboard while the claude panel is open: its fields sit right above the keyboard
                 // and the dock and the prompt stay under it.
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .then(if (claudeOpen) Modifier else Modifier.imePadding())
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    // Its content's height (no keyboard): where the news list ends.
+                    .onSizeChanged { bottomColumnPx = it.height.toFloat() },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (anyPaused) WidgetsPausedLine(onLoad = { app.loadWidgets() })
-                if (!homeRole.held && !settings.homeCardDismissed) {
+                if (!newsCovers && !homeRole.held && !settings.homeCardDismissed) {
                     HomeAppCard(
                         onSet = { homeRole.request() },
                         onLater = { store.update { it.copy(homeCardDismissed = true) } },
                     )
                 }
-                if (edit.active) {
+                if (edit.active && !newsCovers) {
                     EditPanel(
                         onAddWidget = { setWidgetPickerOpen(true) },
                         // The panel was opened for this one item: removing it also ends the edit mode.
@@ -545,7 +654,7 @@ fun HomeScreen(
                     },
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Dock(
+                    if (!newsCovers) Dock(
                         apps = dockApps,
                         icons = app.iconCache,
                         tintIcons = settings.tintIcons,
@@ -574,7 +683,7 @@ fun HomeScreen(
                                 name,
                                 openSettings = { setSettingsOpen(true) },
                                 openClaude = { setClaudeOpen(true) },
-                                news = newsCommand,
+                                news = openNews,
                             )
                         },
                         resetKey = promptResetTick,

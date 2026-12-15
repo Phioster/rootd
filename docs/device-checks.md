@@ -406,3 +406,39 @@ Raster füllt die Höhe:
 - [ ] Flugmodus an, `:news`: nach kurzer Zeit wieder `news: N items` mit ungefähr derselben Zahl wie vorher (aus dem gespeicherten Stand); RootD läuft normal weiter, kein Fehlerdialog.
 - [ ] Flugmodus an lassen, RootD per „Beenden erzwingen“ beenden, Home, `:news`: wieder ungefähr dieselbe Zahl (der Stand kommt aus `news.json`). Danach Flugmodus aus.
 - Die 15-Minuten-Regel (Seite zeigen lädt nur, wenn der letzte Versuch 15 Minuten alt ist), die Anzeige `offline` und das Wiedereinschalten einer Quelle lassen sich erst prüfen, wenn es die Seite und die Einstellungen gibt; das prüfen die Punkte der späteren Tasks.
+
+### Task 4
+
+Hinweis: `:news` zeigt keine Zahl mehr (Task 3), sondern öffnet die Seite; die Fälle von Task 3 (offline, gespeicherter Stand, Absturz-Neustart) prüft diese Liste auf der Seite selbst.
+
+Seite öffnen und schließen
+- [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als der Hälfte (oder schnell wischen): die Seite geht ganz auf; weniger als die Hälfte langsam: sie geht zurück.
+- [ ] Auf der Nachrichtenseite nach links wischen (auch mitten auf der Liste): sie schließt sich mit dem Finger, Seite 1 kommt zurück.
+- [ ] Zurück auf der Nachrichtenseite: Seite 1. Home auf der Nachrichtenseite: Seite 1, Befehlszeile leer.
+- [ ] `:news` auf Seite 1 und auf Seite 2: die Nachrichtenseite öffnet sich; Zurück landet danach auf Seite 1 (auch wenn vorher Seite 2 offen war).
+- [ ] Auf der Nachrichtenseite: kein Dock, keine Karte „als Startbildschirm“; die Befehlszeile steht an ihrem Platz. Die Liste endet über der Befehlszeile, die letzte Meldung ist ganz lesbar.
+- [ ] Befehlszeile auf der Nachrichtenseite antippen: die Tastatur geht auf, die Zeile steht über der Tastatur, App-Suche findet Apps und startet sie; `:settings` öffnet die Einstellungen, Zurück führt wieder auf die Nachrichtenseite. Die Tastatur geht nie von selbst auf.
+- [ ] `:c` auf der Nachrichtenseite: der Claude-Bereich erscheint über der Seite, direkt über der Befehlszeile; Zurück schließt ihn, die Nachrichtenseite ist noch da.
+- [ ] Auf der Nachrichtenseite nach oben oder unten wischen: nur die Liste scrollt; kein Drawer, keine Benachrichtigungsleiste. Langer Druck auf eine leere Stelle: kein Homemenü.
+- [ ] Nach einem Absturz-Neustart (`widgets paused after a crash` sichtbar): die Zeile bleibt auch auf der Nachrichtenseite sichtbar; die Seite zeigt nur den gespeicherten Stand und lädt nichts von selbst (Kopf zeigt keine neue Uhrzeit), Herunterziehen lädt.
+
+Liste
+- [ ] Seite schließen und innerhalb von 15 Minuten wieder öffnen: der Kopf zeigt dieselbe Uhrzeit, es wird nicht neu geladen. Nach mehr als 15 Minuten öffnen: kurz `loading…`, dann eine neue Uhrzeit.
+- [ ] Kopf: `> news`, rechts `updated HH:MM` mit der Uhrzeit des letzten Stands; Tipp darauf: `loading…`, danach neue Uhrzeit.
+- [ ] Themenzeile `[all] [lokal] [polizei] …`: bricht in eine zweite Zeile um, scrollt nicht seitlich. Tipp auf `[tech]`: nur Tech-Meldungen, `[tech]` ist umrandet hervorgehoben. RootD neu starten („Beenden erzwingen“, Home), Seite öffnen: `[tech]` ist noch gewählt.
+- [ ] Meldungen: Quelle links und Alter rechts in einer gedimmten Zeile, Schlagzeile höchstens 3 Zeilen, 8 dp Abstand, gleiche Seitenränder wie die Statuskacheln. Noch keine Bilder (kommen in Task 5).
+- [ ] Am Listenanfang deutlich nach unten ziehen: die Liste geht ein Stück mit, der Kopf zeigt `loading…`, dann eine neue Uhrzeit. Kein Kreis-Symbol. Einmal ziehen löst nur ein Laden aus.
+- [ ] Tipp auf eine Meldung: der Browser öffnet den Artikel. Zurück im Browser: wieder die Nachrichtenseite, dieselbe Stelle in der Liste.
+- [ ] Ohne Browser (nur wenn leicht möglich, sonst überspringen): Tipp auf eine Meldung zeigt in der Befehlszeile kurz `no browser`.
+- [ ] Flugmodus an, Seite öffnen: der gespeicherte Stand bleibt stehen; nach dem Herunterziehen zeigt der Kopf `offline HH:MM`. Danach Flugmodus aus.
+- [ ] Erster Start ohne gespeicherten Stand und ohne Netz (nur wenn per `adb` `news.json` gelöscht werden kann, sonst überspringen): Kopf `offline`, darunter `nothing loaded yet` und `pull to retry`; mit Netz Herunterziehen lädt die Liste.
+
+Alles aus 0.3.0 geht noch
+- [ ] Seitenwechsel: auf Seite 1 nach links wischen → Seite 2; auf Seite 2 nach rechts → Seite 1 (nicht die Nachrichtenseite); erst ein weiterer Wisch nach rechts auf Seite 1 öffnet sie.
+- [ ] Auf Seite 2 (und 3) nach rechts wischen, wenn man gerade erst von Seite 1 dorthin gewischt hat: die Seite folgt dem Finger wie gewohnt, nichts von der Nachrichtenseite erscheint.
+- [ ] Hochwischen auf Seite 1 und 2 öffnet den Drawer wie bisher; Herunterwischen die Benachrichtigungen.
+- [ ] Langer Druck auf eine freie Stelle öffnet das Homemenü; bei offenem Homemenü nach rechts wischen: keine Nachrichtenseite.
+- [ ] Bearbeiten-Modus auf Seite 1 (langer Druck auf ein Element): nach rechts wischen öffnet nicht die Nachrichtenseite; ein Element an den rechten Rand ziehen wechselt die Seite wie bisher, an den linken Rand von Seite 2 zurück auf Seite 1.
+- [ ] Claude-Kachel antippen (Bereich offen), dann nach rechts wischen: keine Nachrichtenseite. Drawer halb hochziehen und seitlich bewegen: keine Nachrichtenseite.
+- [ ] Ein Widget, das selbst seitlich scrollt (falls vorhanden), auf Seite 1: es behält seine Geste.
+- [ ] Dock-Symbol lange drücken (`[from dock]`), dann nach rechts wischen: das Feld schließt sich, die Nachrichtenseite öffnet sich; nach dem Schließen ist das Dock wieder da.
