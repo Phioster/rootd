@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
+import org.phioster.rootd.core.TileText
 import org.phioster.rootd.core.WeatherNow
 import org.phioster.rootd.core.batteryTile
 import org.phioster.rootd.core.clockTile
@@ -25,9 +26,9 @@ import org.phioster.rootd.core.weatherTile
 data class StatusSnapshot(
     val clock: String,
     val date: String,
-    val battery: String,
-    val ram: String,
-    val storage: String,
+    val battery: TileText,
+    val ram: TileText,
+    val storage: TileText,
     val weather: String,
 )
 
@@ -61,7 +62,7 @@ class StatusSource(context: Context, private val weather: WeatherRepository) {
         )
     }
 
-    private fun battery(): String = runCatching {
+    private fun battery(): TileText = runCatching {
         val i = appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -71,15 +72,15 @@ class StatusSource(context: Context, private val weather: WeatherRepository) {
         batteryTile(pct, charging)
     }.getOrDefault(batteryTile(-1, false))
 
-    private fun ram(): String = runCatching {
+    private fun ram(): TileText = runCatching {
         val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         ramTile(info.availMem, info.totalMem)
     }.getOrDefault(ramTile(0, 0))
 
-    private fun storage(): String = runCatching {
+    private fun storage(): TileText = runCatching {
         val fs = StatFs(Environment.getDataDirectory().path)
         val total = fs.totalBytes
-        storageTile(total - fs.availableBytes, total)
+        storageTile(fs.availableBytes, total)
     }.getOrDefault(storageTile(0, 0))
 }

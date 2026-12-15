@@ -134,6 +134,14 @@ RAM und Speicher, Rest V] Aktualisierung nur solange der Launcher sichtbar ist; 
 höchstens alle 30 Minuten. Welche Kacheln sichtbar sind und in welcher Reihenfolge, ist
 einstellbar. [V]
 
+**Einheiten (0.4.1, entschieden 2026-12-15, Entwürfe `rootd-kacheln-entwurf.png` Variante A und
+`rootd-prozent-entwurf.png` Variante 4) [P]:** Die Zahl bleibt wie bisher (Größe, Farbe, DejaVu Mono). Die Einheit
+folgt nach einer kleinen Lücke, mit 60 % der Größe (10,8 sp neben 18 sp), blass (`InkDim`), auf derselben
+Grundlinie. Das `%` kommt aus der Android-Schrift (Sans-Serif), alles andere (`gb`, das `+` beim Laden) aus der
+Mono-Schrift. Akku `37 %` (`37 % +` beim Laden, unbekannt `-- %`); RAM bleibt der freie Arbeitsspeicher (`4.1 gb`);
+Speicher zeigt jetzt den freien Platz in GB wie die Systemeinstellungen (Bytes / 1 000 000 000; ab 10 ganze Zahl,
+darunter eine Stelle, beides abgerundet; unter 0,1 `0`; unbekannt `-- gb`), Beschriftung weiter `storage`.
+
 ### 7.3 Fremde Widgets
 
 Standardweg über Androids Widget-Host. Bearbeiten-Modus per langem Druck auf eine freie

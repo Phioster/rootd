@@ -174,7 +174,9 @@ in `docs/device-checks.md`.
 
 Aus 0.1.1 bleibt:
 
-- Statuskacheln im Raster mit drei Spalten: Uhr, Datum (Tipp öffnet den Kalender), Wetter (Open-Meteo, grober Standort), Akku, RAM, Speicher; Reihenfolge und Deckkraft einstellbar
+- Statuskacheln im Raster mit drei Spalten: Uhr, Datum (Tipp öffnet den Kalender), Wetter (Open-Meteo, grober Standort), Akku, RAM, Speicher; Reihenfolge und Deckkraft einstellbar. Akku zeigt `37 %` (beim Laden `37 % +`), RAM den freien Arbeitsspeicher (`4.1 gb`), Speicher den freien Platz
+  in GB wie die Systemeinstellungen (`133 gb`, unter 10 mit einer Stelle hinter dem Punkt, abgerundet); die Einheit
+  steht klein und blass hinter der Zahl, das `%` in der Android-Schrift
 - Dock mit bis zu fünf Apps; leeres Dock wird nicht angezeigt; langer Druck und seitlich ziehen sortiert um
 - Befehlszeile: App-Suche, sonst Websuche; dazu `:settings`, `:crash` und `:crashloop` (die beiden letzten nur zum Testen des Absturzschutzes)
 - App-Drawer: Raster mit vier Spalten, Suchfeld unten; je App (langer Druck) Info, Deinstallieren, Dock, Startseite, Verbergen
