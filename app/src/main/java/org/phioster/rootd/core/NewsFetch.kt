@@ -28,27 +28,38 @@ data class FeedRequest(val sourceId: String, val url: String, val conditional: P
 /**
  * The feeds to ask, in the sources' order: every enabled source (first of an id) with an address that can be
  * asked; nothing with the news page off. A stored validator is sent only when [cache] still holds items of that
- * source, since a `304` keeps the old items and there would be none.
+ * source (a `304` keeps the old items, and there would be none) and it was given for the same address.
  */
 fun newsFetchPlan(newsEnabled: Boolean, sources: List<NewsSource>, cache: NewsCache): List<FeedRequest> {
     if (!newsEnabled) return emptyList()
     val withItems = cache.items.mapTo(HashSet()) { it.sourceId }
     return sources.filter { it.enabled }.distinctBy { it.id }.mapNotNull { s ->
         val url = feedRequestUrl(s.url) ?: return@mapNotNull null
-        FeedRequest(s.id, url, if (s.id in withItems) conditionalHeader(cache.validators[s.id]) else null)
+        FeedRequest(s.id, url, if (s.id in withItems) conditionalHeader(cache.validators[s.id], url) else null)
     }
 }
 
 private fun headerSafe(v: String?): String? =
     v?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_VALIDATOR && it.all { c -> c in ' '..'~' } }
 
-/** What [NewsCache.validators] keeps of an answer: its `ETag`, else its `Last-Modified`; null without a usable one. */
-fun feedValidator(etag: String?, lastModified: String?): String? =
-    headerSafe(etag)?.let { ETAG + it } ?: headerSafe(lastModified)?.let { SINCE + it }
+/**
+ * What [NewsCache.validators] keeps of the answer to [requestUrl]: the address, a blank, then `etag:` and its
+ * `ETag`, else `since:` and its `Last-Modified`; null without a usable one. Addresses hold no blanks.
+ */
+fun feedValidator(requestUrl: String, etag: String?, lastModified: String?): String? {
+    val url = safeNewsUrl(requestUrl)?.takeIf { it == requestUrl } ?: return null
+    val v = headerSafe(etag)?.let { ETAG + it } ?: headerSafe(lastModified)?.let { SINCE + it } ?: return null
+    return "$url $v"
+}
 
-/** The conditional request header for a stored validator (`If-None-Match` or `If-Modified-Since`); null for anything odd. */
-fun conditionalHeader(validator: String?): Pair<String, String>? {
-    val v = validator ?: return null
+/**
+ * The conditional request header (`If-None-Match` or `If-Modified-Since`) of a stored validator, only when it
+ * was given for [requestUrl]; null for anything else (another address, the old form without one, odd values).
+ */
+fun conditionalHeader(validator: String?, requestUrl: String): Pair<String, String>? {
+    val blank = validator?.indexOf(' ') ?: return null
+    if (blank <= 0 || validator.substring(0, blank) != requestUrl) return null
+    val v = validator.substring(blank + 1)
     return when {
         v.startsWith(ETAG) -> headerSafe(v.substring(ETAG.length))?.let { "If-None-Match" to it }
         v.startsWith(SINCE) -> headerSafe(v.substring(SINCE.length))?.let { "If-Modified-Since" to it }
@@ -190,10 +201,61 @@ fun reportedLogo(source: NewsSource, logo: SourceLogo?, url: String, ok: Boolean
     return state
 }
 
-/** The source ids [cache] knows anything of (items, validator, logo state): asked before. */
-fun knownSourceIds(cache: NewsCache): Set<String> =
-    cache.items.mapTo(HashSet()) { it.sourceId } + cache.validators.keys + cache.logos.keys
+/** The ids of the enabled sources; none with the news page off. */
+fun enabledSourceIds(newsEnabled: Boolean, sources: List<NewsSource>): Set<String> =
+    if (!newsEnabled) emptySet() else sources.filter { it.enabled }.mapTo(HashSet()) { it.id }
 
-/** True when an enabled source is not in [known]: switched on or added since. */
-fun hasNewSource(sources: List<NewsSource>, known: Set<String>): Boolean =
-    sources.any { it.enabled && it.id !in known }
+/** True when an enabled source is not in [before] (the enabled ids before the change): switched on or added. */
+fun hasNewSource(sources: List<NewsSource>, before: Set<String>): Boolean =
+    sources.any { it.enabled && it.id !in before }
+
+/**
+ * Whether the header says `offline`: the last attempt (saved in the cache, so this holds after a restart) got
+ * no source to answer, or did not finish; never without an enabled source ([anyEnabled]).
+ */
+fun newsOffline(cache: NewsCache, anyEnabled: Boolean): Boolean =
+    anyEnabled && cache.attemptMs > 0 && cache.fetchedMs < cache.attemptMs
+
+private fun utf8Length(s: String): Long {
+    var n = 0L
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        n += when {
+            c.code < 0x80 -> 1
+            c.code < 0x800 -> 2
+            Character.isHighSurrogate(c) && i + 1 < s.length && Character.isLowSurrogate(s[i + 1]) -> { i++; 4 }
+            else -> 3
+        }
+        i++
+    }
+    return n
+}
+
+/**
+ * [encodeNewsCache], at most [maxBytes] bytes of UTF-8 (the reader refuses a larger file): if it is larger, the
+ * [NewsCache.seen] map is trimmed first (oldest entries), then the oldest items, then validators and logo states,
+ * until it fits.
+ */
+fun encodeNewsCacheWithin(cache: NewsCache, maxBytes: Int): String {
+    var c = cache
+    var text = encodeNewsCache(c)
+    var size = utf8Length(text)
+    // Each step keeps a share that should fit (with 10 % room), at least one less, so it ends quickly.
+    fun keep(count: Int): Int = minOf(count - 1, (count * (maxBytes * 0.9 / size)).toInt()).coerceAtLeast(0)
+    while (size > maxBytes && c.seen.isNotEmpty()) {
+        val n = keep(c.seen.size)
+        c = c.copy(seen = c.seen.entries.sortedByDescending { it.value }.take(n).associate { it.key to it.value })
+        text = encodeNewsCache(c); size = utf8Length(text)
+    }
+    while (size > maxBytes && c.items.isNotEmpty()) {
+        val n = keep(c.items.size)
+        c = c.copy(items = c.items.sortedByDescending { it.publishedMs }.take(n))
+        text = encodeNewsCache(c); size = utf8Length(text)
+    }
+    if (size > maxBytes) {
+        c = c.copy(validators = emptyMap(), logos = emptyMap())
+        text = encodeNewsCache(c)
+    }
+    return text
+}

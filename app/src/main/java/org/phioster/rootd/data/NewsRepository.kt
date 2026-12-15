@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,23 +51,24 @@ import org.phioster.rootd.core.SourceFetch
 import org.phioster.rootd.core.SourceLogo
 import org.phioster.rootd.core.decodeFeedBytes
 import org.phioster.rootd.core.decodeNewsCache
-import org.phioster.rootd.core.encodeNewsCache
+import org.phioster.rootd.core.enabledSourceIds
+import org.phioster.rootd.core.encodeNewsCacheWithin
 import org.phioster.rootd.core.feedCheck
 import org.phioster.rootd.core.feedRequestUrl
 import org.phioster.rootd.core.feedStatus
 import org.phioster.rootd.core.feedValidator
 import org.phioster.rootd.core.foldNewsRefresh
 import org.phioster.rootd.core.hasNewSource
-import org.phioster.rootd.core.knownSourceIds
 import org.phioster.rootd.core.mergeNews
 import org.phioster.rootd.core.newsFetchPlan
+import org.phioster.rootd.core.newsOffline
 import org.phioster.rootd.core.reportedLogo
 import org.phioster.rootd.core.scanFeed
 import org.phioster.rootd.core.shouldRefreshNews
 
 /**
- * The news page's state (spec 7.15). [loaded] is false until `news.json` was read; [offline]: every source
- * asked by the last refresh of this process failed; [logos]: the remembered logo state per source id, for
+ * The news page's state (spec 7.15). [loaded] is false until `news.json` was read; [offline]: the last attempt
+ * (also one before a restart) got no source to answer, never without an enabled source; [logos]: the remembered logo state per source id, for
  * `fallbackFor` (Task 5).
  */
 data class NewsState(
@@ -80,7 +83,8 @@ data class NewsState(
 /**
  * The news feeds on the app scope. Nothing runs by itself: the cache is read at the first use of [state], a
  * refresh only on [pageShown] (15-minute rule), [refresh] or [sourcesChanged]. Every request goes to an enabled
- * source's feed address, at most 4 at once, 10 s each, 25 s for all; a failing source never touches the others.
+ * source's feed address; at most 4 sources are downloading or being read at once, 10 s per request, 25 s for all;
+ * a failing source never touches the others.
  */
 class NewsRepository(
     context: Context,
@@ -88,25 +92,33 @@ class NewsRepository(
     private val settings: () -> RootdSettings,
 ) {
     private val file = File(context.applicationContext.filesDir, "news.json")
+
+    // Redirects are followed within https only (an https -> http redirect is not followed and counts as that
+    // source's failure); the hosts of redirects are not filtered. A system DNS lookup that hangs is not bounded by
+    // callTimeout and can hold its slot past 10 s: accepted, the 25 s budget ends the refresh in any case.
     private val client by lazy {
         OkHttpClient.Builder()
             .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
             .cache(null)
             .cookieJar(CookieJar.NO_COOKIES)
             .followRedirects(true)
-            .followSslRedirects(true)
+            .followSslRedirects(false)
             .dispatcher(Dispatcher().apply { maxRequests = MAX_PARALLEL; maxRequestsPerHost = MAX_PARALLEL })
             .build()
     }
 
     private val mutable = MutableStateFlow(NewsState(emptyList(), 0L, loading = false, offline = false, loaded = false))
     private val loadDone = CompletableDeferred<Unit>()
-    /** Guards [cache] and [known]; never held across a request. */
+    /** Guards [cache] and [enabledBefore]; never held across a request. */
     private val cacheLock = Mutex()
     private val writeLock = Mutex()
+    /** One publish at a time, from reading the cache to the update, so an older one never lands last. */
+    private val publishLock = Mutex()
+    /** At most this many sources download or are read at once: bounds the bodies held in memory. */
+    private val slots = Semaphore(MAX_PARALLEL)
     private var cache = EMPTY
-    /** Source ids asked in this process or known from the cache; an enabled one outside it is new. */
-    private var known: Set<String> = emptySet()
+    /** The enabled source ids at the last [sourcesChanged] (or at load); one outside it is new. */
+    private var enabledBefore: Set<String> = emptySet()
     private val running = AtomicBoolean(false)
     private val refreshAfterRun = AtomicBoolean(false)
 
@@ -115,10 +127,20 @@ class NewsRepository(
         mutable.asStateFlow()
     }
 
-    /** The page became visible: a refresh when the last attempt is 15 minutes old; on a safe start only the cache. */
+    /**
+     * The page became visible: a refresh when the last attempt is 15 minutes old; on a safe start only the cache.
+     * A page show that is not due takes no gate, so a pull at that moment still runs.
+     */
     fun pageShown(safeStart: Boolean) {
         state
-        if (!safeStart) launchRefresh(force = false)
+        if (safeStart) return
+        scope.launch(Dispatchers.Default) {
+            guarded("page show") {
+                loadDone.await()
+                val due = cacheLock.withLock { shouldRefreshNews(cache.attemptMs, System.currentTimeMillis()) }
+                if (due) launchRefresh(force = false)
+            }
+        }
     }
 
     /** The owner pulled the list or tapped the header: a refresh now, unless one is running or nothing is enabled. */
@@ -127,26 +149,28 @@ class NewsRepository(
         launchRefresh(force = true)
     }
 
-    /** The sources were switched or edited: re-merges at once (disabled sources vanish), refreshes if one is new. */
+    /**
+     * The sources were switched or edited: re-merges at once (disabled sources vanish), refreshes if a source was
+     * switched on or added since the last call (only switching off asks nothing).
+     */
     fun sourcesChanged() {
         state
         scope.launch(Dispatchers.Default) {
-            try {
+            guarded("re-merge") {
                 loadDone.await()
-                val sources = settings().newsSources
+                val s = settings()
                 val isNew = cacheLock.withLock {
-                    cache = cache.copy(items = mergeNews(cache.items, emptyMap(), sources, System.currentTimeMillis()))
-                    hasNewSource(sources, known)
+                    cache = cache.copy(items = mergeNews(cache.items, emptyMap(), s.newsSources, System.currentTimeMillis()))
+                    val enabled = enabledSourceIds(s.newsEnabled, s.newsSources)
+                    val isNew = s.newsEnabled && hasNewSource(s.newsSources, enabledBefore)
+                    enabledBefore = enabled
+                    isNew
                 }
-                publish(offline = null)
+                publish()
                 if (isNew) {
                     refreshAfterRun.set(true)
                     launchRefresh(force = true)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                Log.w(TAG, "re-merge failed", t)
             }
         }
     }
@@ -158,20 +182,16 @@ class NewsRepository(
     fun reportLogo(sourceId: String, url: String, ok: Boolean) {
         state
         scope.launch(Dispatchers.Default) {
-            try {
+            guarded("logo report") {
                 loadDone.await()
-                val source = settings().newsSources.firstOrNull { it.id == sourceId } ?: return@launch
+                val source = settings().newsSources.firstOrNull { it.id == sourceId } ?: return@guarded
                 val changed = cacheLock.withLock {
                     val old = cache.logos[sourceId]
                     val new = reportedLogo(source, old, url, ok, System.currentTimeMillis())
                     if (new != old) cache = cache.copy(logos = cache.logos + (sourceId to new))
                     new != old
                 }
-                if (changed) publish(offline = null)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                Log.w(TAG, "logo report failed", t)
+                if (changed) publish()
             }
         }
     }
@@ -180,17 +200,28 @@ class NewsRepository(
     suspend fun check(url: String): FeedCheck {
         val target = feedRequestUrl(url) ?: return FeedCheck.BAD_ADDRESS
         return try {
-            val got = withTimeoutOrNull(BUDGET_MS) { download(FeedRequest("check", target, null)) }
+            val got = withTimeoutOrNull(BUDGET_MS) { slots.withPermit { download(FeedRequest("check", target, null)) } }
             val body = got as? Download.Body
             withContext(Dispatchers.Default) {
-                val text = body?.let { decodeFeedBytes(it.bytes, it.contentType) }
+                val text = body?.let { decodeAndDrop(it) }
                 feedCheck(url, text, body != null)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            Log.w(TAG, "feed check failed", t)
+            Log.w(TAG, "feed check failed: $t")
             FeedCheck.UNREACHABLE
+        }
+    }
+
+    /** Runs [block]; nothing but cancellation leaves it, so nothing reaches the app scope's handler. */
+    private suspend fun guarded(what: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(TAG, "$what failed", t)
         }
     }
 
@@ -218,7 +249,11 @@ class NewsRepository(
             } finally {
                 mutable.update { it.copy(loading = false) }
                 running.set(false)
-                if (refreshAfterRun.getAndSet(false)) launchRefresh(force = true)
+                try {
+                    if (refreshAfterRun.getAndSet(false)) launchRefresh(force = true)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "follow-up refresh failed", t)
+                }
             }
         }
     }
@@ -232,7 +267,6 @@ class NewsRepository(
             if (plan.isEmpty()) return
             // The attempt counts before the first request, also if all of them fail or the process dies.
             cache = cache.copy(attemptMs = attemptMs)
-            known = known + plan.map { it.sourceId }
             plan
         }
         mutable.update { it.copy(loading = true) }
@@ -241,24 +275,23 @@ class NewsRepository(
         val results = ConcurrentHashMap<String, SourceFetch>()
         withTimeoutOrNull(BUDGET_MS) {
             coroutineScope {
-                for (r in plan) launch { fetchSource(r) { results[r.sourceId] = it } }
+                for (r in plan) launch { slots.withPermit { fetchSource(r) { results[r.sourceId] = it } } }
             }
         }
         val all = plan.associate { it.sourceId to (results[it.sourceId] ?: SourceFetch.Failed) }
-        val offline = withContext(Dispatchers.Default) {
+        withContext(Dispatchers.Default) {
             cacheLock.withLock {
-                val folded = foldNewsRefresh(cache, settings().newsSources, all, attemptMs, System.currentTimeMillis())
-                cache = folded.cache
-                folded.offline
+                cache = foldNewsRefresh(cache, settings().newsSources, all, attemptMs, System.currentTimeMillis()).cache
             }
         }
         writeCache()
-        publish(offline)
+        publish()
     }
 
     /**
-     * One source: download (cancelled by the 25 s budget), then decode and scan on [Dispatchers.Default]. A parse
-     * that started finishes and hands its result to [sink] even when the budget ran out meanwhile.
+     * One source, inside a slot: download (cancelled by the 25 s budget), then decode and scan on
+     * [Dispatchers.Default]. A parse that started finishes and hands its result to [sink] even when the budget
+     * ran out meanwhile; it keeps its slot until then.
      */
     private suspend fun fetchSource(r: FeedRequest, sink: (SourceFetch) -> Unit) {
         val got = try {
@@ -282,15 +315,25 @@ class NewsRepository(
     }
 
     private fun parse(sourceId: String, body: Download.Body): SourceFetch = try {
-        // The scanner catches Exception only; out of memory or a deep stack is this source's failure too.
-        SourceFetch.Read(scanFeed(decodeFeedBytes(body.bytes, body.contentType)), body.validator)
+        // The bytes are let go once the text exists; the scanner catches Exception only, so out of memory or a
+        // deep stack is caught here as this source's failure.
+        val text = decodeAndDrop(body)
+        SourceFetch.Read(scanFeed(text), body.validator)
     } catch (t: Throwable) {
         Log.w(TAG, "feed $sourceId could not be read: $t")
         SourceFetch.Failed
     }
 
+    /** The body's text; afterwards the body holds no bytes any more, so only the text stays reachable. */
+    private fun decodeAndDrop(body: Download.Body): String {
+        val bytes = body.take() ?: return ""
+        return decodeFeedBytes(bytes, body.contentType)
+    }
+
     private sealed interface Download {
-        class Body(val bytes: ByteArray, val contentType: String?, val validator: String?) : Download
+        class Body(private var bytes: ByteArray?, val contentType: String?, val validator: String?) : Download {
+            fun take(): ByteArray? = bytes.also { bytes = null }
+        }
         data object NotModified : Download
         data object Failed : Download
     }
@@ -313,7 +356,7 @@ class NewsRepository(
                 override fun onResponse(call: Call, response: Response) {
                     // Never throw out of here: OkHttp rethrows on its own thread, which would end the process.
                     val d = try {
-                        response.use { read(it, r.conditional != null) }
+                        response.use { read(it, r) }
                     } catch (t: Throwable) {
                         Download.Failed
                     }
@@ -324,8 +367,8 @@ class NewsRepository(
     }
 
     /** The body after gzip decoding, cut at [FEED_MAX_BYTES]; never the whole of an unbounded body. */
-    private fun read(response: Response, conditional: Boolean): Download {
-        when (feedStatus(response.code, conditional)) {
+    private fun read(response: Response, r: FeedRequest): Download {
+        when (feedStatus(response.code, r.conditional != null)) {
             FeedStatus.FAILED -> return Download.Failed
             FeedStatus.NOT_MODIFIED -> return Download.NotModified
             FeedStatus.BODY -> Unit
@@ -338,7 +381,8 @@ class NewsRepository(
         return Download.Body(
             buffer.readByteArray(),
             response.header("Content-Type"),
-            feedValidator(response.header("ETag"), response.header("Last-Modified")),
+            // Tied to the address asked: after a redirect too, the next request goes to this one again.
+            feedValidator(r.url, response.header("ETag"), response.header("Last-Modified")),
         )
     }
 
@@ -356,11 +400,12 @@ class NewsRepository(
         }
         cacheLock.withLock {
             cache = loaded
-            known = knownSourceIds(loaded)
+            enabledBefore = runCatching { settings().let { enabledSourceIds(it.newsEnabled, it.newsSources) } }
+                .getOrDefault(emptySet())
         }
         loadDone.complete(Unit)
         try {
-            publish(offline = null)
+            publish()
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -385,12 +430,16 @@ class NewsRepository(
         return decoded
     }
 
-    /** Writes the current cache atomically (temp file + rename); a failed write keeps the old file. */
+    /**
+     * Writes the current cache atomically (temp file + rename), never larger than [NEWS_CACHE_MAX_BYTES] (the
+     * reader would refuse it); a failed write keeps the old file.
+     */
     private suspend fun writeCache() {
         withContext(Dispatchers.IO) {
             writeLock.withLock {
                 try {
-                    val text = cacheLock.withLock { cache }.let(::encodeNewsCache)
+                    val c = cacheLock.withLock { cache }
+                    val text = encodeNewsCacheWithin(c, NEWS_CACHE_MAX_BYTES)
                     val tmp = File(file.parentFile, file.name + ".tmp")
                     tmp.writeText(text)
                     Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -403,14 +452,18 @@ class NewsRepository(
         }
     }
 
-    /** The shown state from the cache: items of enabled sources only. [offline] null keeps the current flag. */
-    private suspend fun publish(offline: Boolean?) {
-        val c = cacheLock.withLock { cache }
-        val items = withContext(Dispatchers.Default) {
-            mergeNews(c.items, emptyMap(), settings().newsSources, System.currentTimeMillis())
-        }
-        mutable.update {
-            it.copy(items = items, fetchedMs = c.fetchedMs, offline = offline ?: it.offline, loaded = true, logos = c.logos)
+    /** The shown state from the cache: items of enabled sources only, `offline` from the saved attempt. */
+    private suspend fun publish() {
+        publishLock.withLock {
+            val c = cacheLock.withLock { cache }
+            val s = settings()
+            val anyEnabled = newsFetchPlan(s.newsEnabled, s.newsSources, EMPTY).isNotEmpty()
+            val items = withContext(Dispatchers.Default) {
+                mergeNews(c.items, emptyMap(), s.newsSources, System.currentTimeMillis())
+            }
+            mutable.update {
+                it.copy(items = items, fetchedMs = c.fetchedMs, offline = newsOffline(c, anyEnabled), loaded = true, logos = c.logos)
+            }
         }
     }
 

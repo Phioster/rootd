@@ -64,51 +64,74 @@ class NewsFetchTest {
 
     @Test fun planSendsTheValidatorWhenTheCacheHoldsItemsOfTheSource() {
         val a = src("a")
-        val plan = newsFetchPlan(true, listOf(a), cache(listOf(item(a, "one")), mapOf("a" to "etag:\"x1\"")))
+        val plan = newsFetchPlan(true, listOf(a), cache(listOf(item(a, "one")), mapOf("a" to "https://a.example/feed etag:\"x1\"")))
         assertEquals("If-None-Match" to "\"x1\"", plan.single().conditional)
+    }
+
+    @Test fun planSendsNoValidatorOfAnotherAddress() {
+        // A default source whose address changed in an update must not send the old host's validator.
+        val a = src("a", url = "https://new.example/feed")
+        val plan = newsFetchPlan(true, listOf(a), cache(listOf(item(a, "one")), mapOf("a" to "https://a.example/feed etag:\"x1\"")))
+        assertNull(plan.single().conditional)
+    }
+
+    @Test fun planMatchesTheValidatorOfAnHttpSourceByItsHttpsAddress() {
+        val a = src("a", url = "http://a.example/feed")
+        val plan = newsFetchPlan(true, listOf(a), cache(listOf(item(a, "one")), mapOf("a" to "https://a.example/feed since:Mon")))
+        assertEquals("If-Modified-Since" to "Mon", plan.single().conditional)
     }
 
     @Test fun planSendsNoValidatorWithoutItemsOfTheSource() {
         // A 304 would keep nothing: a re-enabled source or a lost cache must get the full feed.
-        val plan = newsFetchPlan(true, listOf(src("a")), cache(validators = mapOf("a" to "etag:\"x1\"")))
+        val plan = newsFetchPlan(true, listOf(src("a")), cache(validators = mapOf("a" to "https://a.example/feed etag:\"x1\"")))
         assertNull(plan.single().conditional)
     }
 
     // --- validators ---
 
+    private val u = "https://a.example/feed"
+
     @Test fun etagIsPreferred() {
-        val v = feedValidator("\"abc\"", "Tue, 15 Dec 2026 07:00:00 GMT")
-        assertEquals("If-None-Match" to "\"abc\"", conditionalHeader(v))
+        val v = feedValidator(u, "\"abc\"", "Tue, 15 Dec 2026 07:00:00 GMT")
+        assertEquals("If-None-Match" to "\"abc\"", conditionalHeader(v, u))
     }
 
     @Test fun weakEtagIsKept() =
-        assertEquals("If-None-Match" to "W/\"abc\"", conditionalHeader(feedValidator(" W/\"abc\" ", null)))
+        assertEquals("If-None-Match" to "W/\"abc\"", conditionalHeader(feedValidator(u, " W/\"abc\" ", null), u))
 
     @Test fun lastModifiedWithoutEtag() =
         assertEquals(
             "If-Modified-Since" to "Tue, 15 Dec 2026 07:00:00 GMT",
-            conditionalHeader(feedValidator(null, "Tue, 15 Dec 2026 07:00:00 GMT")),
+            conditionalHeader(feedValidator(u, null, "Tue, 15 Dec 2026 07:00:00 GMT"), u),
         )
 
     @Test fun neitherGivesNoValidator() {
-        assertNull(feedValidator(null, null))
-        assertNull(feedValidator("  ", ""))
+        assertNull(feedValidator(u, null, null))
+        assertNull(feedValidator(u, "  ", ""))
+    }
+
+    @Test fun validatorBelongsToItsAddress() {
+        val v = feedValidator(u, "\"abc\"", null)
+        assertNull(conditionalHeader(v, "https://b.example/feed"))
+        assertNull(conditionalHeader(v, "$u/"))
+        assertNull(feedValidator("not an address", "\"abc\"", null))
     }
 
     @Test fun unsafeHeaderValuesAreDropped() {
-        assertNull(feedValidator("\"a\nb\"", null))
-        assertNull(feedValidator("\"ä\"", null))
-        assertNull(feedValidator("x".repeat(513), null))
-        assertEquals("If-Modified-Since" to "Mon", conditionalHeader(feedValidator("bad\u0000", "Mon")))
+        assertNull(feedValidator(u, "\"a\nb\"", null))
+        assertNull(feedValidator(u, "\"ä\"", null))
+        assertNull(feedValidator(u, "x".repeat(513), null))
+        assertEquals("If-Modified-Since" to "Mon", conditionalHeader(feedValidator(u, "bad\u0000", "Mon"), u))
     }
 
     @Test fun brokenStoredValidatorsGiveNoHeader() {
-        assertNull(conditionalHeader(null))
-        assertNull(conditionalHeader(""))
-        assertNull(conditionalHeader("etag:"))
-        assertNull(conditionalHeader("other:x"))
-        assertNull(conditionalHeader("etag:a\r\nX-Evil: 1"))
-        assertNull(conditionalHeader("since:ü"))
+        assertNull(conditionalHeader(null, u))
+        assertNull(conditionalHeader("", u))
+        assertNull(conditionalHeader("etag:\"x\"", u)) // the old form without an address
+        assertNull(conditionalHeader("$u etag:", u))
+        assertNull(conditionalHeader("$u other:x", u))
+        assertNull(conditionalHeader("$u etag:a\r\nX-Evil: 1", u))
+        assertNull(conditionalHeader("$u since:ü", u))
     }
 
     // --- status ---
@@ -328,16 +351,90 @@ class NewsFetchTest {
 
     // --- new sources ---
 
-    @Test fun knownIdsComeFromTheCache() {
-        val a = src("a")
-        val c = cache(listOf(item(a, "x")), mapOf("b" to "etag:1"), mapOf("c" to SourceLogo()))
-        assertEquals(setOf("a", "b", "c"), knownSourceIds(c))
+    @Test fun enabledIds() {
+        assertEquals(setOf("a"), enabledSourceIds(true, listOf(src("a"), src("b", enabled = false))))
+        assertEquals(emptySet<String>(), enabledSourceIds(false, listOf(src("a"))))
     }
+
+    @Test fun onlyASwitchOffIsNotNew() =
+        assertFalse(hasNewSource(listOf(src("a"), src("b", enabled = false)), setOf("a", "b")))
 
     @Test fun anEnabledSourceNotKnownIsNew() {
         assertTrue(hasNewSource(listOf(src("a"), src("b")), setOf("a")))
         assertFalse(hasNewSource(listOf(src("a"), src("b", enabled = false)), setOf("a")))
         assertFalse(hasNewSource(listOf(src("a")), setOf("a", "x")))
-        assertFalse(hasNewSource(emptyList(), emptySet()))
+        assertFalse(hasNewSource(emptyList(), emptySet<String>()))
+    }
+
+    // --- offline ---
+
+    @Test fun offlineWhenTheLastAttemptGotNothing() {
+        assertTrue(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap()), anyEnabled = true))
+        assertTrue(newsOffline(NewsCache(0L, now, emptyList(), emptyMap()), anyEnabled = true))
+        assertFalse(newsOffline(NewsCache(now + 1, now, emptyList(), emptyMap()), anyEnabled = true))
+        assertFalse(newsOffline(NewsCache(now, now, emptyList(), emptyMap()), anyEnabled = true))
+        assertFalse(newsOffline(NewsCache(0L, 0L, emptyList(), emptyMap()), anyEnabled = true))
+    }
+
+    @Test fun neverOfflineWithoutEnabledSource() =
+        assertFalse(newsOffline(NewsCache(now - day, now, emptyList(), emptyMap()), anyEnabled = false))
+
+    @Test fun offlineSurvivesTheFile() {
+        val a = src("a")
+        val r = foldNewsRefresh(cache(fetchedMs = now - day), listOf(a), mapOf("a" to SourceFetch.Failed), now, now + 1000)
+        assertTrue(newsOffline(decodeNewsCache(encodeNewsCache(r.cache)), anyEnabled = true))
+        val ok = foldNewsRefresh(r.cache, listOf(a), mapOf("a" to SourceFetch.Read(feed("x"), null)), now + 2000, now + 3000)
+        assertFalse(newsOffline(decodeNewsCache(encodeNewsCache(ok.cache)), anyEnabled = true))
+    }
+
+    // --- cache size ---
+
+    private fun utf8(s: String) = s.toByteArray(Charsets.UTF_8).size
+
+    @Test fun smallCacheIsWrittenWhole() {
+        val a = src("a")
+        val c = cache(listOf(item(a, "one"))).copy(seen = mapOf("k" to now))
+        assertEquals(encodeNewsCache(c), encodeNewsCacheWithin(c, 2_000_000))
+    }
+
+    @Test fun seenGoesFirstThenTheOldestItems() {
+        val a = src("a")
+        val long = "x".repeat(1900)
+        val items = (0 until 900).map { i ->
+            NewsItem("a", "a", "tech", "title $i", "https://a.example/$i/$long", now - i * min, "https://a.example/p$i/$long", now - i * min)
+        }
+        val seen = (0 until 2000).associate { "a https://a.example/$it/$long" to now - it }
+        val c = cache(items, mapOf("a" to "https://a.example/feed etag:\"1\"")).copy(seen = seen, attemptMs = now)
+        val text = encodeNewsCacheWithin(c, 2_000_000)
+        assertTrue(utf8(text) <= 2_000_000)
+        val back = decodeNewsCache(text)
+        assertTrue(back.seen.isEmpty())
+        assertTrue(back.items.isNotEmpty())
+        assertTrue(back.items.size < 900)
+        assertEquals("title 0", back.items.maxByOrNull { it.publishedMs }!!.title) // the newest stay
+        assertEquals(now, back.attemptMs)
+        assertEquals(c.validators, back.validators)
+    }
+
+    @Test fun onlySeenIsTrimmedWhenThatIsEnough() {
+        val a = src("a")
+        val long = "y".repeat(1900)
+        val seen = (0 until 2000).associate { "a https://a.example/$it/$long" to now - it }
+        val c = cache(listOf(item(a, "one"))).copy(seen = seen)
+        val text = encodeNewsCacheWithin(c, 2_000_000)
+        assertTrue(utf8(text) <= 2_000_000)
+        val back = decodeNewsCache(text)
+        assertEquals(1, back.items.size)
+        assertTrue(back.seen.isNotEmpty())
+        assertTrue(back.seen.values.min() > now - 2000) // the oldest went first
+    }
+
+    @Test fun multiByteTitlesCountAsBytes() {
+        val title = "\uD83D\uDE00".repeat(150)
+        val items = (0 until 900).map { i ->
+            NewsItem("a", "a", "tech", title, "https://a.example/$i/" + "z".repeat(1500), now - i * min, null, now)
+        }
+        val text = encodeNewsCacheWithin(cache(items), 1_000_000)
+        assertTrue(utf8(text) <= 1_000_000)
     }
 }

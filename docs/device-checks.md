@@ -402,7 +402,7 @@ Raster füllt die Höhe:
 ### Task 3
 
 - [ ] Mit Netz in der Befehlszeile `:news` eingeben: nach höchstens etwa 25 s steht dort kurz `news: N items` mit einer Zahl über 0 (bei allen 21 Quellen eher mehrere Hundert).
-- [ ] Gleich danach noch einmal `:news`: die Meldung kommt deutlich schneller (die meisten Feeds antworten „nicht geändert“), die Zahl ist ungefähr gleich.
+- [ ] Gleich danach noch einmal `:news`: wieder `news: N items`, die Zahl ist ungefähr gleich (die meisten Feeds antworten jetzt nur „nicht geändert“; ob es schneller geht, hängt vom Netz ab).
 - [ ] Flugmodus an, `:news`: nach kurzer Zeit wieder `news: N items` mit ungefähr derselben Zahl wie vorher (aus dem gespeicherten Stand); RootD läuft normal weiter, kein Fehlerdialog.
 - [ ] Flugmodus an lassen, RootD per „Beenden erzwingen“ beenden, Home, `:news`: wieder ungefähr dieselbe Zahl (der Stand kommt aus `news.json`). Danach Flugmodus aus.
-- [ ] Nach einem Absturz-Neustart (`:crash`, dann Home) startet RootD normal; die Nachrichten laden nicht von selbst (nichts zu sehen, nur kein Absturz und keine Verzögerung).
+- Die 15-Minuten-Regel (Seite zeigen lädt nur, wenn der letzte Versuch 15 Minuten alt ist), die Anzeige `offline` und das Wiedereinschalten einer Quelle lassen sich erst prüfen, wenn es die Seite und die Einstellungen gibt; das prüfen die Punkte der späteren Tasks.

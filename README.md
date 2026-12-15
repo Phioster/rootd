@@ -99,7 +99,8 @@ Aus 0.1.1 bleibt:
   Launcher frei. Eine eigene Nachrichtenseite an dieser Stelle ist bisher nur eine Idee, nicht geplant.
 - 0.4.0 (in Arbeit): eine eigene Nachrichtenseite aus RSS-/Atom-Feeds links von Seite 1. Feeds werden nur über
   `https` geladen: eine Feed-Adresse mit `http://` wird als `https://` abgerufen, unverschlüsselter Verkehr bleibt
-  gesperrt (keine Ausnahme im Manifest). Der gespeicherte Stand liegt in `files/news.json`
+  gesperrt (keine Ausnahme im Manifest). Weiterleitungen werden nur innerhalb von `https` gefolgt; auf welchen
+  Host sie führen, prüft RootD nicht. Der gespeicherte Stand liegt in `files/news.json`.
 
 ## Bauen
 
