@@ -403,6 +403,8 @@ Eine Liste in der Reihenfolge, in der getestet wird: die Nachrichtenseite öffne
 
 **Seite öffnen und schließen**
 
+- [ ] Auf Seite 1 nach rechts ziehen und loslassen: die Nachrichtenseite öffnet sich und bleibt offen.
+- [ ] Nachrichtenseite schließen, sofort lange auf eine freie Stelle von Seite 1 drücken: das Menü öffnet sich.
 - [ ] Auf Seite 1, nichts offen: nach rechts wischen. Die Nachrichtenseite zieht mit dem Finger von links herein, Seite 1 rutscht nach rechts weg. Loslassen nach mehr als der Hälfte (oder schnell wischen): die Seite geht ganz auf. Weniger als die Hälfte und langsam: sie geht wieder zu.
 - [ ] Beim Hereinziehen verblasst das Dock langsam und ist ab der Hälfte weg, nicht plötzlich.
 - [ ] Auf der offenen Nachrichtenseite nach links wischen, auch mitten auf der Liste: sie schließt sich mit dem Finger, Seite 1 kommt zurück.

@@ -60,36 +60,39 @@ internal fun Modifier.newsTap(onClick: () -> Unit): Modifier {
                         interaction.emit(press)
                     }
                     var tapped = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.changes.any { it.id != down.id && it.pressed }) {
-                            slop.secondFinger()
-                            break
-                        }
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        // Taken by a child or a parent's drag (the list scrolling): no tap.
-                        if (change.isConsumed) break
-                        val moved = change.position - down.position
-                        if (!change.pressed) {
-                            if (slop.up(moved.x, moved.y, change.uptimeMillis - down.uptimeMillis, longPressMs)) {
-                                change.consume()
-                                tapped = true
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.any { it.id != down.id && it.pressed }) {
+                                slop.secondFinger()
+                                break
                             }
-                            break
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            // Taken by a child or a parent's drag (the list scrolling): no tap.
+                            if (change.isConsumed) break
+                            val moved = change.position - down.position
+                            if (!change.pressed) {
+                                if (slop.up(moved.x, moved.y, change.uptimeMillis - down.uptimeMillis, longPressMs)) {
+                                    change.consume()
+                                    tapped = true
+                                }
+                                break
+                            }
+                            if (!slop.move(moved.x, moved.y)) break
+                            // A parent (the list) consumes in its own pass after this one: checked here, as clickable does.
+                            val late = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
+                            if (late == null || late.isConsumed) break
                         }
-                        if (!slop.move(moved.x, moved.y)) break
-                        // A parent (the list) consumes in its own pass after this one: checked here, as clickable does.
-                        val late = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
-                        if (late == null || late.isConsumed) break
+                    } finally {
+                        // Also when the gesture is cancelled (the node reset or left): a showing look never stays.
+                        look.cancel()
+                        if (!tapped && shown) interaction.tryEmit(PressInteraction.Cancel(press))
                     }
-                    look.cancel()
                     if (tapped) {
                         // A quick tap still shows its pressed look once.
                         if (!shown) interaction.tryEmit(press)
                         interaction.tryEmit(PressInteraction.Release(press))
                         latest()
-                    } else if (shown) {
-                        interaction.tryEmit(PressInteraction.Cancel(press))
                     }
                 }
             }
