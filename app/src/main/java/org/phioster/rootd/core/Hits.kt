@@ -114,7 +114,14 @@ data class ShortcutHit(val shortcut: Published) : Hit {
 }
 data class CallHit(val contact: Contact, val number: PhoneNumber, val direct: Boolean) : Hit {
     override val title get() = contact.name
-    override val tag get() = if (direct) number.type else "call"
+    /** `mobile` / `call`; with more than one number the last four digits (`mobile …4567`), so no two rows look alike. */
+    override val tag get() = (if (direct) number.type else "call") + numberEnd()
+
+    private fun numberEnd(): String {
+        if (contact.numbers.size < 2) return ""
+        val digits = number.number.filter { it in '0'..'9' }.takeLast(4)
+        return if (digits.isEmpty()) "" else " …$digits"
+    }
     override val key get() = "c:${contact.name}/${number.number}"
 }
 

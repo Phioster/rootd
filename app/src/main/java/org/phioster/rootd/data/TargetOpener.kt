@@ -83,7 +83,7 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
         val tree = Uri.parse(target.uri)
         // Only the lasting grant decides here: a provider query that fails or hangs never blocks the view.
         val granted = withContext(Dispatchers.IO) { grantedUris() }
-        if (granted != null && tree !in granted) return Opened.Done(OpenResult.NO_ACCESS)
+        if (granted == null || tree !in granted) return Opened.Done(OpenResult.NO_ACCESS)
         val view = when (FOLDER_OPEN) {
             FolderOpen.PICKER -> return Opened.PickFolder
             // As the spike built it (G3): the tree's own plain document uri, no grant flag.
@@ -236,7 +236,7 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
     }
 
     /**
-     * No lasting grant → [OpenResult.NO_ACCESS], the document cannot be read → [OpenResult.GONE], else OK;
+     * No lasting grant, or the grant list unreadable → [OpenResult.NO_ACCESS], the document cannot be read → [OpenResult.GONE], else OK;
      * null when the provider did not answer in time (then nothing is claimed).
      */
     private suspend fun documentState(
@@ -244,7 +244,8 @@ class TargetOpener(context: Context, private val shortcuts: ShortcutRepository) 
         isTree: Boolean,
         granted: Set<Uri>?,
     ): OpenResult? {
-        if (granted != null && uri !in granted) return OpenResult.NO_ACCESS
+        // A grant list that cannot be read proves no grant: never an ACTION_VIEW with a read grant on a guess.
+        if (granted == null || uri !in granted) return OpenResult.NO_ACCESS
         val doc = if (isTree) queryUriOf(uri) ?: return OpenResult.GONE else uri
         return bounded {
             try {

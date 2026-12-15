@@ -39,6 +39,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -393,6 +396,10 @@ fun PromptLine(
                 modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(field).onFocusChanged {
                     if (it.isFocused && !focused) onFocus()
                     focused = it.isFocused
+                }.onPreviewKeyEvent {
+                    // A held hardware Enter repeats: only its first press counts, the repeats are swallowed, so
+                    // it can never run past the 400 ms guard after a fill.
+                    (it.key == Key.Enter || it.key == Key.NumPadEnter) && it.nativeKeyEvent.repeatCount > 0
                 },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Term.Ink),

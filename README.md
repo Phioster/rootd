@@ -82,8 +82,8 @@ Befehlszeile den Fokus bekommt oder `settings → shortcuts` aufgeht, und nur, w
 App Änderungen gemeldet hat oder der Stand älter als 10 Minuten ist (eine Abfrage, höchstens 5 Sekunden);
 Kontakte ebenso, aber ohne die Änderungsmeldung. Nach einem Absturz-Neustart liest RootD beides nicht von
 selbst, solange die Pause gilt, die auch die Widgets und Nachrichtenbilder anhält (sie endet mit `[load widgets]`;
-ohne pausierte Widgets, wenn die Nachrichtenseite nach den ersten 10 Sekunden aufgeht; sonst mit dem nächsten
-Start des Prozesses). Ein `:call name` liest die Kontakte trotzdem, weil man sie dann will.
+ohne pausierte Widgets beim ersten Tipp in die Zeile oder Öffnen der Nachrichtenseite nach den ersten 10
+Sekunden). `settings → shortcuts` liest auch während der Pause, weil man die Liste dann sehen will. Ein `:call name` liest die Kontakte trotzdem, weil man sie dann will.
 
 **Wenn RootD nicht die Standard-Start-App ist:** Android gibt die Verknüpfungen der Apps nur der Start-App. Die
 nicht benannten Verknüpfungen fallen dann beim nächsten Lesen aus den Treffern, und „Zum Startbildschirm
@@ -95,9 +95,10 @@ home app: app shortcuts are off`.
 **Bekannte Grenzen:**
 
 - Jede App kann RootD eine Anfrage „Zum Startbildschirm hinzufügen“ schicken, und RootD nimmt sie ohne
-  Rückfrage an. Eine gefälschte Anfrage kann also Einträge anlegen, bis die Liste voll ist (100); solche
-  Einträge in `settings → shortcuts` mit `[remove]` entfernen. Kommen zwei Anfragen innerhalb eines Augenblicks,
-  sagt die zweite `could not add` (noch einmal hinzufügen).
+  Rückfrage an. Eingetragen wird aber nur, was das System danach wirklich als bei RootD angeheftet meldet, mit
+  dem Namen, den das System nennt; eine gefälschte Anfrage legt also nichts an. Ist RootD nicht die
+  Standard-Start-App, kommt `set rootd as home app first` und es wird nichts eingetragen. Kommen zwei Anfragen
+  innerhalb eines Augenblicks, sagt die zweite `could not add` (noch einmal hinzufügen).
 - Verknüpfungen, die im Nothing-Launcher angeheftet waren, sieht RootD nicht (Android zeigt jedem Launcher nur
   die eigenen); sie werden einmal neu hinzugefügt.
 - Groß- und Kleinschreibung zählt beim Suchen nicht, Umlaute werden aber nicht gleichgesetzt (`a` findet

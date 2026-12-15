@@ -84,8 +84,14 @@ class ShortcutRepository(
     /** The prompt got focus: loads when [shouldLoadShortcuts] says so, never during the safe-start pause. */
     fun promptFocused() = maybeLoad(paused = runCatching { paused() }.getOrDefault(true))
 
-    /** The owner opened the list: the same rule without the pause. */
-    fun sectionOpened() = maybeLoad(paused = false)
+    /**
+     * The owner opened the list: the same rule without the pause. Whether RootD is the home app is asked every
+     * time (off the main thread), so `not the home app` shows even when the list is fresh and no load runs.
+     */
+    fun sectionOpened() {
+        scope.launch(Dispatchers.IO) { hasHost() }
+        maybeLoad(paused = false)
+    }
 
     /** Call on the main thread (as the prompt and the settings section do). */
     private fun maybeLoad(paused: Boolean) {
@@ -146,7 +152,9 @@ class ShortcutRepository(
             Load.Done(list)
         }
     } catch (t: Throwable) {
-        // SecurityException, IllegalStateException (user locked) and anything else: the old list stays.
+        // SecurityException, IllegalStateException (user locked) and anything else: the old list stays, and the
+        // next trigger tries again (the dirty flag was cleared when the query started).
+        dirty.set(true)
         Log.w(TAG, "shortcut query failed: ${t.javaClass.name}")
         Load.Failed
     } finally {
@@ -285,13 +293,36 @@ class ShortcutRepository(
             }
             if (now.targets.size >= MAX_TARGETS) return PinOutcome.FULL to name
             if (!request.accept()) return PinOutcome.INVALID to name
-            settings.update { it.addTarget(published.asTarget(added = true)) }
+            // The request object comes from whoever started PinActivity (it is exported): only what the system
+            // itself now lists as pinned by RootD is stored, with the system's package, id and label.
+            val real = pinnedBySystem(pkg, id) ?: return (if (hasHost() == false) PinOutcome.NOT_HOME else PinOutcome.INVALID) to name
+            name = cleanLabel(bounded(real.shortLabel)).ifEmpty { cleanLabel(bounded(real.longLabel)) }.ifEmpty { FALLBACK_NAME }
+            val checked = Published(
+                real.`package`, real.id, name, sourceLabel(appLabel(real.`package`), real.`package`),
+                shortcutWord(real.`package`, real.id, categoriesOf(real), real.isDeclaredInManifest, real.isCached),
+            )
+            if (settings.settings.value.target(checked.targetId) != null) return PinOutcome.ALREADY to name
+            settings.update { it.addTarget(checked.asTarget(added = true)) }
             // Filled in the meantime by another change: said as it is.
-            if (settings.settings.value.target(published.targetId) != null) PinOutcome.ADDED to name else PinOutcome.FULL to name
+            if (settings.settings.value.target(checked.targetId) != null) PinOutcome.ADDED to name else PinOutcome.FULL to name
         } catch (t: Throwable) {
             Log.w(TAG, "pin request failed: ${t.javaClass.name}")
             PinOutcome.INVALID to name
         }
+    }
+
+    /**
+     * The shortcut as the system lists it among RootD's pinned ones (one bounded query by package and id), null
+     * when it is not there, the ids do not check out, or the query is refused (not the home app). Never throws.
+     */
+    private fun pinnedBySystem(pkg: String, id: String): ShortcutInfo? = try {
+        val query = ShortcutQuery().setPackage(pkg).setShortcutIds(listOf(id)).setQueryFlags(ShortcutQuery.FLAG_MATCH_PINNED)
+        launcherApps?.getShortcuts(query, user).orEmpty().firstOrNull {
+            it.`package` == pkg && it.id == id && it.isEnabled && validPackage(it.`package`) && it.id.length <= MAX_SHORTCUT_ID
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "pin check failed: ${t.javaClass.name}")
+        null
     }
 
     /** null when even asking failed. Updates [hostPermission]. */

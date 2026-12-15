@@ -89,7 +89,9 @@ class RootdApp : Application() {
             this, appScope, settingsStore,
             appLabels = { appRepository.apps.value.associate { it.packageName to it.label } },
             dirty = shortcutsDirty,
-            paused = { picturesPaused.value },
+            // The safe-start pause, lifted here by the same rule as for the news pictures (no paused widget and the
+            // quick-crash window over): without widgets there is no `[load widgets]` to end it.
+            paused = { liftPicturePauseIfDue(); picturesPaused.value },
         )
     }
 
@@ -103,7 +105,7 @@ class RootdApp : Application() {
      * The address book for `:call` and the prompt's call hits: created by the owner's action only (prompt focus
      * with the permission granted, the grant itself), never at start; memory only, loads nothing by itself.
      */
-    val contactsSource by lazy { ContactsSource(this, appScope, paused = { picturesPaused.value }) }
+    val contactsSource by lazy { ContactsSource(this, appScope, paused = { liftPicturePauseIfDue(); picturesPaused.value }) }
 
     /** `:torch`: created by the first `:torch`, never at start. */
     val torch by lazy { Torch(this) }

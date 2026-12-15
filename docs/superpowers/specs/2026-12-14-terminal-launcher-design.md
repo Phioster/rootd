@@ -611,7 +611,9 @@ Hinzufügen von selbst zu; ein zweiter Tipp auf den Knopf klappt ohne Hinzufüge
 
 - **`[+ link]`:** zwei Felder, `name` und `link`, daneben `[paste]` (liest die Zwischenablage nur bei diesem
   Tipp), darunter `[add]`. Ohne Schema wird `https://` davorgesetzt (`host:8080/x` gilt als Adresse ohne
-  Schema). Erlaubt ist jedes Schema, das Android öffnen kann (`https`, `http`, `tel`, `mailto`, `geo`,
+  Schema; ein Name ohne Punkt mit Port 1–65535 und danach nichts oder `/`, etwa `serverhandy:8080`, bekommt
+  `http://`, weil er im Heimnetz steht; Schemas, die eine bloße Zahl nehmen, bleiben Schemas: `tel:123`,
+  `sms:5`, `geo:52`, `fax:`, `sip:`, `callto:` …). Erlaubt ist jedes Schema, das Android öffnen kann (`https`, `http`, `tel`, `mailto`, `geo`,
   `spotify`, `vlc`, `obsidian` …), außer `javascript`, `file`, `content`, `intent`, `android-app`, `data`,
   `blob`, `about`, `vbscript` (führen Code aus, greifen an RootDs Stelle auf Dateien zu oder lassen sich nicht
   sicher öffnen). Höchstens 2000 Zeichen, kein Leerraum. Meldungen im Formular: `name and link needed`,
@@ -658,6 +660,12 @@ Rand für 1,5 Sekunden eine Zeile in RootDs Schrift über der App, in der der Be
 - Anfrage ungültig oder zurückgezogen (`isValid` falsch, `accept()` falsch): `could not add`.
 - Liste voll: nicht annehmen, `list is full (100)`.
 - Anfrage für ein Widget: nicht annehmen, `widgets: long press on the home screen`.
+- Prüfung beim System (Abschlussprüfung, Task 9): RootDs Fenster für die Anfrage ist von außen aufrufbar, eine
+  App könnte also eine gefälschte Anfrage schicken. Nach `accept()` fragt RootD deshalb das System, ob diese
+  Verknüpfung (Paket und Kennung) jetzt wirklich bei RootD angeheftet ist (eine begrenzte Abfrage), und trägt
+  nur dann ein, mit Paket, Kennung und Namen aus der Antwort des Systems, nicht aus der Anfrage. Fehlt sie:
+  `could not add`, nichts eingetragen. Ist RootD nicht die Standard-Start-App, darf es das System nicht fragen
+  (und echte Anfragen gehen dann gar nicht an RootD): `set rootd as home app first`, nichts eingetragen.
 - Ob die Zeile über der fremden App erscheint, ohne dass RootDs Startseite nach vorn kommt, hängt an der
   Fensterverwaltung des Geräts: **auf dem Gerät zu prüfen** (Vorab-Test). Rückfall, falls nicht: dieselbe
   Worte als Android-Kurzmeldung (Toast), ohne eigenes Fenster.
@@ -736,7 +744,7 @@ darin). Enter führt den obersten aus; ein Tipp auf eine Zeile führt diese aus.
 | `:timer 5` | `minutes` | startet einen Timer in der Uhr-App ohne Zwischenbild (`ACTION_SET_TIMER`, `EXTRA_SKIP_UI`); 1 bis 1440 Minuten. Sagt `timer: 5 min` | Uhr-App | `usage: :timer 1-1440`, `no clock app` |
 | `:alarm 7:30` | `time` | stellt einen Wecker (`ACTION_SET_ALARM`); `7:30`, `07.30`, `730`, `7` (= 7:00). Sagt `alarm: 07:30` | Uhr-App | `usage: :alarm 7:30`, `no clock app` |
 | `:call name` | `contact, dial pad` | hinter `:call ` sind die Treffer Kontakte (rechts `mobile`, `home`, `work`, `other`); Enter ruft den obersten direkt an, wenn sein Name ausgeschrieben ist, sonst schreibt Enter den ganzen Namen ins Feld (Entscheidung des Besitzers 2026-12-15); ein Tipp auf eine Zeile ruft sofort an. `:call 0231…` öffnet nur die Wähltaste mit genau dieser Nummer (Entscheidung des Besitzers 2026-12-15: eine getippte Nummer wird nie gewählt) | Kontakte lesen, Anrufen (siehe Berechtigungen) | `no contact: <text>`, `no phone app` |
-| `:maps place` | `place` | Kartensuche (`geo:0,0?q=…`; verifiziert laut Dokumentation: developer.android.com/guide/components/intents-common, „Maps“) | Karten-App | `no maps app` |
+| `:maps place` | `place` | Kartensuche (`geo:0,0?q=…`; verifiziert laut Dokumentation: developer.android.com/guide/components/intents-common, „Maps“); öffnet keine App `geo:`, die Google-Maps-Suche im Browser | Karten-App | `no maps app` |
 | `:yt query` | `youtube morphe` | Suche in YouTube Morphe (`app.morphe.android.youtube`), nicht in der YouTube-App von Google; fehlt Morphe: dieselbe Suche als YouTube-Adresse (öffnet, was auf dem Gerät YouTube-Links nimmt), rechts steht dann `youtube` | – | `nothing opens youtube` |
 | `:sp query` | `spotify` | Suche in Spotify (`spotify:search:…`), sonst `open.spotify.com/search/…` | – | `nothing opens spotify` |
 | `:web text` | `web search` | Websuche wie Enter ohne Treffer, aber auf Wunsch | Browser | (wie bisher still) |
@@ -836,7 +844,9 @@ Verknüpfung fällt beim nächsten Lesen einfach aus den Treffern.
 Die eigenen Einträge stehen in `settings.json` unter `targets` (Art, eigener Name, ursprünglicher Name,
 Paket und Kennung bzw. Adresse, Herkunft), die Ziel-Kacheln in der vorhandenen Liste `tiles` als `t:<kennung>`
 zwischen den Namen der festen Kacheln. Alte Dateien laden unverändert (kein `targets` = keine Einträge); eine
-neue Datei in einer älteren Version verliert nur die Ziel-Kacheln, die festen bleiben. Gelesen wird wie immer
+neue Datei in einer älteren Version: 0.4.1 kennt `targets` nicht und schreibt die Datei bei der ersten
+Änderung in den Einstellungen ohne `targets` neu, damit gehen alle eigenen Einträge (und die Ziel-Kacheln) verloren;
+die festen Kacheln bleiben. Anheftungen beim System und Dateirechte bleiben dann verwaist zurück. Gelesen wird wie immer
 nachsichtig: ein kaputter Eintrag fällt einzeln weg, eine Adresse mit verbotenem Schema auch (wichtig für die
 spätere Wiederherstellung aus einer Sicherung, die damit `targets` und `tiles` einfach mitnimmt). Dauerhafte
 Dateirechte und Anheftungen hängen am Gerät und kommen aus keiner Sicherung zurück; solche Einträge zeigen

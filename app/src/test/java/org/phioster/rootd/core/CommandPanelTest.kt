@@ -40,7 +40,8 @@ class CommandPanelTest {
         val p = panel(":call ma") as CommandPanel.Calls
         assertEquals(listOf("+49 231 1234", "0231 999", "0170 555"), p.hits.map { it.number.number })
         assertTrue(p.hits.all { it.direct })
-        assertEquals("mobile", p.hits[0].tag)
+        // Final review M4: a contact with more than one number shows the last four digits, so two rows never look alike.
+        assertEquals("mobile …1234", p.hits[0].tag)
     }
 
     @Test fun callWithoutPermissionShowsAllowContacts() {

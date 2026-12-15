@@ -111,10 +111,13 @@ internal class CommandRunner(
         }
     }
 
-    /** A contact chosen behind `:call` (its written-out name + Enter, or a tap on its row): dialled directly. */
+    /**
+     * A contact chosen behind `:call` (its written-out name + Enter, or a tap on its row): dialled directly. A hit
+     * not made for dialling ([CallHit.direct] false: the plain search's) only ever opens the dial pad.
+     */
     fun directCall(hit: CallHit) {
         try {
-            callContact(hit.number.number)
+            if (hit.direct) callContact(hit.number.number) else dial(hit.number.number)
         } catch (t: Throwable) {
             Log.w(TAG, "call failed: ${t.javaClass.name}")
         }

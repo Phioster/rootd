@@ -120,11 +120,28 @@ private val FORBIDDEN_SCHEMES = setOf(
 private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")
 private val HOST_PORT = Regex("^[A-Za-z0-9.-]+:[0-9]{1,5}([/?#].*)?$")
 
-/** `nas.local:8080/x`, `localhost:3000`: a host with a port, not a scheme (`tel:49231` has no dot). */
+private val DOTLESS_HOST_PORT = Regex("^([A-Za-z][A-Za-z0-9-]*):([0-9]{1,5})(/.*)?$")
+
+/** Schemes whose address is (or may start with) a bare number: `tel:123` is never read as host `tel`, port 123. */
+private val NUMBER_SCHEMES = setOf("tel", "sms", "smsto", "mms", "mmsto", "geo", "fax", "callto", "sip", "sips", "wtai", "facetime", "skype")
+
+/**
+ * `nas.local:8080/x`, `localhost:3000`, and (spec 7.17: `host:8080/x` is an address without a scheme) a dotless name
+ * with a port 1–65535 followed by nothing or `/` (`serverhandy:8080`), unless the name is a scheme that takes a bare
+ * number ([NUMBER_SCHEMES]: `tel:123`, `sms:5`, `geo:52` stay links of their scheme).
+ */
 private fun isHostPort(l: String): Boolean {
-    if (!HOST_PORT.matches(l)) return false
-    val host = l.substringBefore(':')
-    return '.' in host || host.equals("localhost", ignoreCase = true)
+    if (HOST_PORT.matches(l)) {
+        val host = l.substringBefore(':')
+        if ('.' in host || host.equals("localhost", ignoreCase = true)) return true
+    }
+    return isDotlessHostPort(l)
+}
+
+private fun isDotlessHostPort(l: String): Boolean {
+    val m = DOTLESS_HOST_PORT.matchEntire(l) ?: return false
+    if (m.groupValues[1].lowercase() in NUMBER_SCHEMES) return false
+    return m.groupValues[2].toInt() in 1..65535
 }
 
 /** `localhost`, `*.local` and private or link-local IPv4 literals: bare addresses of these get `http://`. */
@@ -150,7 +167,8 @@ fun checkLink(raw: String): LinkCheck {
     val scheme = SCHEME.find(l)?.groupValues?.get(1)?.lowercase()
     if (scheme != null && scheme in FORBIDDEN_SCHEMES) return LinkCheck.Forbidden
     val out = when {
-        scheme == null || isHostPort(l) -> (if (isLocalHost(l)) "http://" else "https://") + l
+        // A dotless name with a port is a machine on the home network: plain http like the other local addresses.
+        scheme == null || isHostPort(l) -> (if (isLocalHost(l) || isDotlessHostPort(l)) "http://" else "https://") + l
         else -> scheme + l.substring(scheme.length)
     }
     if (out.length > MAX_LINK) return LinkCheck.TooLong
@@ -240,7 +258,11 @@ fun newDocument(kind: TargetKind, uri: String, displayName: String?, mime: Strin
     return refuseOrAdd(t, existing)
 }
 
-enum class PinOutcome { ADDED, ALREADY, INVALID, FULL, WIDGET }
+enum class PinOutcome {
+    ADDED, ALREADY, INVALID, FULL, WIDGET,
+    /** Accepted, but RootD may not ask the system whether the shortcut is real (not the home app): nothing stored. */
+    NOT_HOME,
+}
 
 fun pinLine(outcome: PinOutcome, name: String): String = when (outcome) {
     PinOutcome.ADDED -> "added: $name"
@@ -248,4 +270,5 @@ fun pinLine(outcome: PinOutcome, name: String): String = when (outcome) {
     PinOutcome.INVALID -> "could not add"
     PinOutcome.FULL -> "list is full ($MAX_TARGETS)"
     PinOutcome.WIDGET -> "widgets: long press on the home screen"
+    PinOutcome.NOT_HOME -> openLine(OpenResult.NOT_HOME, name) ?: "could not add"
 }

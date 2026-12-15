@@ -24,11 +24,13 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
 import org.phioster.rootd.core.BackgroundMode
 import org.phioster.rootd.core.PinOutcome
 import org.phioster.rootd.core.pinLine
@@ -64,23 +66,35 @@ class PinActivity : ComponentActivity() {
             // coroutine whose finally gives it back.
             val app = applicationContext as RootdApp
             // Only unparcelled so far: no call into the request's binder before the pending check. One decision
-            // at a time, process-wide, on its own single thread: a forged binder that never answers holds at most
-            // that one thread, and every request meanwhile is refused at once without touching its binder.
+            // at a time, process-wide. A forged binder that never answers is given up after MAX_WAIT_MS (the next
+            // request may run), but its thread stays taken until the call returns: at most MAX_RUNNING calls are
+            // ever out, beyond that every request is refused at once without touching its binder.
             if (request == null || !decisionPending.compareAndSet(false, true)) {
+                line.value = pinLine(PinOutcome.INVALID, "")
+            } else if (running.incrementAndGet() > MAX_RUNNING) {
+                running.decrementAndGet()
+                decisionPending.set(false)
                 line.value = pinLine(PinOutcome.INVALID, "")
             } else {
                 app.appScope.launch {
-                    val (outcome, name) = withContext(decisionThread) {
+                    // Not a child: a hung binder call cannot hold this coroutine past the wait.
+                    val call = app.appScope.async(decisionThreads) {
                         try {
                             app.shortcutRepository.accept(request)
                         } catch (t: Throwable) {
                             Log.w("PinActivity", "pin request failed: ${t.javaClass.name}")
                             PinOutcome.INVALID to ""
                         } finally {
-                            decisionPending.set(false) // also when the answer comes after the window closed
+                            running.decrementAndGet() // also when it returns after it was given up
                         }
                     }
-                    line.value = pinLine(outcome, name)
+                    val result = try {
+                        withTimeoutOrNull(MAX_WAIT_MS) { call.await() }
+                    } finally {
+                        decisionPending.set(false)
+                    }
+                    if (result == null) Log.w("PinActivity", "pin request gave no answer")
+                    line.value = pinLine(result?.first ?: PinOutcome.INVALID, result?.second ?: "")
                 }
             }
             setContent {
@@ -132,11 +146,17 @@ class PinActivity : ComponentActivity() {
         const val SHOW_MS = 1500L
         const val MAX_WAIT_MS = 8_000L
 
-        /** Process-wide: a pin decision is running (set before its first binder call, cleared when it returns). */
+        /** Live calls plus given-up ones that still hold a thread. */
+        const val MAX_RUNNING = 3
+
+        /** Process-wide: a pin decision is awaited (set before its first binder call, cleared on its answer or after MAX_WAIT_MS). */
         val decisionPending = AtomicBoolean(false)
 
-        /** At most one IO thread is ever spent on pin decisions. */
+        /** Pin decision calls that have not returned yet, given up or not. */
+        val running = AtomicInteger(0)
+
+        /** At most [MAX_RUNNING] IO threads are ever spent on pin decisions. */
         @OptIn(ExperimentalCoroutinesApi::class)
-        val decisionThread = Dispatchers.IO.limitedParallelism(1)
+        val decisionThreads = Dispatchers.IO.limitedParallelism(MAX_RUNNING)
     }
 }

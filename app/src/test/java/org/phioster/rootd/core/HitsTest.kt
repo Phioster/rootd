@@ -126,7 +126,7 @@ class HitsTest {
     @Test fun callHitsOnePerNumberBestFirst() {
         val c = Contact("Mama", listOf(PhoneNumber("1", "mobile"), PhoneNumber("2", "home")))
         val h = callHits("ma", listOf(c, contact("Peter", "9")))
-        assertEquals(listOf("mobile", "home"), h.map { it.tag })
+        assertEquals(listOf("mobile …1", "home …2"), h.map { it.tag }) // final review M4: last digits with two numbers
         assertTrue(h.all { it.direct }); assertEquals(listOf("1", "2"), h.map { it.number.number })
         assertTrue(callHits("", listOf(c)).isEmpty())
         assertEquals(1, callHits("ma", listOf(c), max = 1).size)
