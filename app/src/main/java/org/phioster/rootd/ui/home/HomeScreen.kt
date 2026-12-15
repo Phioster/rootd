@@ -84,6 +84,7 @@ import org.phioster.rootd.core.claudeTileValue
 import org.phioster.rootd.core.toggleClaudePin
 import org.phioster.rootd.data.TermuxBridge
 import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.Lifecycle
@@ -245,9 +246,10 @@ fun HomeScreen(
 
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) say("app not found") }
     // How far the prompt's own column starts below the bottom column's top (the `widgets paused` line, the home-app
-    // card and their gaps): the command list leaves room for them under the status tiles.
-    var bottomColumnTopPx by remember { mutableFloatStateOf(Float.NaN) }
-    var promptColumnTopPx by remember { mutableFloatStateOf(Float.NaN) }
+    // card and their gaps): the command list leaves room for them under the status tiles. Like [statusBottomPx]
+    // written during layout and read only inside PromptLine's list (never in this body), so a layout pass never
+    // recomposes the home screen.
+    var aboveRowsPx by remember { mutableFloatStateOf(0f) }
     // The status tiles' bottom edge in the root (px), for the command list's top limit; 0 until drawn.
     var statusBottomPx by remember { mutableFloatStateOf(0f) }
     // Hits and target tiles (TargetActions.kt); registers the folder picker's launcher, so never conditional.
@@ -604,7 +606,10 @@ fun HomeScreen(
                             tiles = targetActions.statusTiles,
                             modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = StatusTopMargin)
                                 // Where the prompt's command list must stop (it never reaches into the tiles).
-                                .onGloballyPositioned { statusBottomPx = it.positionInRoot().y + it.size.height },
+                                .onGloballyPositioned {
+                                    val bottom = it.positionInRoot().y + it.size.height
+                                    if (bottom != statusBottomPx) statusBottomPx = bottom
+                                },
                             onWeatherTap = onWeatherTap,
                             claudeValue = claudeState?.let {
                                 claudeTileValue(it.entries, it.fresh, it.problem, it.agentsKnown)
@@ -636,8 +641,7 @@ fun HomeScreen(
                     .then(if (claudeOpen) Modifier else Modifier.imePadding())
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     // Its content's height (no keyboard): where the news list ends; state only while news shows.
-                    .onSizeChanged { newsControl.bottomColumnMeasured(it.height.toFloat()) }
-                    .onGloballyPositioned { bottomColumnTopPx = it.positionInRoot().y },
+                    .onSizeChanged { newsControl.bottomColumnMeasured(it.height.toFloat()) },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (anyPaused) WidgetsPausedLine(onLoad = { app.loadWidgets() })
@@ -663,7 +667,9 @@ fun HomeScreen(
                     )
                 } else Column(
                     Modifier.onGloballyPositioned { c ->
-                        promptColumnTopPx = c.positionInRoot().y
+                        // In its parent (the bottom column): constant while pages, news or the drawer move.
+                        val above = c.positionInParent().y
+                        if (above != aboveRowsPx) aboveRowsPx = above
                         val rootHeight = c.findRootCoordinates().size.height
                         claudeBottom = with(density) { (rootHeight - c.positionInRoot().y).coerceAtLeast(0f).toDp() }
                     },
@@ -700,8 +706,8 @@ fun HomeScreen(
                         onNeedContacts = commands.needContacts,
                         onAskContacts = commands.askContacts,
                         onDirectCall = commands.runner::directCall,
-                        rowsCeilingPx = statusBottomPx,
-                        aboveRowsPx = (promptColumnTopPx - bottomColumnTopPx).takeIf { it.isFinite() && it > 0f } ?: 0f,
+                        rowsCeilingPx = { statusBottomPx },
+                        aboveRowsPx = { aboveRowsPx },
                         onRowsShownChange = { shown -> if (shown) dockConfirm = null },
                         dock = {
                             // Fades out over the first half of the pull, gone (no touches) past it. Composed by

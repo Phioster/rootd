@@ -132,8 +132,8 @@ fun PromptLine(
     onDirectCall: (CallHit) -> Unit = {},
     contactsReady: Boolean = true,
     onNeedContacts: () -> Unit = {},
-    rowsCeilingPx: Float = 0f,
-    aboveRowsPx: Float = 0f,
+    rowsCeilingPx: () -> Float = { 0f },
+    aboveRowsPx: () -> Float = { 0f },
     onRowsShownChange: (Boolean) -> Unit = {},
     dock: @Composable () -> Unit = {},
 ) {
@@ -309,9 +309,9 @@ fun PromptLine(
     val density = LocalDensity.current
     val statusBarTop = WindowInsets.statusBars.getTop(density).toFloat()
     var fieldTopPx by remember { mutableStateOf(Float.NaN) }
-    val listRoomPx = with(density) {
-        listRoom(fieldTopPx, rowsCeilingPx, statusBarTop, aboveRowsPx, (8.dp + 12.dp + 8.dp).toPx())
-    }
+    val gapsPx = with(density) { (8.dp + 12.dp + 8.dp).toPx() }
+    // Read only where the command list is drawn: positions written during layout never recompose this line.
+    val listRoomPx = { listRoom(fieldTopPx, rowsCeilingPx(), statusBarTop, aboveRowsPx(), gapsPx) }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!rowsShowing) {
@@ -365,7 +365,7 @@ fun PromptLine(
         }
         Row(
             Modifier.fillMaxWidth().height(PanelHeight)
-                .onGloballyPositioned { fieldTopPx = it.positionInRoot().y }
+                .onGloballyPositioned { val y = it.positionInRoot().y; if (y != fieldTopPx) fieldTopPx = y }
                 .background(fill, RectangleShape).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

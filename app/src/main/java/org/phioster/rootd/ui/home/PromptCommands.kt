@@ -101,8 +101,8 @@ internal fun CommandRows(
     line: String?,
     lineIsError: Boolean,
     morpheInstalled: Boolean,
-    /** Room for the panel's rows between the status tiles and the field (px; NaN: not measured yet). */
-    listRoomPx: Float,
+    /** Room for the panel's rows between the status tiles and the field (px; NaN: not measured yet). Read here only. */
+    listRoomPx: () -> Float,
     fill: androidx.compose.ui.graphics.Color,
     onCommand: (PromptCommand) -> Unit,
 ) {
@@ -137,7 +137,7 @@ internal fun CommandRows(
             is CommandPanel.Commands -> {
                 // At most six rows, fewer when they would reach into the status tiles (the list scrolls past them).
                 val row = if (rowPx > 0) rowPx else seedPx
-                val room = if (line != null) listRoomPx - row else listRoomPx
+                val room = listRoomPx().let { if (line != null) it - row else it }
                 val fit = commandRowsThatFit(room, row.toFloat(), COMMAND_ROWS_SHOWN)
                 val cap = with(density) { (row * fit).toDp() }
                 // Back to the top whenever the first row changes (filtering, backspacing to ":"): the ▸ row is always seen.
