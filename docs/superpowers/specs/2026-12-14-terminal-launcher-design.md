@@ -438,7 +438,9 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
 | `hardware` | Hackaday | `https://hackaday.com/blog/feed/` |
 | `games` | GameStar | `https://www.gamestar.de/news/rss/news.rss` |
 
-Bekannt: Die Polizei-Feeds haben fast nie Bilder (reine Textzeilen). Bei Ruhr Nachrichten und Hellweger Anzeiger liegen viele Artikel hinter der Bezahlschranke. Bilder stecken bei den meisten Quellen im Meldungstext (`<img>`), nicht in einem eigenen Bildfeld; golem bettet zusätzlich Zählpixel ein.
+**Standardbild je Quelle (Wunsch des Besitzers, 2026-12-15):** Eine Quelle kann ein Standardbild haben, das im kleinen Bildfeld rechts erscheint, wenn die Meldung kein eigenes Bild hat. Es wird eingepasst (ganz sichtbar, nicht beschnitten) auf weißem Grund gezeigt, nie im großen Format oben, und ist von der 100-px-Regel ausgenommen. Startwerte: Polizei Kreis Unna `https://cache.pressmailing.net/thumbnail/big/0f919d5c-58c7-47c1-afcc-f390d8f43e4a/logo`, Polizei Dortmund `https://cache.pressmailing.net/thumbnail/big/524aa9bc-98d5-4cd8-b05c-298c700011d2/logo` (die Behörden-Logos von ihren Presseportal-Seiten, 204×65 px). Lädt das Standardbild nicht, bleibt die Zeile eine Textzeile.
+
+Bekannt: Die Polizei-Feeds haben fast nie Bilder (ohne Standardbild reine Textzeilen). Bei Ruhr Nachrichten und Hellweger Anzeiger liegen viele Artikel hinter der Bezahlschranke. Bilder stecken bei den meisten Quellen im Meldungstext (`<img>`), nicht in einem eigenen Bildfeld; golem bettet zusätzlich Zählpixel ein.
 
 **Wege, die zur Wahl standen:** (a) Feeds in RootD selbst laden und lesen (gewählt: läuft ohne Termux, ein Teil weniger, der ausfallen kann); (b) ein Termux-Skript lädt und RootD zeigt nur an (verworfen: Termux ist nach einem Neustart oft nicht erreichbar, siehe 7.14); (c) Google-News-Stichwortsuche (verworfen für den ersten Wurf: liefert keine Bilder).
 
