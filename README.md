@@ -6,7 +6,9 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
-## Stand 0.4.0
+## Stand 0.4.1
+
+0.4.1 ist ein kleines Nachfolge-Release: Statuskacheln mit kleiner Einheit (Akku in %, Speicher als freier Platz in GB), `hide ads` für die Nachrichtenseite, `[+ folder]` in den Claude-Einstellungen und eine schnellere Claude-Liste. Die Prüfpunkte stehen in `docs/device-checks.md` unter `0.4.1`.
 
 0.4.0 bringt eine Nachrichtenseite links von Seite 1: die neuesten Schlagzeilen aus frei abrufbaren Feeds
 (RSS und Atom), mit Bildern. Sie ersetzt den Google-Feed, den Google für andere Launcher nicht freigibt. Die
