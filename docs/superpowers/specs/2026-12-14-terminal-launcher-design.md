@@ -919,6 +919,113 @@ Nicht überlassen: die Rangfolge, die Grenzen, die Wortlaute, die Liste der verb
 Anruf aus der normalen Suche“, „Absturzbefehle nur ausgeschrieben“, „nichts beim Start, nichts beim sicheren
 Start“.
 
+### 7.18 Stände sichern und zurückholen (Plan 6, Entwurf 2026-12-16)
+
+**Wozu.** Philip will einen Weg zurück, wenn er am Handy etwas ausprobiert oder beim Aufräumen des
+Startbildschirms danebentippt. Es geht um dasselbe Handy und dieselbe Installation, nicht um einen Umzug.
+Ordner für Apps (ursprünglich 0.6.0) hat er am 2026-12-16 zurückgestellt: Sein einziger Anwendungsfall, die
+Termux-Skripte, ist durch die Claude-Kachel erledigt.
+
+**Ziele**
+- Ein früherer Stand von Startbildschirm und Einstellungen kommt mit zwei Tipps zurück.
+- RootD merkt sich Stände von selbst; Philip muss vorher an nichts denken.
+- Vor einem Test kann er einen Stand von Hand ablegen.
+- Jedes Zurückholen ist selbst umkehrbar.
+- Eine Datei zum Mitnehmen als Schutz, falls RootD deinstalliert wird.
+
+**Nicht-Ziele.** Sicherung in eine Cloud; zeitgesteuerte Sicherung im Hintergrund; das Hintergrundbild
+(gehört dem System); Nachrichten, Wetter, Symbole, die Claude-Liste (lädt RootD neu); Stände benennen;
+einzelne Teile eines Stands zurückholen (nur das Dock o. Ä.).
+
+**Anti-Ziele.** Ein Zurückholen, das etwas unwiederbringlich überschreibt. Eine Rückfrage vor dem
+Zurückholen (7.13). Ein kaputter oder fremder Stand, der RootD abstürzen lässt oder den Absturz-Rückfall (7.8)
+auslöst. Namen von Chats, Kontakten oder Dateien, die ohne Philips Zutun den privaten Speicher verlassen.
+
+**Ansätze**
+1. *Stände nur von Hand* – allein verworfen: hilft nicht beim Verklicken, das plant man nicht.
+2. *RootD merkt sich Stände von selbst* – gewählt, zusammen mit 1 (`[save now]` für den Moment vor einem Test).
+3. *Nur eine Datei zum Mitnehmen (Export/Import)* – als einziger Weg verworfen (zu umständlich für „eben
+   zurück“), als Zusatz gewählt.
+Philip am 2026-12-16: „Ja so klingt es gut, 1 und 2 plus die Zusätze“ (Zusätze = Sichern vor jedem
+Zurückholen und `[export]`).
+
+**Was ein Stand enthält.** Den vollständigen Inhalt von `settings.json` und `layout.json` (also Farben,
+Kacheln, Dock, versteckte Apps, eigene Ziele, Nachrichtenquellen, Claude-Ordner, Schalter; Seiten mit Apps und
+Widgets samt Platz und Größe), dazu Zeitpunkt, Art (`auto` / `saved by you` / `before restore`) und die
+RootD-Version. Sonst nichts. [V]
+
+**Wann RootD von selbst sichert** [V]
+- Vor der ersten Änderung eines Kalendertags (Ortszeit) an Einstellungen oder Anordnung legt RootD den Stand
+  *vor* dieser Änderung als `auto` ab. Ein Tag ohne Änderung erzeugt nichts. Gleicht der Stand dem zuletzt
+  abgelegten, wird nichts abgelegt.
+- Vor jedem Zurückholen und vor jedem Import den Stand von eben als `before restore`.
+- Behalten werden die letzten 7 `auto` und die letzten 3 `before restore`; ältere fallen weg. Stände
+  `saved by you` löscht RootD nie von selbst; es gibt höchstens 20, danach sagt `[save now]` in der Zeile
+  darunter `20 saved – delete one first`.
+- Das Sichern läuft nie auf dem Haupt-Thread und nie beim sicheren Start (7.8). Schlägt es fehl (Speicher
+  voll), bleibt die Änderung trotzdem bestehen; im Bereich steht dann `could not save a state`.
+
+**Der Bereich `backup`** in den Einstellungen, vor `system`; rechts in der Kopfzeile der Stand (`none` /
+`5 states`):
+
+```
+backup
+  [save now]   [export]   [import]
+  today 14:02      before restore
+  today 09:31      saved by you
+  yesterday        auto
+  mon 14 dec       auto
+```
+
+- Neueste oben. Links der Zeitpunkt (`today 14:02`, `yesterday 18:40`, sonst `mon 14 dec`), rechts klein die Art.
+- `[save now]` legt den Stand ab; die neue Zeile erscheint oben, sonst passiert nichts.
+- Ein Tipp auf eine Zeile klappt darunter `[restore] [delete]` auf (höchstens eine offen; Zeilen mind. 48 dp).
+- `[delete]` entfernt die Zeile sofort, ohne Rückfrage.
+- `[restore]`: RootD sichert den Stand von eben (`before restore`), setzt Einstellungen und Anordnung als Ganzes
+  auf den gewählten Stand, schließt die Einstellungen und zeigt den Startbildschirm; in der Befehlszeile steht
+  kurz `restored`. Keine Rückfrage – der Weg zurück ist die oberste Zeile.
+
+**Was beim Zurückholen mit den Teilen geschieht**
+- Einstellungen und Anordnung werden gemeinsam ersetzt, nie halb (erst beide prüfen, dann beide schreiben).
+- *Widgets.* Ein Widget des Stands, das noch auf dem Startbildschirm liegt (gleiche Widget-Nummer), bleibt
+  einfach, mit Platz und Größe des Stands. Eines, das inzwischen gelöscht wurde, verbindet RootD neu (neue
+  Nummer, `bindIfAllowed`). Geht das nicht ohne Nachfrage oder braucht das Widget seine Einrichtung, steht an
+  seinem Platz ein Feld `tap to restore` (Name des Widgets klein darunter, `remove` wie bei
+  `widget unavailable`); ein Tipp startet den normalen Weg des Hinzufügens für genau diesen Platz. Ist die App
+  des Widgets nicht mehr installiert, fällt es weg.
+- Widgets, die im Stand nicht vorkommen, verschwinden und werden wie beim normalen Entfernen freigegeben.
+- *Apps*, die nicht mehr installiert sind, fallen weg (wie heute beim Laden). *Eigene Ziele*, deren Anheftung
+  oder Dateirecht fehlt, zeigen `gone` bzw. `no access` (7.17). Das Dock und die Kacheln kommen vollständig.
+- Ein Stand aus einer älteren RootD-Version lädt wie eine alte Datei (fehlende Felder = Vorgabe). Ein Stand
+  aus einer *neueren* Version wird nicht angenommen: `made by a newer version`.
+
+**Datei zum Mitnehmen**
+- `[export]` öffnet Androids „Speichern unter“ (kein Speicherrecht nötig), Vorschlag
+  `rootd-backup-2026-12-16.json`; geschrieben wird der Stand von eben. Danach steht `exported` im Bereich.
+- `[import]` (mein Zusatz [V]: ohne ihn wäre die Datei nutzlos) öffnet Androids Dateiauswahl, prüft die Datei
+  und holt sie zurück wie `[restore]` (also mit `before restore` davor). Die Datei ist eine feindliche
+  Eingabe: höchstens 1 MB, gelesen mit denselben nachsichtigen Lesern wie die eigenen Dateien (kaputte
+  Einträge fallen einzeln weg, verbotene Schemata auch); ist sie gar kein RootD-Stand: `not a rootd backup`.
+- Nach einer Neuinstallation oder auf einem anderen Gerät kommen Widgets als `tap to restore`, angeheftete
+  Verknüpfungen als `gone`, Datei-Ziele als `no access` zurück – Android erlaubt nichts anderes.
+
+**Privatsphäre [P].** Stände liegen im privaten Speicher (`files/backups/`, von Androids Sicherung
+ausgenommen). Sie enthalten die Namen der eigenen Ziele (Chats, Dateien, Links). Den privaten Speicher
+verlässt ein Stand nur durch `[export]`, an den Ort, den Philip wählt. Nichts davon geht ins Protokoll oder
+ins Netz.
+
+**Grenzen, die Philip kennen muss.** Wird RootD deinstalliert oder werden seine Daten gelöscht, sind alle
+gemerkten Stände weg; nur eine exportierte Datei überlebt das. Das Hintergrundbild ist nie dabei.
+
+**Geprüft wird** (Tests laufen über GitHub, nicht auf dem Handy): Hin- und Rückweg eines Stands ohne Verlust;
+die Tagesregel und die Aufbewahrung (7 / 3 / 20); kaputte, zu große, fremde und „neuere“ Dateien; das
+Zurückholen als Ganzes (kein halber Stand nach einem Fehler); der Plan für Widgets (bleibt / neu verbinden /
+`tap to restore` / fällt weg). Am Gerät: die Zeilen in `docs/device-checks.md`.
+
+**Dem Bauenden überlassen.** Dateinamen und inneres Format der Stände, solange Art, Zeit und Version
+drinstehen; wie die Zeile aufklappt; wo die Meldungen im Bereich stehen. Nicht überlassen: die Wortlaute, die
+Zahlen 7 / 3 / 20 / 1 MB, „keine Rückfrage“, „immer erst `before restore`“, „beide Dateien oder keine“.
+
 ## 8. Technik – meine Festlegungen [V]
 
 - Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
