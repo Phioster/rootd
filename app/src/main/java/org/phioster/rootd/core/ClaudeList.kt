@@ -157,8 +157,8 @@ enum class ClaudeProblem(val line: String) {
     TERMUX_ASLEEP("open termux once"),
     EXTERNAL_APPS("termux: open termux, run termux-reload-settings"),
     SCRIPT_MISSING("run termux/install.sh in termux"),
-    /** The script ran and said `claude missing`, `jq missing` or `flock missing`. */
-    TOOL_MISSING("claude, jq or flock missing in termux"),
+    /** The script ran and said `claude missing` or `jq missing`. */
+    TOOL_MISSING("claude or jq missing in termux"),
     NO_ANSWER("termux did not answer"),
     FAILED("claude list failed"),
 }
@@ -202,7 +202,10 @@ fun decodeClaudeAck(text: String?): ClaudeAck {
     return ClaudeAck(ok, o.str("state"), o.str("key"), o.str("error"))
 }
 
-/** The script's own answers for a missing tool (`{"ok":false,"error":…}`). */
-private val TOOL_ERRORS = setOf("claude missing", "jq missing", "flock missing")
+/**
+ * The script's own answers for a missing tool (`{"ok":false,"error":…}`). `flock missing` is gone since 0.8.0 (only the
+ * removed `start` and `term` needed flock); any other error string is just a failed run.
+ */
+private val TOOL_ERRORS = setOf("claude missing", "jq missing")
 
 fun pinKey(entry: ClaudeEntry): String = entry.key

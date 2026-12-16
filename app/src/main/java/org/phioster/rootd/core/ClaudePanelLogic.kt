@@ -65,9 +65,9 @@ private val SLUG_FOLD = Regex("[\n\r\t|,]")
 private val SLUG_OTHER = Regex("[^a-z0-9]+")
 
 /**
- * The folder name `rootd-claude new` makes of [name] (as `~/.shortcuts/Neue Idee`): `|` `,` and control
- * characters become spaces, A–Z and ÄÖÜ go lowercase, äöüß become ae/oe/ue/ss, every other run of characters
- * becomes one `-`, and a `-` at either end goes.
+ * The folder name made of [name] (as `~/.shortcuts/Neue Idee` makes it, and `rootd-claude new` did up to
+ * 0.7.0): `|` `,` and control characters become spaces, A–Z and ÄÖÜ go lowercase, äöüß become ae/oe/ue/ss,
+ * every other run of characters becomes one `-`, and a `-` at either end goes.
  */
 fun claudeSlug(name: String): String {
     val lower = name.replace(SLUG_FOLD, " ")

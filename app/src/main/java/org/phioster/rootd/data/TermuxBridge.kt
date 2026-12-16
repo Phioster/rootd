@@ -41,7 +41,7 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
                 PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_MUTABLE, // Termux fills in the result
             )
             TermuxResults.pending[id] = pending
-            val sent = startService(commandIntent(args, background = true, script = script).putExtra(EXTRA_PENDING_INTENT, pending))
+            val sent = startService(commandIntent(args, script = script).putExtra(EXTRA_PENDING_INTENT, pending))
             if (sent != null) return sent
             // A result that comes after this is dropped: the number is no longer in the table.
             return withTimeoutOrNull(timeoutMs) { answer.await() }
@@ -58,12 +58,13 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
         }
     }
 
-    private fun commandIntent(args: List<String>, background: Boolean, script: String = SCRIPT) = Intent(ACTION_RUN_COMMAND)
+    /** Always a background run (no Termux window): every caller waits for the answer through the pending intent. */
+    private fun commandIntent(args: List<String>, script: String = SCRIPT) = Intent(ACTION_RUN_COMMAND)
         .setComponent(ComponentName(TERMUX_PACKAGE, RUN_COMMAND_SERVICE))
         .putExtra(EXTRA_COMMAND_PATH, script)
         .putExtra(EXTRA_ARGUMENTS, args.toTypedArray())
         .putExtra(EXTRA_WORKDIR, TERMUX_HOME)
-        .putExtra(EXTRA_BACKGROUND, background)
+        .putExtra(EXTRA_BACKGROUND, true)
 
     /** Null when Termux took the intent, else the failure as an outcome. */
     private fun startService(intent: Intent): TermuxOutcome? = try {

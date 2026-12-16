@@ -39,7 +39,7 @@ class ClaudeHardeningTest {
 
     // 9. a missing claude or jq is the script's own answer, not "run install.sh"
     @Test fun missingToolAnswersAreToolMissing() {
-        assertEquals("claude, jq or flock missing in termux", ClaudeProblem.TOOL_MISSING.line)
+        assertEquals("claude or jq missing in termux", ClaudeProblem.TOOL_MISSING.line)
         assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(1, """{"ok":false,"error":"claude missing"}""")))
         assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(1, """{"ok":false,"error":"jq missing"}""" + "\n")))
         assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(127, """{"ok":false,"error":"claude missing"}""")))

@@ -138,7 +138,7 @@ fun ClaudePanel(
         keyboard?.hide()
         focus.clearFocus()
     }
-    // Closed by an action, Back, Home or a stop: the keyboard goes too.
+    // Closed by an action, Back or Home: the keyboard goes too.
     DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
     // The time tags move on while the panel is open; it is composed only then, so no ticker runs while closed.
     var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }

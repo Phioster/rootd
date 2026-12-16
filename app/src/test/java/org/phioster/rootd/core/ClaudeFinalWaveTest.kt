@@ -104,11 +104,19 @@ class ClaudeFinalWaveTest {
         assertNull(claudeProblem(true, true, out(0, """{"v":1,"items":[]}""")))
     }
 
-    // --- I4: flock missing ---
-    @Test fun flockMissingIsAMissingTool() {
+    // --- I4: flock missing (since 0.8.0 the script needs no flock: only start and term did) ---
+    @Test fun flockIsNoLongerAMissingTool() {
         val ack = """{"ok":false,"error":"flock missing"}"""
-        assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(1, ack)))
-        assertEquals("claude, jq or flock missing in termux", ClaudeProblem.TOOL_MISSING.line)
+        assertEquals(ClaudeProblem.FAILED, claudeProblem(true, true, out(1, ack)))
+        assertEquals("claude or jq missing in termux", ClaudeProblem.TOOL_MISSING.line)
+    }
+
+    // an unknown error string (here the 0.8.0 answer of a removed command) is a failed run, never a crash
+    @Test fun unknownErrorStringsAreAFailedRun() {
+        val gone = """{"ok":false,"error":"gone","hint":"removed in 0.8.0 — sessions are started and stopped in Glenn Code"}"""
+        assertEquals("gone", decodeClaudeAck(gone).error)
+        assertFalse(decodeClaudeAck(gone).ok)
+        assertEquals(ClaudeProblem.FAILED, claudeProblem(true, true, out(1, gone)))
     }
 
     // --- small fixes ---
