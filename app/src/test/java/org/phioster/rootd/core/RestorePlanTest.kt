@@ -13,11 +13,12 @@ class RestorePlanTest {
     private fun app(id: Long, key: String, page: Int = 0, col: Int = 0, row: Int = 0) = AppItem(id, page, col, row, key)
     private fun layout(vararg items: GridItem) = HomeLayout(items.toList(), 100)
     private val all: (String) -> Boolean = { true }
+    private val live: (Int, String) -> Boolean = { _, _ -> true }
 
     @Test fun keepsWidgetStillOnHome() {
         val state = layout(app(9, "a/.A"), w(1, 7, page = 1, col = 2, sx = 2, sy = 2))
         val current = layout(w(5, 7, page = 0))
-        val plan = widgetRestorePlan(state, current, all)
+        val plan = widgetRestorePlan(state, current, all, live)
         assertEquals(mapOf(1L to WidgetStep.Keep), plan)
         val body = restoredBody(StateBody(RootdSettings(), state), plan, emptyMap(), null)
         val item = body.layout.items.filterIsInstance<WidgetItem>().single()
@@ -26,40 +27,56 @@ class RestorePlanTest {
     }
 
     @Test fun sameIdOtherProviderIsRebound() {
-        val plan = widgetRestorePlan(layout(w(1, 7)), layout(w(5, 7, provider = "x.y/.Z")), all)
+        val plan = widgetRestorePlan(layout(w(1, 7)), layout(w(5, 7, provider = "x.y/.Z")), all, live)
         assertEquals(WidgetStep.Rebind, plan[1L])
     }
 
     @Test fun deletedWidgetIsRebound() {
-        assertEquals(WidgetStep.Rebind, widgetRestorePlan(layout(w(1, 7)), HomeLayout(), all)[1L])
+        assertEquals(WidgetStep.Rebind, widgetRestorePlan(layout(w(1, 7)), HomeLayout(), all, live)[1L])
     }
 
     @Test fun uninstalledAppDrops() {
-        val plan = widgetRestorePlan(layout(w(1, 7)), HomeLayout()) { it != "a.b" }
+        val plan = widgetRestorePlan(layout(w(1, 7)), HomeLayout(), { it != "a.b" }, live)
         assertEquals(WidgetStep.Drop, plan[1L])
     }
 
     @Test fun badProvidersDrop() {
         for (p in listOf("", "nopkg", "a b/.W", "/x", "a.b/")) {
-            assertEquals(p, WidgetStep.Drop, widgetRestorePlan(layout(w(1, 7, provider = p)), HomeLayout(), all)[1L])
+            assertEquals(p, WidgetStep.Drop, widgetRestorePlan(layout(w(1, 7, provider = p)), HomeLayout(), all, live)[1L])
         }
         assertEquals("a.b", providerPackage("a.b/.W"))
         assertNull(providerPackage("a.b/"))
     }
 
     @Test fun negativeIdIsNeverKept() {
-        val plan = widgetRestorePlan(layout(w(1, -1)), layout(w(1, -1)), all)
+        val plan = widgetRestorePlan(layout(w(1, -1)), layout(w(1, -1)), all, live)
         assertEquals(WidgetStep.Rebind, plan[1L])
     }
 
     @Test fun oneIdTwiceKeepsOnlyTheFirst() {
-        val plan = widgetRestorePlan(layout(w(1, 7), w(2, 7, row = 1)), layout(w(5, 7)), all)
+        val plan = widgetRestorePlan(layout(w(1, 7), w(2, 7, row = 1)), layout(w(5, 7)), all, live)
+        assertEquals(WidgetStep.Keep, plan[1L])
+        assertEquals(WidgetStep.Rebind, plan[2L])
+    }
+
+    @Test fun deadIdInTheLayoutIsRebound() {
+        // On the home screen as `widget unavailable` (the service lost it): bound anew, not kept dead.
+        var asked = emptyList<Pair<Int, String>>()
+        val plan = widgetRestorePlan(layout(w(1, 7)), layout(w(5, 7)), all) { id, p -> asked = asked + (id to p); false }
+        assertEquals(WidgetStep.Rebind, plan[1L])
+        assertEquals(listOf(7 to "a.b/.W"), asked)
+    }
+
+    @Test fun aliveIsAskedOnlyForKeepCandidates() {
+        val plan = widgetRestorePlan(layout(w(1, 7), w(2, 8, row = 1)), layout(w(5, 7)), all) { id, _ ->
+            assertEquals(7, id); true
+        }
         assertEquals(WidgetStep.Keep, plan[1L])
         assertEquals(WidgetStep.Rebind, plan[2L])
     }
 
     @Test fun appItemsHaveNoEntry() {
-        val plan = widgetRestorePlan(layout(app(1, "a/.A"), w(2, 7, row = 1)), HomeLayout(), all)
+        val plan = widgetRestorePlan(layout(app(1, "a/.A"), w(2, 7, row = 1)), HomeLayout(), all, live)
         assertEquals(setOf(2L), plan.keys)
     }
 

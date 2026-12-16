@@ -22,8 +22,18 @@ fun providerPackage(provider: String): String? {
     return provider.substring(0, slash).takeIf { validPackage(it) }
 }
 
-/** The step for each widget of [state], by the state's item id (app items have no entry). */
-fun widgetRestorePlan(state: HomeLayout, current: HomeLayout, isInstalled: (pkg: String) -> Boolean): Map<Long, WidgetStep> {
+/**
+ * The step for each widget of [state], by the state's item id (app items have no entry). Kept only when the id
+ * is on the home screen now with the same provider AND the widget service still has it bound to that provider
+ * ([alive]; asked only for such a candidate): a dead id in the layout (`widget unavailable`, or a restore whose
+ * write never landed) is bound anew instead.
+ */
+fun widgetRestorePlan(
+    state: HomeLayout,
+    current: HomeLayout,
+    isInstalled: (pkg: String) -> Boolean,
+    alive: (widgetId: Int, provider: String) -> Boolean,
+): Map<Long, WidgetStep> {
     val seen = HashSet<Int>()
     val plan = LinkedHashMap<Long, WidgetStep>()
     for (item in state.items) {
@@ -31,7 +41,7 @@ fun widgetRestorePlan(state: HomeLayout, current: HomeLayout, isInstalled: (pkg:
         val first = seen.add(item.widgetId)
         val stillThere = item.widgetId >= 0 && first && current.items.any {
             it is WidgetItem && it.widgetId == item.widgetId && it.provider == item.provider
-        }
+        } && alive(item.widgetId, item.provider)
         val pkg = providerPackage(item.provider)
         plan[item.id] = when {
             stillThere -> WidgetStep.Keep

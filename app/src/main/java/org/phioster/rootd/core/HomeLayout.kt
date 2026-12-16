@@ -5,6 +5,14 @@ import org.json.JSONObject
 
 const val GRID_COLUMNS = 4
 
+/**
+ * Bounds a stored or imported item must meet ([decodeLayout]); no real layout comes near them. They keep every
+ * sum of place and span far from Int overflow and every cell size within what the grid can measure.
+ */
+const val MAX_ITEM_PAGE = 100
+const val MAX_ITEM_ROW = 1000
+const val MAX_ITEM_SPAN_Y = 100
+
 sealed interface GridItem {
     val id: Long
     val page: Int
@@ -59,7 +67,8 @@ fun HomeLayout.isFree(
     page: Int, col: Int, row: Int, spanX: Int, spanY: Int, rows: Rows, ignoreId: Long? = null,
 ): Boolean {
     if (page < 0 || col < 0 || row < 0 || spanX < 1 || spanY < 1) return false
-    if (col + spanX > GRID_COLUMNS || row + spanY > rows(page)) return false
+    // Written as differences: a sum of a huge place and span must not overflow into "fits".
+    if (spanX > GRID_COLUMNS - col || spanY > rows(page) - row) return false
     return items.none {
         it.page == page && it.id != ignoreId &&
             col < it.col + it.spanX && it.col < col + spanX &&
@@ -233,19 +242,18 @@ private fun JSONObject.int(name: String): Int? = long(name)?.takeIf { it in Int.
 
 private fun decodeItem(o: JSONObject): GridItem? {
     val id = o.long("id") ?: return null
-    val page = o.int("page")?.takeIf { it >= 0 } ?: return null
-    val col = o.int("col")?.takeIf { it >= 0 } ?: return null
-    val row = o.int("row")?.takeIf { it >= 0 } ?: return null
+    val page = o.int("page")?.takeIf { it in 0..MAX_ITEM_PAGE } ?: return null
+    val col = o.int("col")?.takeIf { it in 0 until GRID_COLUMNS } ?: return null
+    val row = o.int("row")?.takeIf { it in 0..MAX_ITEM_ROW } ?: return null
     return when (o.opt("type")) {
         "app" -> {
-            if (col + 1 > GRID_COLUMNS) return null
             val key = (o.opt("app") as? String)?.takeIf { it.isNotEmpty() } ?: return null
             AppItem(id, page, col, row, key)
         }
         "widget" -> {
-            val sx = o.int("sx")?.takeIf { it >= 1 } ?: return null
-            val sy = o.int("sy")?.takeIf { it >= 1 } ?: return null
-            if (col + sx > GRID_COLUMNS) return null
+            // col is below GRID_COLUMNS here: the difference cannot overflow.
+            val sx = o.int("sx")?.takeIf { it >= 1 && it <= GRID_COLUMNS - col } ?: return null
+            val sy = o.int("sy")?.takeIf { it in 1..MAX_ITEM_SPAN_Y } ?: return null
             val wid = o.int("wid") ?: return null
             val provider = (o.opt("provider") as? String)?.takeIf { it.isNotEmpty() } ?: return null
             WidgetItem(id, page, col, row, sx, sy, wid, provider)

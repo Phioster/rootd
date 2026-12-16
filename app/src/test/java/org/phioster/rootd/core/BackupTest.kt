@@ -135,6 +135,34 @@ class BackupTest {
         assertEquals(listOf<Tile>(TileId.CLOCK), r.body.settings.tiles)
     }
 
+    @Test fun importedItemsWithOverflowingPlacesAreDropped() {
+        val good = WidgetItem(3, 0, 1, 1, 2, 2, 9, "w.x/.W")
+        val hostile = HomeLayout(
+            listOf(
+                WidgetItem(1, 0, 2147483000, 0, 2000, 1, 7, "w.x/.W"),
+                WidgetItem(2, 0, 0, 2147483000, 1, 2000, 8, "w.x/.W"),
+                WidgetItem(4, -1, -1, -1, -1, -1, 10, "w.x/.W"),
+                good,
+            ),
+            5,
+        )
+        val r = checkState(encodeState(StateBody(RootdSettings(), hostile), StateKind.SAVED, now, "0.6.0", 8), 8) as StateCheck.Ok
+        assertEquals(listOf<GridItem>(good), r.body.layout.items)
+    }
+
+    @Test fun validLayoutDecodesIdentically() {
+        val l = HomeLayout(
+            listOf(
+                AppItem(1, 0, 3, 7, "a/.A"),
+                WidgetItem(2, 1, 0, 0, 4, 8, 11, "w.x/.W"),
+                WidgetItem(3, 1, 1, 8, 2, 1, -1, "w.x/.V"),
+            ),
+            4,
+        )
+        val r = checkState(encodeState(StateBody(RootdSettings(), l), StateKind.AUTO, now, "0.6.0", 8), 8) as StateCheck.Ok
+        assertEquals(l, r.body.layout)
+    }
+
     @Test fun hugeLayoutIsCutToTheFirst500() {
         val text = encodeState(StateBody(RootdSettings(), apps(30_000)), StateKind.AUTO, now, "0.6.0", 8)
         val r = checkState(text, 8) as StateCheck.Ok

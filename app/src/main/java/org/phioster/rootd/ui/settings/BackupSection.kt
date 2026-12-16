@@ -90,7 +90,8 @@ internal fun BackupSection(backups: Backups, safeStart: Boolean, onClose: () -> 
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        // In the app scope: ends even when the settings close; a failed export removes the document it created.
+        // In the app scope: ends even when the settings close; an export that fails after opening the document
+        // removes it (an unopened one, perhaps an earlier export, is left alone).
         if (uri != null) {
             backups.exportTo(discard = { DocumentsContract.deleteDocument(resolver, uri) }) {
                 resolver.openOutputStream(uri, "wt")

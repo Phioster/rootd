@@ -53,6 +53,8 @@ sealed interface Loaded {
 /** RootD's side of the widget service as a restore needs it; [HostBinder] on the device, a fake in tests. */
 interface WidgetBinder {
     fun allocate(): Int?
+    /** The service has [widgetId] bound to [provider] now (a widget that can simply stay). */
+    fun isBound(widgetId: Int, provider: String): Boolean
     fun bindIfAllowed(widgetId: Int, provider: String): Boolean
     fun needsConfigure(widgetId: Int): Boolean
     fun settle(widgetId: Int)
@@ -229,12 +231,15 @@ class Backups(
     /**
      * `[export]`: the state as RootD shows it now, as `saved by you`, written to the stream [open] gives, on
      * [io]; the stream is always closed (a failing close is a failed export). The section's line says `exported`
-     * or `could not save a state`; after a failure [discard] removes the target (the document the picker created),
-     * so no empty or cut file stays behind; a failing [discard] is ignored. Nothing of the target is logged.
+     * or `could not save a state`. A failure after the stream was opened (and so emptied) calls [discard], which
+     * removes the target, so no empty or cut file stays behind; before that the target (perhaps an earlier good
+     * export picked in "save as") is left alone. A failing [discard] is ignored. Nothing of the target is logged.
      */
     suspend fun export(discard: () -> Unit = {}, open: () -> OutputStream?): Boolean {
         val body = StateBody(settings.settings.value, layout.layout.value)
         var ok = false
+        // Set once the target's stream is open: before that the target is untouched (maybe an earlier export).
+        var opened = false
         try {
             ok = withContext(io) {
                 try {
@@ -243,6 +248,7 @@ class Backups(
                     // A file over the cap could never be imported.
                     if (bytes.size > MAX_STATE_BYTES) return@withContext false
                     val out = open() ?: return@withContext false
+                    opened = true
                     out.use { it.write(bytes); it.flush() }
                     true
                 } catch (e: Throwable) {
@@ -252,7 +258,7 @@ class Backups(
                 }
             }
         } finally {
-            if (!ok) {
+            if (!ok && opened) {
                 withContext(NonCancellable + io) {
                     try {
                         discard()
@@ -301,7 +307,9 @@ class Backups(
             written = true
             val bound = HashMap<Long, Int>()
             val plan = withContext(io) {
-                val plan = widgetRestorePlan(body.layout, current.layout, isInstalled)
+                val plan = widgetRestorePlan(body.layout, current.layout, isInstalled) { id, provider ->
+                    (widgets ?: binder().also { widgets = it }).isBound(id, provider)
+                }
                 val items = body.layout.items.filterIsInstance<WidgetItem>().associateBy { it.id }
                 // Ids in use now, and ids handed to an item: never given to a second item.
                 val inUse = widgetIds(current.layout).toSet()

@@ -69,6 +69,10 @@ class RestoreTest {
         val settled = mutableListOf<Int>()
         val providerOf = HashMap<Int, String>()
         var onBind: (() -> Unit)? = null
+        /** Ids the service no longer has (a `widget unavailable` cell): not bound to anything. */
+        var dead: Set<Int> = emptySet()
+
+        override fun isBound(widgetId: Int, provider: String): Boolean = widgetId !in dead
 
         override fun allocate(): Int? {
             calls++
@@ -275,6 +279,23 @@ class RestoreTest {
         assertEquals(listOf(100, -1), e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId })
         assertEquals(emptyList<Int>(), e.binder.deleted)
         assertEquals(listOf(100), e.binder.settled)
+    }
+
+    @Test fun deadIdOnTheHomeScreenIsBoundAnew() {
+        // The layout still holds 7, but the service lost it (`widget unavailable`): the restore binds it anew.
+        val e = Env(layout = HomeLayout(listOf(w(1, 7, "a.a/.A")), 2), binder = FakeBinder().apply { dead = setOf(7) })
+        assertEquals("restored", e.restore(StateBody(s0, HomeLayout(listOf(w(10, 7, "a.a/.A")), 11))))
+        assertEquals(listOf(100), e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId })
+        assertEquals(listOf(100), e.binder.settled)
+        assertEquals(listOf(7), e.removedWidgetIds())
+    }
+
+    @Test fun liveIdOnTheHomeScreenIsKept() {
+        val e = Env(layout = HomeLayout(listOf(w(1, 7, "a.a/.A")), 2))
+        assertEquals("restored", e.restore(StateBody(s0, HomeLayout(listOf(w(10, 7, "a.a/.A", row = 1)), 11))))
+        assertEquals(listOf(7), e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId })
+        assertEquals(emptyList<Int>(), e.binder.allocated)
+        assertEquals(emptyList<Int>(), e.removedWidgetIds())
     }
 
     @Test fun keptWidgetGoneMeanwhileBecomesPlaceholder() {

@@ -331,15 +331,30 @@ class BackupsTest {
     @Test fun failedExportDiscardsItsTarget() {
         val e = Env()
         var discarded = 0
-        assertFalse(sync { e.backups.export(discard = { discarded++ }) { null } })
-        assertEquals(1, discarded)
         val failing = object : OutputStream() {
             override fun write(b: Int) = throw IOException("disk full")
         }
         assertFalse(sync { e.backups.export(discard = { discarded++ }) { failing } })
-        assertEquals(2, discarded)
+        assertEquals(1, discarded)
         // A discard that fails is ignored: the line still says what happened.
-        assertFalse(sync { e.backups.export(discard = { throw SecurityException("no access") }) { null } })
+        assertFalse(sync { e.backups.export(discard = { throw SecurityException("no access") }) { failing } })
+        assertEquals("could not save a state", e.backups.line.value)
+    }
+
+    @Test fun exportThatNeverOpenedLeavesTheTargetAlone() {
+        // The picked file may be an earlier good export: untouched until its stream is opened, so never deleted.
+        val e = Env()
+        var discarded = 0
+        assertFalse(sync { e.backups.export(discard = { discarded++ }) { null } })
+        assertFalse(sync { e.backups.export(discard = { discarded++ }) { throw SecurityException("no access") } })
+        assertEquals(0, discarded)
+        safe = true // no auto for the change below
+        e.settings.update { it.copy(hidden = setOf("x".repeat(MAX_STATE_BYTES))) }
+        safe = false
+        var opened = false
+        assertFalse(sync { e.backups.export(discard = { discarded++ }) { opened = true; ByteArrayOutputStream() } })
+        assertFalse(opened)
+        assertEquals(0, discarded)
         assertEquals("could not save a state", e.backups.line.value)
     }
 

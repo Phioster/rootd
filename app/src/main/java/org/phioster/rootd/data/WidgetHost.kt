@@ -271,6 +271,11 @@ class RootdWidgetHostView(context: Context) : AppWidgetHostView(context) {
 class HostBinder(private val host: WidgetHost) : WidgetBinder {
     override fun allocate(): Int? = host.allocateId().takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
 
+    override fun isBound(widgetId: Int, provider: String): Boolean {
+        val component = runCatching { ComponentName.unflattenFromString(provider) }.getOrNull() ?: return false
+        return widgetId > 0 && host.info(widgetId)?.provider == component
+    }
+
     override fun bindIfAllowed(widgetId: Int, provider: String): Boolean {
         val component = runCatching { ComponentName.unflattenFromString(provider) }.getOrNull() ?: return false
         return host.bindIfAllowed(widgetId, component)

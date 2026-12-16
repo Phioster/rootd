@@ -1,6 +1,7 @@
 package org.phioster.rootd.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -201,6 +202,37 @@ class HomeLayoutTest {
         assertEquals(listOf(1L, 11L), l.items.map { it.id })
         assertEquals("a/.M", (l.items[0] as AppItem).appKey)
         assertEquals(12L, l.nextId)
+    }
+
+    @Test fun decodeDropsPlacesAndSpansThatOverflowOrExceedTheBounds() {
+        val json = """{"nextId":20,"items":[
+            {"type":"widget","id":1,"page":0,"col":2147483000,"row":0,"sx":2000,"sy":1,"wid":1,"provider":"w/.W"},
+            {"type":"widget","id":2,"page":0,"col":0,"row":2147483000,"sx":1,"sy":2000,"wid":2,"provider":"w/.W"},
+            {"type":"widget","id":3,"page":0,"col":-1,"row":0,"sx":1,"sy":1,"wid":3,"provider":"w/.W"},
+            {"type":"widget","id":4,"page":0,"col":0,"row":-1,"sx":1,"sy":1,"wid":4,"provider":"w/.W"},
+            {"type":"widget","id":5,"page":0,"col":0,"row":0,"sx":-3,"sy":1,"wid":5,"provider":"w/.W"},
+            {"type":"widget","id":6,"page":0,"col":0,"row":0,"sx":1,"sy":-3,"wid":6,"provider":"w/.W"},
+            {"type":"app","id":7,"page":-2,"col":0,"row":0,"app":"a/.M"},
+            {"type":"app","id":8,"page":101,"col":0,"row":0,"app":"a/.M"},
+            {"type":"app","id":9,"page":0,"col":0,"row":1001,"app":"a/.M"},
+            {"type":"widget","id":10,"page":0,"col":0,"row":0,"sx":1,"sy":101,"wid":10,"provider":"w/.W"},
+            {"type":"app","id":11,"page":0,"col":2147483647,"row":0,"app":"a/.M"},
+            {"type":"widget","id":12,"page":0,"col":3,"row":1000,"sx":1,"sy":100,"wid":12,"provider":"w/.W"},
+            {"type":"app","id":13,"page":100,"col":0,"row":0,"app":"a/.M"}
+        ]}"""
+        val l = decodeLayout(json)
+        assertEquals(listOf(12L, 13L), l.items.map { it.id })
+        // At the bounds: kept, and a repair for real rows moves the misfit into the grid.
+        val fixed = l.repaired(rows5)
+        for (it in fixed.items) assertTrue(fixed.isFree(it.page, it.col, it.row, it.spanX, it.spanY, rows5, ignoreId = it.id))
+        assertTrue(fixed.items.all { it.spanY <= 5 && it.row + it.spanY <= 5 })
+    }
+
+    @Test fun isFreeRefusesPlacesWhoseSumsWouldOverflow() {
+        assertFalse(HomeLayout().isFree(0, 2147483000, 0, 2000, 1, rows5))
+        assertFalse(HomeLayout().isFree(0, 0, 2147483000, 1, 2000, rows5))
+        assertFalse(HomeLayout().isFree(0, 1, 0, Int.MAX_VALUE, 1, rows5))
+        assertTrue(HomeLayout().isFree(0, 3, 4, 1, 1, rows5))
     }
 
     @Test fun decodeOfNullEmptyOrGarbageIsEmptyLayout() {
