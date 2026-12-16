@@ -3,6 +3,10 @@ package org.phioster.rootd.core
 /** The settings screen's sections, top to bottom (spec 7.12). */
 enum class SettingsSection { THEME, TILES, DOCK, SHORTCUTS, DRAWER, HOME, CLAUDE, NEWS, BACKUP, SYSTEM }
 
+/** The section's row title: `CLAUDE` is shown as `glenn` (7.19), every other as its name in lowercase. */
+val SettingsSection.label: String
+    get() = if (this == SettingsSection.CLAUDE) "glenn" else name.lowercase()
+
 /** The short state shown on the right of a closed section's row (`japan neon`, `6 shown`, `4 apps`, …). */
 fun sectionSummary(
     section: SettingsSection,
@@ -36,7 +40,7 @@ fun sectionSummary(
 
 private fun plural(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"
 
-/** A row of the settings section `claude`: a pinned entry and its name. */
+/** A row of the settings section `glenn`: a pinned entry and its name. */
 data class ClaudePinRow(val key: String, val label: String)
 
 /**
@@ -54,7 +58,7 @@ fun claudePinRows(pins: List<String>, entries: List<ClaudeEntry>): List<ClaudePi
     ClaudePinRow(key, label)
 }
 
-/** The Termux state line of the settings section `claude`: `ready` only on a list received in this process. */
+/** The Termux state line of the settings section `glenn`: `ready` only on a list received in this process. */
 fun claudeTermuxLine(problem: ClaudeProblem?, loading: Boolean, fresh: Boolean): String = when {
     loading -> "checking…"
     problem != null -> problem.line

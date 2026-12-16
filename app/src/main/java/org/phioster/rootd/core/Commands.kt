@@ -26,7 +26,8 @@ val COMMANDS: List<CommandSpec> = listOf(
     CommandSpec(CommandId.YT, "yt", ArgKind.TEXT, "query", "youtube morphe"),
     CommandSpec(CommandId.SP, "sp", ArgKind.TEXT, "query", "spotify"),
     CommandSpec(CommandId.WEB, "web", ArgKind.TEXT, "text", "web search"),
-    CommandSpec(CommandId.CLAUDE, "claude", ArgKind.NONE, "", "sessions", aliases = listOf("c")),
+    // `:claude` and `:c` stay as second names (7.19); hits list names only, so `:cla` no longer lists it.
+    CommandSpec(CommandId.CLAUDE, "glenn", ArgKind.NONE, "", "sessions", aliases = listOf("g", "claude", "c")),
     CommandSpec(CommandId.NEWS, "news", ArgKind.NONE, "", "news page"),
     CommandSpec(CommandId.SETTINGS, "settings", ArgKind.NONE, "", "rootd settings"),
     CommandSpec(CommandId.POWER, "power", ArgKind.NONE, "", "power menu"),

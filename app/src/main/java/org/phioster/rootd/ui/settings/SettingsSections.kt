@@ -213,10 +213,11 @@ internal fun DrawerSection(settings: RootdSettings, nameOf: (String) -> String, 
 }
 
 /**
- * The pinned claude entries, each with `[unpin]` (at once, no question; pins only order the list), then the
- * list's folders, each with `[remove]` (at once), then the Termux state with `[check]`
- * (asks for the list again, the one Termux call here). Composed only while the section is open, so merely
- * opening settings reads nothing. The tile itself is switched and sorted in `tiles`.
+ * The settings section `glenn` (still `SettingsSection.CLAUDE` inside, 7.19): the pinned entries, each with
+ * `[unpin]` (at once, no question; pins only order the list), then the list's folders, each with `[remove]`
+ * (at once), then the Termux state with `[check]` (asks for the list again, the one Termux call here). Composed
+ * only while the section is open, so merely opening settings reads nothing. The tile itself is switched and
+ * sorted in `tiles`.
  */
 @Composable
 internal fun ClaudeSection(settings: RootdSettings, onChange: SettingsChange) {

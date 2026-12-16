@@ -56,6 +56,7 @@ import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.RootdSettings
 import org.phioster.rootd.core.SettingsSection
+import org.phioster.rootd.core.label
 import org.phioster.rootd.core.sectionSummary
 import org.phioster.rootd.ui.term.AccordionBody
 import org.phioster.rootd.ui.term.AccordionGap
@@ -209,7 +210,7 @@ fun SettingsScreen(
                         onTap = { open = if (isOpen) null else section },
                     ) {
                         Text(
-                            section.name.lowercase(),
+                            section.label,
                             color = Term.Ink,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,

@@ -91,7 +91,7 @@ fun glennNewProject(name: String, home: String): GlennHandOver {
 }
 
 /**
- * The folder `[+ new project]` keeps in the list's folders (`settings → claude`), so the project stays listed
+ * The folder `[+ new project]` keeps in the list's folders (`settings → glenn`), so the project stays listed
  * after its session ends: the [handOver]'s `cwd` when it was a `NEW_SESSION` with `create` and was sent ([line]
  * null, as [glennLaunchLine] gives for [GlennLaunch.SENT]); null for a refusal, a failed launch or a project row.
  */

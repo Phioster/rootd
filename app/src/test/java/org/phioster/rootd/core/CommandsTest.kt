@@ -16,7 +16,7 @@ class CommandsTest {
         assertEquals(19, COMMANDS.size)
         assertEquals(COMMANDS.size, COMMANDS.map { it.name }.toSet().size)
         assertEquals(
-            listOf("wifi", "wifi restart", "bt", "torch", "lock", "shot", "timer", "alarm", "call", "maps", "yt", "sp", "web", "claude", "news", "settings", "power", "crash", "crashloop"),
+            listOf("wifi", "wifi restart", "bt", "torch", "lock", "shot", "timer", "alarm", "call", "maps", "yt", "sp", "web", "glenn", "news", "settings", "power", "crash", "crashloop"),
             COMMANDS.map { it.name },
         )
         assertEquals(19, COMMANDS.map { it.id }.toSet().size)
@@ -30,10 +30,10 @@ class CommandsTest {
     }
 
     // Owner's decision 2026-12-15: `:wifi restart` too runs only when written out.
-    @Test fun onlyCrashCommandsAndWifiRestartAreFullOnlyAndClaudeHasAliasC() {
+    @Test fun onlyCrashCommandsAndWifiRestartAreFullOnlyAndGlennHasItsAliases() {
         assertEquals(listOf("wifi restart", "crash", "crashloop"), COMMANDS.filter { it.fullOnly }.map { it.name })
-        assertEquals(listOf("c"), spec("claude").aliases)
-        assertTrue(COMMANDS.filter { it.name != "claude" }.all { it.aliases.isEmpty() })
+        assertEquals(listOf("g", "claude", "c"), spec("glenn").aliases)
+        assertTrue(COMMANDS.filter { it.name != "glenn" }.all { it.aliases.isEmpty() })
     }
 
     @Test fun noAirplaneCommand() {
@@ -106,8 +106,8 @@ class CommandsTest {
 
     @Test fun aliasResolvesAndIsFirstHit() {
         val i = commandInput(":c")!!
-        assertEquals(spec("claude"), i.resolved)
-        assertEquals(listOf("claude", "call", "crash", "crashloop"), i.hits.map { it.name })
+        assertEquals(spec("glenn"), i.resolved)
+        assertEquals(listOf("glenn", "call", "crash", "crashloop"), i.hits.map { it.name })
     }
 
     @Test fun longestNameWins() {

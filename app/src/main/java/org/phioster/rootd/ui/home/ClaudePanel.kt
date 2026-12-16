@@ -93,7 +93,7 @@ internal fun ClaudePanelLayer(bottom: Dp, onBack: () -> Unit, onClose: () -> Uni
 }
 
 /**
- * The claude panel: header `> claude` with `close` (LIST) or `back` (ALL, NEW: to the list, as Back), then
+ * The claude panel: header `> glenn` with `close` (LIST) or `back` (ALL, NEW: to the list, as Back), then
  * - [ClaudePanelMode.LIST]: the problem line (with the one action RootD can take: [onFix]), the first rows of
  *   the ordered list and `[+ new project]` `[all N]`;
  * - [ClaudePanelMode.ALL]: as tall as it may be, the whole ordered list (scrolling) and under it the filter
@@ -258,7 +258,7 @@ private fun Rows(
 private fun Header(action: String, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = ClaudeRowHeight), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "> claude",
+            "> glenn",
             color = Term.Ink,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),

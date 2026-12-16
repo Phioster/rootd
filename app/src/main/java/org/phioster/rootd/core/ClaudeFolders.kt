@@ -3,7 +3,7 @@ package org.phioster.rootd.core
 import org.json.JSONArray
 import org.json.JSONObject
 
-// `[+ folder]` in the settings section `claude` (0.4.1): the folders directly in the Termux home that
+// `[+ folder]` in the settings section `glenn` (0.4.1): the folders directly in the Termux home that
 // `rootd-claude folders` names, offered to be added to the list's folders.
 
 /** At most this many names are taken from an answer; the script sends no more either. */

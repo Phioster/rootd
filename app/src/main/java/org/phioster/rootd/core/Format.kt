@@ -93,11 +93,12 @@ fun tileLabel(tile: TileId): String = when (tile) {
     TileId.BATTERY -> "battery"
     TileId.RAM -> "ram"
     TileId.STORAGE -> "storage"
-    TileId.CLAUDE -> "claude"
+    TileId.CLAUDE -> "glenn"
 }
 
-/** A tile as the settings list it: `clock`, `whatsapp: mama`, `link: fahrplan`. */
+/** A tile as the settings list it: `clock`, `glenn`, `whatsapp: mama`, `link: fahrplan`. */
 fun tileRowLabel(tile: Tile, settings: RootdSettings): String = when (tile) {
+    TileId.CLAUDE -> "glenn" // stored as `CLAUDE` (7.19)
     is TileId -> tile.name.lowercase()
     is TargetTile -> settings.target(tile.targetId)?.let { targetTileLabel(it) + ": " + it.shown } ?: "gone"
 }
