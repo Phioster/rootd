@@ -6,6 +6,27 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
+## Stand 0.8.0
+
+0.8.0 räumt auf. Im Termux-Skript `rootd-claude` sind die Befehle `start`, `term`, `new` und `stop` entfernt.
+RootD ruft sie seit 0.7.0 nicht mehr auf (es übergibt jeden Tipp an Glenn Code); 0.7.0 hatte sie nur noch
+behalten, damit RootD 0.6.0 nicht bricht. Es bleiben `list` (Liste und Zähler der Kachel `glenn`) und `folders`
+(die Auswahl hinter `[+ folder]`); beide antworten genau wie in 0.7.0. Gestartet und beendet werden Sitzungen in
+Glenn Code. Die Prüfpunkte stehen in `docs/device-checks.md` unter `0.8.0`.
+
+**Was ein alter Aufruf bekommt:** Wer einen der entfernten Befehle aufruft (eine alte App oder jemand in Termux),
+bekommt eine klare Antwort statt eines Fehlers der Shell und sonst nichts – kein Aufruf von `claude`, keine Datei
+geschrieben, Exit 1:
+`{"ok":false,"error":"gone","hint":"removed in 0.8.0 — sessions are started and stopped in Glenn Code"}`
+(`term`, das für ein Termux-Fenster gedacht war, als lesbare Zeile mit demselben Inhalt).
+
+**Update:** zuerst RootD 0.8.0 installieren, dann in Termux noch einmal `bash ~/rootd/termux/install.sh`
+ausführen (bringt das neue `rootd-claude`). `flock` braucht das Skript nicht mehr, `install.sh` prüft es nicht mehr.
+
+**In der App ändert sich nichts** am Verhalten: Kachel, Liste, Übergabe an Glenn Code, Gesten, Dock, Widgets und
+`settings → backup` bleiben wie in 0.7.0. Nur die Zeile für ein fehlendes Werkzeug heißt jetzt
+`claude or jq missing in termux` (ohne `flock`).
+
 ## Stand 0.7.0
 
 0.7.0 macht aus der Kachel `claude` die Kachel `glenn`: RootD zeigt die Claude-Sitzungen weiter als Liste und
@@ -346,11 +367,11 @@ Die offenen Prüfpunkte stehen in `docs/device-checks.md` unter `0.3.0`.
 Einmal in Termux (das Repo liegt unter `~/rootd`):
 
 ```
-pkg install jq util-linux          # jq und flock, falls noch nicht da
+pkg install jq                     # falls noch nicht da
 bash ~/rootd/termux/install.sh
 ```
 
-`install.sh` kopiert `termux/rootd-claude` nach `~/.local/bin/rootd-claude`, prüft `jq`, `flock`, `claude` und die
+`install.sh` kopiert `termux/rootd-claude` nach `~/.local/bin/rootd-claude`, prüft `jq`, `claude` und die
 Zeile `allow-external-apps = true` in `~/.termux/termux.properties` und sagt, was fehlt. Es ändert sonst
 nichts, auch keine bestehenden Skripte. Nach jedem Update des Repos wieder ausführen.
 
@@ -402,7 +423,6 @@ Aus 0.1.1 bleibt:
 
 - 0.7.0 (Kachel `glenn`, Übergabe an Glenn Code) wartet auf den Gerätetest des Besitzers
   (`docs/device-checks.md`, Abschnitt `0.7.0`); erst danach Tag und Release
-- Mit 0.8.0 entfallen `start`, `term`, `new` und `stop` in `rootd-claude` (0.7.0 behält sie nur für RootD 0.6.0)
 - 0.6.0 (Stände sichern und zurückholen) ist am 2026-12-16 erschienen (Tag `v0.6.0`)
 - Nicht in 0.6.0: Sicherung in eine Cloud, zeitgesteuerte Sicherung im Hintergrund, Stände benennen, nur
   einzelne Teile eines Stands zurückholen

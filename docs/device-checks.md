@@ -785,3 +785,13 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Glenn Code deinstalliert (Achtung: das Deinstallieren löscht Glenn Codes App-Daten) → Tipp auf eine Zeile → unten rot `glenn code not found`, die Liste ist zu; weder die Claude-App noch Termux öffnet sich.
 - [ ] Glenn Code deinstalliert → `[+ new project]` mit gutem Namen → ebenso `glenn code not found`, keine andere App öffnet sich.
 - [ ] (Falls zur Hand) Glenn Code 0.1.x installiert → Tipp auf eine Zeile → unten rot `glenn code too old`, keine andere App öffnet sich. Danach Glenn Code 0.2.0 wieder installieren.
+
+## 0.8.0
+
+- [ ] Zuerst RootD 0.8.0 installieren, dann in Termux `bash ~/rootd/termux/install.sh` ausführen; es prüft kein `flock` mehr und endet mit `fertig`.
+- [ ] Die Kachel `glenn` zeigt Zähler und Liste wie in 0.7.0 (`1 wait` / `run` / `idle`, dieselben Zeilen).
+- [ ] Tipp auf eine Zeile → Glenn Code öffnet genau diese Sitzung, die Liste ist zu.
+- [ ] `[+ new project]` mit einem guten Namen → Glenn Codes „Neue Sitzung“-Box öffnet sich.
+- [ ] Mit angehaltenem Helfer (in Glenn Code beendet) zeigt die Liste weiter Sitzungen (wie in 0.6.0 aus `claude agents`).
+- [ ] In Termux `rootd-claude start x` → eine Zeile `{"ok":false,"error":"gone","hint":"removed in 0.8.0 — sessions are started and stopped in Glenn Code"}`; es startet nichts (keine neue Sitzung in Glenn Code oder `claude agents`).
+- [ ] Gesten der Startseite, Dock, Widgets und `settings → backup` (`[save now]`, `[restore]`) unverändert.

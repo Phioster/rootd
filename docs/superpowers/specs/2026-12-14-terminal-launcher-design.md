@@ -401,6 +401,9 @@ der Zeile `widgets paused after a crash` oder der Karte für die Start-App darü
 ### 7.14 Claude-Bereich als Kachel mit Liste (Plan 3, entschieden 2026-12-14) (teilweise ersetzt durch 7.19 ab 0.7.0)
 
 Ersetzt die Platzierung aus 7.1 und 7.6 (Liste mitten auf Seite 1). Die Skript-Seite von 7.6 gilt weiter.
+**Seit 0.8.0 entfernt:** die Skript-Befehle `start`, `term`, `new` und `stop` von `rootd-claude` (die Wege
+unten, die sie brauchten, sind schon seit 0.7.0 durch 7.19 ersetzt). Es bleiben `list` und `folders`; ein Aufruf
+der entfernten Befehle antwortet nur `gone` (siehe 7.19).
 
 **Wege, die zur Wahl standen:** A eigene Seite links von Home (Platz für alles, aber eine Seite mehr);
 B Feld auf dem Raster (immer sichtbar, kostet Platz, wenige Zeilen); C Statuskachel, deren Tipp eine Liste
@@ -1057,6 +1060,11 @@ Zahlen 7 / 3 / 20 / 1 MB, „keine Rückfrage“, „immer erst `before restore`
 
 ### 7.19 Die Kachel `glenn` statt `claude` (2026-12-16)
 
+Seit 0.8.0: `rootd-claude` kennt nur noch `list` und `folders`; `start`, `term`, `new` und `stop` sind entfernt und
+antworten `{"ok":false,"error":"gone","hint":"removed in 0.8.0 — sessions are started and stopped in Glenn Code"}`
+(`term` als lesbare Zeile), Exit 1, sonst nichts; `flock` wird nicht mehr gebraucht. Am Verhalten der App ändert
+sich nichts (nur die Zeile für ein fehlendes Werkzeug nennt `flock` nicht mehr).
+
 Festlegungen im Bauplan: Kachel `run` ohne Zahl, `glenn code did not open`, `folder not in termux home`, Projektformular nur mit Namen; `:cl` bis `:claud` schlagen `:glenn` vor; ein über `[+ new project]` übergebenes Projekt wird in die Ordner aus `settings → glenn` eingetragen; die Statusdatei legt neue Zeilen nur für laufende Sitzungen an; `[all]` zeigt die Namensliste, die Ordner und laufende Sitzungen (nicht alle Verläufe); der in `[+ new project]` getippte Name wird nur zum Ordnernamen (`Mein Projekt` → Zeile `mein-projekt`), weil Glenn Code kein Titelfeld hat; die Kachel aktualisiert sich, wenn die Liste geöffnet wird oder die Startseite wieder nach vorn kommt (nach einer Übergabe sofort, sonst höchstens alle 15 s), nicht während sie vorn bleibt; eine Projektzeile nimmt nur den Zustand ihrer eigenen Sitzung, die anderen Sitzungen im Ordner haben eigene Zeilen (eine wartende Sitzung zählt einmal).
 
 **Wozu.** Philip baut mit Glenn Code (`org.phioster.glenncode`) seine eigene Oberfläche für Claude-Sitzungen.
@@ -1075,7 +1083,8 @@ Ersetzt die betroffenen Teile von 7.14.
 **Was sich ändert**
 - Beschriftungen: Kachel und Liste heißen `glenn` (`> glenn`), der Befehl `:glenn` (Kurzform `:g`); `:claude`
   und `:c` bleiben als zweite Namen. Meldungen, die die App meinen, sagen `glenn code` (`glenn code not found`).
-  Meldungen, die das Programm `claude` in Termux meinen (`claude, jq or flock missing in termux`), bleiben.
+  Meldungen, die das Programm `claude` in Termux meinen (`claude, jq or flock missing in termux`; seit 0.8.0
+  `claude or jq missing in termux`), bleiben.
 - Tipp auf eine Sitzung: RootD schickt `org.phioster.glenncode.action.OPEN_SESSION` an das Paket
   `org.phioster.glenncode`, über Paket und Aktion ohne feste Activity (so fällt ein zu altes Glenn Code ohne die
   Aktion auf), mit `session_id` (Pflicht), `cwd` und `title` (optional); die Liste
