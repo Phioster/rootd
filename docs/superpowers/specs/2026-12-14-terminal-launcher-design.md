@@ -398,7 +398,7 @@ die Liste. Ist die Tastatur schon zu, genügt eine. Namensmodus und `[name] [til
 leeres Feld ohne Fokus lässt Zurück wie in 0.4.1. Die Befehlsliste reicht nie in die Statuskacheln, auch nicht mit
 der Zeile `widgets paused after a crash` oder der Karte für die Start-App darüber.
 
-### 7.14 Claude-Bereich als Kachel mit Liste (Plan 3, entschieden 2026-12-14)
+### 7.14 Claude-Bereich als Kachel mit Liste (Plan 3, entschieden 2026-12-14) (teilweise ersetzt durch 7.19 ab 0.7.0)
 
 Ersetzt die Platzierung aus 7.1 und 7.6 (Liste mitten auf Seite 1). Die Skript-Seite von 7.6 gilt weiter.
 
@@ -407,7 +407,7 @@ B Feld auf dem Raster (immer sichtbar, kostet Platz, wenige Zeilen); C Statuskac
 aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links bleibt für anderes offen.
 
 - **Kachel `claude` [P]:** eine weitere Statuskachel, zeigt die Zahl laufender Sitzungen (`1 run`, sonst `idle`).
-  Wie jede Kachel in `settings → tiles` an- und abschaltbar und sortierbar. [V]
+  Wie jede Kachel in `settings → tiles` an- und abschaltbar und sortierbar. [V] (seit 0.7.0 `glenn`, zählt nur `waiting`, siehe 7.19)
 - **Liste [P]:** Tipp auf die Kachel klappt ein Feld über dem Dock auf: laufende Sitzungen zuerst, dann
   angeheftete Projekte, dann zuletzt benutzte; darunter `[+ new project]` und `[all N]`. `:c` in der
   Befehlszeile öffnet dieselbe Liste. [V]
@@ -415,7 +415,9 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
   und die Claude-App nach vorne holen. Läuft sie schon (`running`, `waiting` oder `idle`), nur die App öffnen.
   Rechts in der Zeile: `waiting` (eine echte Rückfrage), `idle` (aktiv, Zug beendet, blass; zählt auf der
   Kachel nicht als `run`), `running`, sonst `pinned` oder die Zeitangabe (Entscheidung des Besitzers 2026-12-15).
+  → ersetzt durch 7.19
 - **Langer Druck auf eine Zeile [P]:** `[terminal]` öffnet die Sitzung im Termux-Fenster; dazu `[pin]`/`[unpin]`. [V]
+  → ersetzt durch 7.19
 - **Sitzung schon in Termux offen (Entscheidung des Besitzers 2026-12-16) [P]:** Ist eine aktive Sitzung der Zeile
   in einem Termux-Fenster offen (`claude agents --json`: `kind` `interactive`, auch mit `status` `waiting` und
   `waitingFor`, etwa eine Erlaubnis-Frage oder ein Dialog), kann RootD sich nicht an sie hängen. Dann bringen der
@@ -428,10 +430,11 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
   das Fenster wechselt). `[stop]` gibt es für sie nie (nur Hintergrund-Sitzungen). Hintergrund-Sitzungen, auch
   wartende, bleiben wie bisher (Tipp: Claude-App; `[terminal]`: anhängen). Die Frage „Ordner vertrauen?“ stellt
   Claude nur in einem Termux-Fenster; ein Start im Hintergrund hängt nicht an ihr (am Gerät geprüft 2026-12-16).
+  → ersetzt durch 7.19
 - **Kurze Wege (7.13):** Die Liste schließt sich nach jeder ausgeführten Aktion selbst, ebenso bei Tipp
   daneben, Zurück und Home. Keine Rückfragen.
 - `[all N]` vergrößert das Feld auf die ganze Liste mit Suchzeile. `[+ new project]` fragt Name und
-  Beschreibung im selben Feld ab. [V]
+  Beschreibung im selben Feld ab (→ ersetzt durch 7.19). [V]
 - **Termux:** `allow-external-apps = true` ist seit 2026-12-14 gesetzt [P freigegeben]. Fehlt die
   Berechtigung `RUN_COMMAND` oder ein Skript, zeigt die Liste eine Zeile mit dem, was fehlt.
 - **Ordner hinzufügen (0.4.1, entschieden 2026-12-15) [P]:** In `settings → claude` steht unter der Liste
@@ -1052,7 +1055,9 @@ Zurückholen als Ganzes (kein halber Stand nach einem Fehler); der Plan für Wid
 drinstehen; wie die Zeile aufklappt; wo die Meldungen im Bereich stehen. Nicht überlassen: die Wortlaute, die
 Zahlen 7 / 3 / 20 / 1 MB, „keine Rückfrage“, „immer erst `before restore`“, „beide Dateien oder keine“.
 
-### 7.19 Die Kachel `glenn` statt `claude` (Entwurf 2026-12-16)
+### 7.19 Die Kachel `glenn` statt `claude` (2026-12-16)
+
+Festlegungen im Bauplan: Kachel `run` ohne Zahl, `glenn code did not open`, `folder not in termux home`, Projektformular nur mit Namen; `:cl` bis `:claud` schlagen `:glenn` vor; ein über `[+ new project]` übergebenes Projekt wird in die Ordner aus `settings → glenn` eingetragen; die Statusdatei legt neue Zeilen nur für laufende Sitzungen an; `[all]` zeigt die Namensliste, die Ordner und laufende Sitzungen (nicht alle Verläufe).
 
 **Wozu.** Philip baut mit Glenn Code (`org.phioster.glenncode`) seine eigene Oberfläche für Claude-Sitzungen.
 Seine Vorgabe vom 2026-12-16: „Es sollen am Ende alle Sitzungen über Glenn Code laufen.“ RootD zeigt dann nur
@@ -1071,8 +1076,9 @@ Ersetzt die betroffenen Teile von 7.14.
 - Beschriftungen: Kachel und Liste heißen `glenn` (`> glenn`), der Befehl `:glenn` (Kurzform `:g`); `:claude`
   und `:c` bleiben als zweite Namen. Meldungen, die die App meinen, sagen `glenn code` (`glenn code not found`).
   Meldungen, die das Programm `claude` in Termux meinen (`claude, jq or flock missing in termux`), bleiben.
-- Tipp auf eine Sitzung: RootD schickt `org.phioster.glenncode.action.OPEN_SESSION` an
-  `org.phioster.glenncode/.MainActivity` mit `session_id` (Pflicht), `cwd` und `title` (optional); die Liste
+- Tipp auf eine Sitzung: RootD schickt `org.phioster.glenncode.action.OPEN_SESSION` an das Paket
+  `org.phioster.glenncode`, über Paket und Aktion ohne feste Activity (so fällt ein zu altes Glenn Code ohne die
+  Aktion auf), mit `session_id` (Pflicht), `cwd` und `title` (optional); die Liste
   schließt sich (7.13). Das gilt für jede Zeile mit Kennung – laufend, wartend, gespeichert, in Termux offen.
   Die Sonderfälle aus 7.14 (im Hintergrund starten, Claude-App öffnen, Termux nach vorn holen, „nie
   gespeichert“) entfallen.

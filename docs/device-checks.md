@@ -753,9 +753,14 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 
 ## 0.7.0
 
-### Übergabe an Glenn Code
-
-- [ ] Vorbereitung in dieser Reihenfolge: zuerst RootD 0.7.0 installieren, danach in Termux `bash ~/rootd/termux/install.sh` ausführen (nie umgekehrt). Alle folgenden Prüfungen mit Glenn Code 0.2.0 installiert, außer wo anders gesagt.
+- [ ] Zuerst RootD 0.7.0 installieren, erst danach in Termux `bash ~/rootd/termux/install.sh` ausführen (nicht umgekehrt: die alte App könnte sonst eine Sitzung doppelt starten, die Glenn Code schon führt).
+- [ ] Glenn Code 0.2.0 ist installiert und sein Helfer läuft. Alle folgenden Prüfungen damit, außer wo anders gesagt.
+- [ ] Die Kachel heißt `glenn`, die Liste `> glenn`.
+- [ ] `settings → tiles` nennt die Kachel `glenn`; Kachel an/aus und ihre Stelle sind nach dem Update unverändert.
+- [ ] `:glenn`, `:g`, `:claude` und `:c` öffnen dieselbe Liste.
+- [ ] `:cl` (wie in 0.6.0) zeigt die Zeile `:glenn`; Enter öffnet dieselbe Liste.
+- [ ] `settings → glenn` (früher `claude`) zeigt angeheftete Einträge, `folders` und `[+ folder]` wie bisher.
+- [ ] Kachel: `1 wait`, sobald eine Sitzung in Glenn Code wartet, sonst `run`, solange eine läuft, sonst `idle`; eine `idle`-Sitzung steht blass als `idle` in der Liste.
 - [ ] Tipp auf eine laufende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
 - [ ] Tipp auf eine wartende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
 - [ ] Tipp auf eine gespeicherte (nicht laufende) Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
@@ -763,20 +768,13 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Tipp auf einen Projektordner ohne Sitzung → Glenn Codes „Neue Sitzung“-Box mit diesem Ordner; gestartet wird erst dort nach Bestätigung, die Liste ist zu.
 - [ ] `[+ new project]` → nur noch das Feld `name` und `[create]` `[cancel]` (kein `what is it about`).
 - [ ] `!!!` eintragen, `[create]` → das Feld wird rot, darunter `name needs letters or digits`; Glenn Code öffnet sich nicht.
-- [ ] Ein guter Name (etwa `Mein Projekt`), `[create]` → Glenn Codes „Neue Sitzung“-Box mit `~/<name>` (hier `~/mein-projekt`); die Liste ist zu.
+- [ ] Ein guter Name (etwa `Mein Projekt`), `[create]` → Glenn Codes „Neue Sitzung“-Box zeigt nur den Ordner `~/<name>` (hier `~/mein-projekt`; die Box hat kein Namensfeld); die Liste ist zu.
+- [ ] `[+ new project]` mit einem guten Namen (etwa `Foo`), in Glenn Codes Box bestätigen, die Sitzung dort beenden (bzw. enden lassen) → das Projekt `foo` steht auch nach dem Ende seiner Sitzung weiter in RootDs Liste (kurze Liste bzw. `[all]`) und in `settings → glenn` bei den Ordnern.
+- [ ] `[+ new project]` mit einem neuen Namen, Glenn Codes Box abbrechen (nichts bestätigen) → in der Liste erscheint keine Zeile für diesen Ordner (das Skript überspringt Ordner, die es nicht gibt).
 - [ ] Langer Druck auf eine Zeile → nur `[pin]` (bzw. `[unpin]`), kein `[terminal]`, kein `[stop]`.
+- [ ] Mit angehaltenem Helfer: den Helfer in Glenn Code beenden → die Liste zeigt die Sitzungen wie in 0.6.0 aus `claude agents`; ein Tipp übergibt trotzdem an Glenn Code. Helfer wieder an → nach spätestens 15 s bzw. beim Öffnen der Liste wieder dessen Stand.
 - [ ] Glenn Code deinstalliert → Tipp auf eine Zeile → unten rot `glenn code not found`, die Liste ist zu; weder die Claude-App noch Termux öffnet sich.
 - [ ] Glenn Code deinstalliert → `[+ new project]` mit gutem Namen → ebenso `glenn code not found`, keine andere App öffnet sich.
-- [ ] (Falls zur Hand) Glenn Code 0.1.x installiert → Tipp auf eine Zeile → unten rot `glenn code too old`, keine andere App öffnet sich.
-- [ ] `[+ new project]` mit einem guten Namen (etwa `Foo`), in Glenn Codes Box bestätigen, die Sitzung dort beenden (bzw. enden lassen) → das Projekt `foo` steht weiter in der Liste (kurze Liste bzw. `[all]`) und in `settings → glenn` bei den Ordnern.
-- [ ] `[+ new project]` mit einem neuen Namen, Glenn Codes Box abbrechen (nichts bestätigen) → in der Liste erscheint keine Zeile für diesen Ordner.
-
-### Namen
-
-- [ ] Die Kachel heißt `glenn`, die Liste `> glenn`.
-- [ ] `:glenn`, `:g`, `:claude` und `:c` öffnen dieselbe Liste.
-- [ ] `:cl` (wie in 0.6.0) zeigt die Zeile `:glenn`; Enter öffnet dieselbe Liste.
-- [ ] `settings → glenn` (früher `claude`) zeigt angeheftete Einträge, `folders` und `[+ folder]` wie bisher.
-- [ ] `settings → tiles` nennt die Kachel `glenn`.
-- [ ] Kachel an/aus und ihre Stelle sind nach dem Update unverändert.
+- [ ] (Falls zur Hand) Glenn Code 0.1.x installiert → Tipp auf eine Zeile → unten rot `glenn code too old`, keine andere App öffnet sich. Danach Glenn Code 0.2.0 wieder installieren.
 - [ ] Ein Stand aus 0.6.0 (`settings → backup`) lässt sich zurückholen und die Kachel ist danach da.
+- [ ] Aus 0.6.0 unverändert: die Gesten der Startseite (Wischen zu den Seiten, Doppeltipp sperrt, langer Druck), ein Widget hinzufügen, `settings → backup` `[save now]` und `[restore]`.

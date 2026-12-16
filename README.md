@@ -6,6 +6,48 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
+## Stand 0.7.0
+
+0.7.0 macht aus der Kachel `claude` die Kachel `glenn`: RootD zeigt die Claude-Sitzungen weiter als Liste und
+Zähler, startet, beendet und öffnet aber selbst nichts mehr, sondern übergibt jeden Tipp an Glenn Code
+(`org.phioster.glenncode`). Die Prüfpunkte stehen in `docs/device-checks.md` unter `0.7.0`.
+
+**Voraussetzung:** Glenn Code 0.2.0 (mit den Aktionen `OPEN_SESSION` und `NEW_SESSION` und seinem Helfer).
+**Reihenfolge beim Update:** zuerst RootD 0.7.0 installieren, erst danach in Termux einmal
+`bash ~/rootd/termux/install.sh` ausführen (bringt das neue `rootd-claude`). Umgekehrt könnte die alte App
+eine Sitzung, die Glenn Code schon führt, ein zweites Mal starten.
+
+**Namen:** Kachel und Liste heißen `glenn` (`> glenn`), der Befehl `:glenn` (kurz `:g`); `:claude` und `:c`
+öffnen dieselbe Liste, `:cl` bis `:claud` schlagen `:glenn` vor. Der Bereich in den Einstellungen heißt
+`settings → glenn`. Gespeicherte Einstellungen und Stände aus 0.6.0 laden unverändert.
+
+**Was welche Zeile bekommt:** Jede Zeile mit einer Sitzung (laufend, wartend, gespeichert, auch in einem
+Termux-Fenster offen) öffnet genau diese Sitzung in Glenn Code. Ein Projektordner ohne Sitzung öffnet Glenn
+Codes Box „Neue Sitzung“ mit diesem Ordner. `[+ new project]` fragt nur noch den Namen (geprüft wie bisher)
+und öffnet dieselbe Box mit `~/<name>`; den Ordner legt Glenns Helfer an, gestartet wird erst nach der
+Bestätigung dort. Ein so übergebenes Projekt kommt in die Ordner von `settings → glenn` und bleibt damit in der
+Liste, auch wenn seine Sitzung endet. Die Liste schließt sich nach jedem Tipp. Langer Druck zeigt nur `[pin]`.
+Fehlt Glenn Code: `glenn code not found`; zu alt (ohne die Aktion): `glenn code too old`; verweigert Android
+den Start: `glenn code did not open`; ein Ordner außerhalb des Termux-Home: `folder not in termux home`. Nie
+wird still auf eine andere App ausgewichen.
+
+**Was RootD nicht mehr tut:** keine Sitzung starten oder beenden (`[stop]` und `[terminal]` sind weg), kein
+Termux-Fenster nach vorn holen, die Claude-App nicht mehr öffnen, keine erste Nachricht mitgeben. Beenden geht
+nur in Glenn Code.
+
+**Statusdatei und Rückfall:** Solange Glenns Helfer lebt, nimmt `rootd-claude list` den Zustand aus dessen
+Datei `~/.glenncode/status.json` (die Kachel zählt nur wartende Sitzungen: `1 wait`; läuft eine, aber keine
+wartet: `run`; sonst `idle`). Neue Zeilen legt die Datei nur für laufende Sitzungen an. Ist der Helfer aus,
+fehlt die Datei oder ist sie kaputt, antwortet das Skript genau wie in 0.6.0 aus `claude agents`; ein Tipp
+übergibt trotzdem an Glenn Code. `[all]` zeigt die Namensliste `~/.claude-sessions`, die Ordner aus
+`settings → glenn` und die laufenden Sitzungen, nicht alle Verläufe. Eine Sitzung, die in Glenn Code in einem
+Ordner gestartet wurde, der weder in der Namensliste noch in `settings → glenn` steht, erscheint deshalb nur,
+solange sie läuft.
+
+**Datenschutz:** Titel, Ordner und Sitzungskennungen kommen in kein Protokoll (weder der App noch des
+Skripts); nichts Neues verlässt das Handy. Die App liest von Glenn Code nichts direkt, nur über die Liste des
+Skripts, und spricht Glenns Helfer nie an.
+
 ## Stand 0.6.0
 
 0.6.0 gibt einen Weg zurück, wenn beim Ausprobieren oder Aufräumen etwas danebengeht: RootD merkt sich
@@ -352,6 +394,9 @@ Aus 0.1.1 bleibt:
 
 ## Was folgt
 
+- 0.7.0 (Kachel `glenn`, Übergabe an Glenn Code) wartet auf den Gerätetest des Besitzers
+  (`docs/device-checks.md`, Abschnitt `0.7.0`); erst danach Tag und Release
+- Mit 0.8.0 entfallen `start`, `term`, `new` und `stop` in `rootd-claude` (0.7.0 behält sie nur für RootD 0.6.0)
 - 0.6.0 (Stände sichern und zurückholen) wartet auf den Gerätetest des Besitzers (`docs/device-checks.md`,
   Abschnitt `0.6.0`); erst danach Tag und Release
 - Nicht in 0.6.0: Sicherung in eine Cloud, zeitgesteuerte Sicherung im Hintergrund, Stände benennen, nur
