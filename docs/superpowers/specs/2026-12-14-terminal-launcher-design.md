@@ -1052,6 +1052,66 @@ Zurückholen als Ganzes (kein halber Stand nach einem Fehler); der Plan für Wid
 drinstehen; wie die Zeile aufklappt; wo die Meldungen im Bereich stehen. Nicht überlassen: die Wortlaute, die
 Zahlen 7 / 3 / 20 / 1 MB, „keine Rückfrage“, „immer erst `before restore`“, „beide Dateien oder keine“.
 
+### 7.19 Die Kachel `glenn` statt `claude` (Entwurf 2026-12-16)
+
+**Wozu.** Philip baut mit Glenn Code (`org.phioster.glenncode`) seine eigene Oberfläche für Claude-Sitzungen.
+Seine Vorgabe vom 2026-12-16: „Es sollen am Ende alle Sitzungen über Glenn Code laufen.“ RootD zeigt dann nur
+noch Liste und Zähler und übergibt; es startet selbst nichts mehr in Termux und öffnet die Claude-App nicht mehr.
+Ersetzt die betroffenen Teile von 7.14.
+
+**Ansätze**
+1. *Nur das Ziel des Tipps tauschen (Claude-App → Glenn Code), Starten bleibt bei RootD* – verworfen: zwei
+   Stellen, die Sitzungen starten, ohne gemeinsame Sperre; eine Sitzung könnte doppelt laufen.
+2. *RootD übergibt nur noch, Glenn Code startet und führt* – gewählt (Philip). Die Sperre gegen Doppelstart
+   liegt allein bei Glenns Helfer.
+3. *Kachel ganz entfernen, Glenn Code liefert ein eigenes Widget* – verworfen: Liste und Zähler im RootD-Stil
+   sollen bleiben.
+
+**Was sich ändert**
+- Beschriftungen: Kachel und Liste heißen `glenn` (`> glenn`), der Befehl `:glenn` (Kurzform `:g`); `:claude`
+  und `:c` bleiben als zweite Namen. Meldungen, die die App meinen, sagen `glenn code` (`glenn code not found`).
+  Meldungen, die das Programm `claude` in Termux meinen (`claude, jq or flock missing in termux`), bleiben.
+- Tipp auf eine Sitzung: RootD schickt `org.phioster.glenncode.action.OPEN_SESSION` an
+  `org.phioster.glenncode/.MainActivity` mit `session_id` (Pflicht), `cwd` und `title` (optional); die Liste
+  schließt sich (7.13). Das gilt für jede Zeile mit Kennung – laufend, wartend, gespeichert, in Termux offen.
+  Die Sonderfälle aus 7.14 (im Hintergrund starten, Claude-App öffnen, Termux nach vorn holen, „nie
+  gespeichert“) entfallen.
+- Tipp auf einen Projektordner ohne Sitzung und `[+ new project]`: `…action.NEW_SESSION` mit `cwd` (Pflicht,
+  unter dem Termux-Home), `title` (optional), `create` = true beim neuen Projekt. Glenn Code zeigt seine
+  vorausgefüllte „Neue Sitzung“-Box; gestartet wird erst nach Philips Bestätigung dort. Den Ordner legt Glenns
+  Helfer an; RootDs Anlege-Weg entfällt (der Name wird weiter in RootD geprüft, wie in 7.14).
+- Langer Druck: nur noch `[pin]`. `[stop]` und `[terminal]` entfallen (Philip, 2026-12-16: „Passt so“). Beenden
+  geht nur in Glenn Code. Bekannte Grenze: Die Ordner-Vertrauensfrage eines Hintergrund-Jobs in einem neuen
+  Ordner kann nur ein Termux-Fenster beantworten; das öffnet Philip dann selbst.
+- Kein stiller Weg von außen: RootD gibt nie eine erste Nachricht mit und beendet nichts; Glenn Code bietet
+  dafür bewusst keinen Intent (sonst könnte jede App Sitzungen starten oder beenden).
+- Fehlt Glenn Code, steht `glenn code not found`. Ist es installiert, löst aber die Aktion nicht auf (älter als
+  0.2.0), steht `glenn code too old`. Auf die Claude-App wird nie still ausgewichen.
+
+**Liste und Zähler**
+- Quelle ist die Statusdatei von Glenns Helfer, `~/.glenncode/status.json`, gelesen von `rootd-claude list`
+  (die App selbst kann sie nicht lesen): oben `at`, `pid`, `version`; je Sitzung `id`, `cwd`, `title`, `state`
+  (`working` / `waiting` / `idle` / `done` / `stopped` / `failed`), `last`, `source`.
+- Die Kachel zählt nur `waiting`. `working` und `idle` gelten als „läuft“ (`idle` steht als `idle` da),
+  `done` / `stopped` / `failed` als nicht laufend. Ein unbekannter Wert zählt wie `idle`.
+- Lebt der Helfer nicht (`pid` tot) oder fehlt die Datei oder ist sie kaputt, nimmt das Skript die heutige
+  Erkennung (`claude agents --json` und die Verläufe); ein Tipp übergibt trotzdem an Glenn Code.
+- Namen kommen weiter zuerst aus `~/.claude-sessions`, dann aus `title` der Datei, dann wie bisher. `[all]`,
+  `[pin]`, die Ordner aus `settings → claude` und die Sortierung (nach `last`) bleiben.
+- Titel und Ordner aus der Datei sind feindlicher Text: gesäubert, einzeilig, nie im Protokoll; ein kaputter
+  Eintrag fällt einzeln weg; höchstens die ersten 500 Einträge.
+
+**Nicht-Ziele.** Die Claude-App als zweite Wahl; Sitzungen aus RootD beenden; eine Nachricht aus RootD
+mitgeben; Glenns Helfer direkt ansprechen (sein Zugang gehört der Glenn-App).
+
+**Voraussetzung.** Glenn Code 0.2.0 mit beiden Aktionen (eigene Intent-Filter) und der Statusdatei. RootD
+wird erst gebaut, wenn diese Version auf Philips Handy liegt. Der Bereich `settings → claude` behält seinen
+Namen nicht: er heißt `glenn`.
+
+**Geprüft wird** (Tests über GitHub): welche Übergabe welche Zeile bekommt; das Lesen der Statusdatei im
+Skript mit Attrappen (lebender/toter Helfer, kaputte Datei, unbekannter `state`, feindliche Titel); der
+Zähler; alte App mit neuem Skript und umgekehrt. Am Gerät: die Zeilen in `docs/device-checks.md`.
+
 ## 8. Technik – meine Festlegungen [V]
 
 - Kotlin + Jetpack Compose, ein Modul, Paket `org.phioster.<name>`, Stand der Bibliotheken
