@@ -1,12 +1,19 @@
 package org.phioster.rootd.data
 
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -19,8 +26,10 @@ import org.phioster.rootd.core.StateBody
 import org.phioster.rootd.core.StateCheck
 import org.phioster.rootd.core.StateKind
 import org.phioster.rootd.core.StateMeta
+import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.checkState
 import org.phioster.rootd.core.encodeLayout
+import org.phioster.rootd.core.encodeState
 
 class BackupsTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -197,5 +206,131 @@ class BackupsTest {
         val autos = e.autos()
         assertEquals(1, autos.size)
         assertEquals("restored", e.body(autos[0]).settings.paletteId)
+    }
+
+    /** Runs [block] at once on the Unconfined scope; fails when it suspends for real. */
+    private fun <T> sync(block: suspend () -> T): T {
+        var result: Result<T>? = null
+        scope.launch { result = runCatching { block() } }
+        return checkNotNull(result) { "the block suspended" }.getOrThrow()
+    }
+
+    /** [bytes] as a stream that counts what was read and whether it was closed. */
+    private class CountingStream(private val bytes: ByteArray) : InputStream() {
+        var read = 0L
+        var closed = false
+        private var pos = 0
+
+        override fun read(): Int {
+            if (pos >= bytes.size) return -1
+            read++
+            return bytes[pos++].toInt() and 0xff
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (pos >= bytes.size) return -1
+            val n = minOf(len, bytes.size - pos)
+            System.arraycopy(bytes, pos, b, off, n)
+            pos += n
+            read += n
+            return n
+        }
+
+        override fun close() {
+            closed = true
+        }
+    }
+
+    private fun import(e: Env, bytes: ByteArray): Loaded {
+        val stream = CountingStream(bytes)
+        val loaded = sync { e.backups.load { stream } }
+        assertTrue(stream.closed)
+        return loaded
+    }
+
+    private val notABackup = Loaded.Refused("not a rootd backup")
+
+    @Test fun exportThenImportIsLossless() {
+        val widget = WidgetItem(2, 1, 0, 0, 2, 2, 7, "b.b/.B")
+        val e = Env(layoutText = encodeLayout(HomeLayout(listOf(app, widget), 3)))
+        e.palette("japan neon")
+        val out = ByteArrayOutputStream()
+        assertTrue(sync { e.backups.export { out } })
+        val current = StateBody(e.settings.settings.value, e.layout.layout.value)
+        assertEquals(Loaded.Ok(current), import(e, out.toByteArray()))
+    }
+
+    @Test fun importOverOneMegabyte() {
+        val e = Env()
+        val stream = CountingStream(ByteArray(MAX_STATE_BYTES + 1) { ' '.code.toByte() })
+        assertEquals(notABackup, sync { e.backups.load { stream } })
+        assertTrue(stream.read <= MAX_STATE_BYTES + 1L)
+        assertTrue(stream.closed)
+    }
+
+    @Test fun importGarbage() {
+        val e = Env()
+        val photo = ByteArray(4_000) { (it * 37 + 11).toByte() }
+        photo[0] = 0xff.toByte(); photo[1] = 0xd8.toByte()
+        assertEquals(notABackup, import(e, photo))
+        assertEquals(notABackup, import(e, "[1,2,3]".toByteArray()))
+        assertEquals(notABackup, import(e, "{\"rootd\":\"state\",\"layout\":\"x\"}".toByteArray()))
+    }
+
+    @Test fun importEmpty() {
+        assertEquals(notABackup, import(Env(), ByteArray(0)))
+    }
+
+    @Test fun importNullStream() {
+        assertEquals(notABackup, sync { Env().backups.load { null } })
+    }
+
+    @Test fun importThrowingStream() {
+        val e = Env()
+        assertEquals(notABackup, sync { e.backups.load { throw SecurityException("no access") } })
+        var closed = false
+        val failing = object : InputStream() {
+            override fun read(): Int = throw IOException("gone")
+            override fun close() { closed = true }
+        }
+        assertEquals(notABackup, sync { e.backups.load { failing } })
+        assertTrue(closed)
+    }
+
+    @Test fun importNewer() {
+        val e = Env()
+        val text = encodeState(StateBody(e.settings.settings.value, e.layout.layout.value), StateKind.SAVED, now, "9.9", 99)
+        assertEquals(Loaded.Refused("made by a newer version"), import(e, text.toByteArray()))
+    }
+
+    @Test fun exportFailure() {
+        val e = Env()
+        assertFalse(sync { e.backups.export { null } })
+        assertEquals("could not save a state", e.backups.line.value)
+        e.backups.saveNow()
+        assertNull(e.backups.line.value)
+        var closed = false
+        val failing = object : OutputStream() {
+            override fun write(b: Int) = throw IOException("disk full")
+            override fun write(b: ByteArray, off: Int, len: Int) = throw IOException("disk full")
+            override fun close() { closed = true }
+        }
+        assertFalse(sync { e.backups.export { failing } })
+        assertEquals("could not save a state", e.backups.line.value)
+        assertTrue(closed)
+        assertFalse(sync { e.backups.export { throw SecurityException("no access") } })
+        assertEquals("could not save a state", e.backups.line.value)
+    }
+
+    @Test fun exportSuccess() {
+        val e = Env()
+        val out = ByteArrayOutputStream()
+        assertTrue(sync { e.backups.export { out } })
+        assertEquals("exported", e.backups.line.value)
+        val check = checkState(out.toString(Charsets.UTF_8.name()), 60)
+        assertTrue(check is StateCheck.Ok)
+        // An export is a file of its own: nothing is added to the list.
+        assertEquals(emptyList<StateMeta>(), e.store.list())
     }
 }

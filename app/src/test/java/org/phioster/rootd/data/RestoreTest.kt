@@ -238,8 +238,31 @@ class RestoreTest {
             e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId },
         )
         assertEquals(emptyList<Int>(), e.binder.deleted)
-        assertEquals(listOf(100), e.binder.settled)
+        // 7 came back from the binder although the layout holds it: settled (in use), never deleted.
+        assertEquals(listOf(7, 100), e.binder.settled)
         assertEquals(emptyList<Int>(), e.removedWidgetIds())
+    }
+
+    @Test fun takenIdIsSettledNotDeleted() {
+        val e = Env(
+            layout = HomeLayout(listOf(w(1, 7, "a.a/.A")), 2),
+            binder = FakeBinder(ids = ArrayDeque(listOf(7))),
+        )
+        val state = HomeLayout(listOf(w(10, 7, "a.a/.A"), w(11, 9, "b.b/.B", col = 1)), 12)
+        assertEquals("restored", e.restore(StateBody(s0, state)))
+        assertEquals(listOf(7, -1), e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId })
+        assertEquals(listOf(7), e.binder.settled)
+        assertEquals(emptyList<Int>(), e.binder.deleted)
+    }
+
+    @Test fun keptWidgetGoneMeanwhileBecomesPlaceholder() {
+        val e = Env(layout = HomeLayout(listOf(w(1, 7, "a.a/.A")), 2))
+        // The kept widget leaves the home screen after the plan was made (its id is released then).
+        e.binder.onBind = { e.layout.update { it.copy(items = emptyList()) } }
+        val state = HomeLayout(listOf(w(10, 7, "a.a/.A"), w(11, 9, "b.b/.B", col = 1)), 12)
+        assertEquals("restored", e.restore(StateBody(s0, state)))
+        assertEquals(listOf(-1, 100), e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId })
+        assertEquals(listOf(100), e.binder.settled)
     }
 
     @Test fun binderThrowsNothingSwitched() {
