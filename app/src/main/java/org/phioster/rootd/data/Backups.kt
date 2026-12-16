@@ -105,14 +105,25 @@ class Backups(
             val newest = metas.firstOrNull()
                 ?.let { (checkState(store.read(it), versionCode) as? StateCheck.Ok)?.body }
             if (!autoSaveDue(metas, newest, body, clock(), zone())) return@launch
-            if (save(StateKind.AUTO, body) is SaveResult.Failed) lineFlow.value = SAVE_FAILED_LINE
+            when (save(StateKind.AUTO, body)) {
+                is SaveResult.Saved -> lineFlow.compareAndSet(SAVE_FAILED_LINE, null) // a save works again
+                SaveResult.Failed -> lineFlow.value = SAVE_FAILED_LINE
+                SaveResult.Full -> Unit
+            }
             refresh()
         }
     }
 
-    /** Reads the list of states on [io]. */
+    private val refreshLock = Any()
+
+    /**
+     * Reads the list of states on [io]. Serial: each read and its publish happen under one lock, so a list read
+     * earlier is never published after one read later.
+     */
     fun refresh() {
-        scope.launch(io) { statesFlow.value = store.list() }
+        scope.launch(io) {
+            synchronized(refreshLock) { statesFlow.value = store.list() }
+        }
     }
 
     /** `[save now]`: the state as RootD shows it now, as `saved by you`. */
@@ -131,7 +142,8 @@ class Backups(
     /** `[delete]`: the state goes at once. */
     fun delete(meta: StateMeta) {
         scope.launch(io) {
-            store.delete(meta)
+            // A slot is free again: `20 saved – delete one first` is no longer true.
+            if (store.delete(meta)) lineFlow.compareAndSet(SAVED_FULL_LINE, null)
             refresh()
         }
     }

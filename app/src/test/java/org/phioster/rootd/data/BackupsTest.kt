@@ -131,6 +131,19 @@ class BackupsTest {
         assertEquals(SAVE_FAILED_LINE, e.backups.line.value)
     }
 
+    @Test fun laterAutoClearsTheFailedLine() {
+        val dir = File(tmp.root, "backups")
+        dir.writeText("not a directory")
+        val e = Env()
+        e.palette("japan neon")
+        assertEquals(SAVE_FAILED_LINE, e.backups.line.value)
+        dir.delete()
+        now += 24 * 3_600_000L
+        e.palette("matrix")
+        assertEquals(1, e.autos().size)
+        assertNull(e.backups.line.value)
+    }
+
     @Test fun saveNowPutsSavedOnTop() {
         val e = Env()
         e.palette("japan neon")
@@ -148,6 +161,9 @@ class BackupsTest {
         assertEquals(SAVED_FULL_LINE, e.backups.line.value)
         assertEquals(20, e.store.list().count { it.kind == StateKind.SAVED })
         assertEquals(20, e.backups.states.value.size)
+        e.backups.delete(e.backups.states.value.first())
+        assertNull(e.backups.line.value)
+        assertEquals(19, e.backups.states.value.size)
     }
 
     @Test fun deleteRemovesTheRow() {
