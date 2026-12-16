@@ -170,6 +170,129 @@ check "alias: transcript title under a map name" "$L" --arg id "$ID1" '.items[] 
 check "alias: none where the title is the map name" "$L" --arg id "$ID2" '.items[] | select(.id == $id) | has("alias") | not'
 check "alias: none on project rows" "$L" '[.items[] | select(.kind == "project") | has("alias")] | any | not'
 
+# --- glenn status file ---
+# ~/.glenncode/status.json (7.19) decides the list while Glenn's helper lives (its pid answers kill -0); a dead or
+# absent helper, a missing, broken or oversized file: the 0.6.0 answer, byte for byte. Fakes only: the file in the
+# throwaway HOME, a live pid of our own `sleep`, a dead pid of a finished shell.
+sleep 300 & LIVE=$!
+trap 'kill "$LIVE" 2>/dev/null; rm -rf "$T"' EXIT
+DEAD=$(bash -c 'echo $$')
+GS="$HOME/.glenncode/status.json"; mkdir -p "$HOME/.glenncode"
+glist() { run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" ""; }
+# gfile <pid json> <sessions json>: the file as the helper writes it
+gfile() { rm -rf "$GS"; jq -cn --argjson p "$1" --argjson s "$2" '{at:1700000000000,pid:$p,version:1,sessions:$s}' > "$GS"; }
+golden() { local G; G=$(glist); [ "${G//"$HOME"/@H}" = "$GOLDEN" ] && ok "$1" || bad "$1" "${G//"$HOME"/@H}"; }
+GW=$(jq -cn --arg i "$ID1" --arg d "$HOME/proj" '[{id:$i,cwd:$d,title:"File One",state:"working",last:1700000900000,source:"glenn"}]')
+gfile "$LIVE" "$GW"; rm -f "$GS"; golden "no status file (written, then deleted): golden"
+gfile "$DEAD" "$GW"; golden "helper pid dead: golden"
+jq -cn --argjson s "$GW" '{at:1700000000000,version:1,sessions:$s}' > "$GS"; golden "pid missing: golden"
+for p in '"abc"' 0 1 -3 1099511627776; do gfile "$p" "$GW"; golden "pid $p: golden"; done
+printf '{' > "$GS"; golden "file {: golden"
+printf '[]' > "$GS"; golden "file []: golden"
+printf '{"pid":%s,"sessions":{}}' "$LIVE" > "$GS"; golden "sessions an object: golden"
+{ jq -cn --argjson p "$LIVE" --argjson s "$GW" '{pid:$p,sessions:$s}'; yes ' ' | tr -d '\n'; } | head -c 3145728 > "$GS"
+golden "3 MiB file (valid, padded with spaces): golden"
+rm -f "$GS"; mkdir "$GS"; golden "a directory at the path: golden"; rmdir "$GS"
+
+gfile "$LIVE" "$GW"; : > "$HOME/stub.log"; GL=$(glist); rc=$?
+[ $rc = 0 ] && ! grep -q '^agents' "$HOME/stub.log" && ok "live helper: agents not asked" || bad "live helper: agents not asked" "rc=$rc $(cat "$HOME/stub.log")"
+check "live helper: agents true" "$GL" '.v == 1 and .agents == true'
+touch "$HOME/agents-fail"; GL=$(glist); rm "$HOME/agents-fail"
+check "live helper, claude agents failing: agents still true" "$GL" '.agents == true'
+
+gid() { printf '%s0000%s-0000-4000-8000-00000000000%s' "$1" "$2" "$2"; }   # gid <hex prefix> <digit>
+E1=$(gid e00 1); E2=$(gid e00 2); F1=$(gid f00 1); F2=$(gid f00 2); F3=$(gid f00 3); F4=$(gid f00 4)
+F5=$(gid f00 5); F6=$(gid f00 6); F7=$(gid f00 7); F8=$(gid f00 8); F9=$(gid f00 9)
+GM=$(jq -cn --arg h "$HOME" --arg i1 "$ID1" --arg i3 "$ID3" --arg i4 "$ID4" --arg i8 "$ID8" --arg ib "$IDB" --arg in "$IDN" \
+  --arg e1 "$E1" --arg e2 "$E2" --arg f1 "$F1" --arg f2 "$F2" --arg f3 "$F3" --arg f4 "$F4" --arg f5 "$F5" --arg f6 "$F6" \
+  --arg f7 "$F7" --arg f8 "$F8" --arg f9 "$F9" --arg t1 'Say "hi" | pipe 🦊'$'\t''Tab'$'\n''Next' --arg t5 "$(printf 'y%.0s' $(seq 5000))" '[
+  {id:$i1, cwd:($h+"/alpha"), title:"File One", state:"working", last:1700000900000, source:"glenn"},
+  {id:$i8, title:"", state:"waiting", last:"x"},
+  {id:$in, title:"  File \t  Title N ", state:"idle", last:-5},
+  {id:$ib, state:"thinking", last:1e30},
+  {id:$i3, title:"Glenn Done", state:"done"},
+  {id:$e1, cwd:($h+"/proj"), title:"Proj Idle", state:"idle", last:1700000800000},
+  {id:$e2, cwd:($h+"/proj"), title:"Proj Wait", state:"waiting"},
+  {id:$i4, cwd:($h+"/proj"), title:"Proj Four", state:"working"},
+  {id:$f1, cwd:($h+"/glenn-secret"), title:$t1, state:"working", last:"x"},
+  {id:$f2, cwd:($h+"/glenn-secret"), title:$t5, state:"idle"},
+  {id:$f3, cwd:($h+"/glenn-secret"), title:"$(touch pwned)", state:"waiting"},
+  {id:$f4, title:"Gone Done", state:"done"}, {id:$f5, title:"Gone Stopped", state:"stopped"},
+  {id:$f6, title:"Gone Failed", state:"failed"},
+  {id:$f7, cwd:($h+"/empty"), state:"idle", last:1700000950000},
+  {id:$f8, cwd:($h+"/empty"), title:"Empty Work", state:"working", last:1700000960000},
+  {id:$f9, cwd:($h+"/empty"), title:"Empty Stopped", state:"stopped", last:1700000990000}]')
+gfile "$LIVE" "$GM"; GL=$(glist); rc=$?
+[ $rc = 0 ] && ok "file mode: list exits 0" || bad "file mode: list exits 0" "rc=$rc"
+it() { printf '.items[] | select(.key == "s:%s") | ' "$1"; }   # it <id>: the jq prefix selecting that session row
+# states: working/waiting/idle run (unknown counts as idle); done/stopped/failed do not, whatever claude agents says
+check "states: working runs, neither waits nor idles" "$GL" "$(it "$ID1")"'.running and (.wait | not) and (.idle | not)'
+check "states: waiting waits and runs" "$GL" "$(it "$ID8")"'.wait and .running and (.idle | not)'
+check "states: idle runs and idles" "$GL" "$(it "$IDN")"'.running and .idle and (.wait | not)'
+check "states: unknown (thinking) counts as idle" "$GL" "$(it "$IDB")"'.running and .idle and (.wait | not)'
+check "states: done does not run (agents says it does)" "$GL" "$(it "$ID3")"'.running == false and .wait == false and .idle == false'
+check "states: a map id absent from the file does not run" "$GL" "$(it "$IDR")"'.running == false and .title == "Own Title D" and (has("alias") | not)'
+check "states: never saved, absent from the file: not running" "$GL" "$(it "$ID2")"'.running == false'
+check "states: done/stopped/failed never add rows" "$GL" --arg a "$F4" --arg b "$F5" --arg c "$F6" --arg d "$F9" \
+  '[.items[] | select(.id == $a or .id == $b or .id == $c or .id == $d)] | length == 0'
+check "states: a done entry only marks its existing row" "$GL" --arg i "$ID3" '[.items[] | select(.id == $i)] | length == 1'
+# project rows: every entry with cwd == the folder; id stays the newest transcript
+check "project by cwd: runs and waits, id still the newest transcript" "$GL" --arg d "$HOME/proj" --arg i "$ID4" \
+  '.items[] | select(.key == "p:"+$d) | .running and .wait and (.idle | not) and .id == $i and .last == 1700000800'
+check "project by cwd: its entries also as their own rows" "$GL" --arg a "$E1" --arg b "$E2" --arg d "$HOME/proj" \
+  '([.items[] | select(.key == "s:"+$a and .dir == $d and .running and .idle and .title == "Proj Idle")] | length == 1)
+   and ([.items[] | select(.key == "s:"+$b and .dir == $d and .wait and .title == "Proj Wait")] | length == 1)'
+check "project by cwd: the entry with the project row's id only as the p: row" "$GL" --arg i "$ID4" \
+  '[.items[] | select(.id == $i)] | length == 1 and .[0].kind == "project"'
+check "project without a transcript takes the newest running session's id" "$GL" --arg d "$HOME/empty" --arg i "$F8" \
+  '.items[] | select(.key == "p:"+$d) | .id == $i and .running and (.idle | not) and .last == 1700000990 and .title == "empty"'
+check "project without a transcript: the taken session has no row of its own" "$GL" --arg i "$F8" '[.items[] | select(.key == "s:"+$i)] | length == 0'
+check "project without a transcript: the other running one keeps its row (title may be empty)" "$GL" "$(it "$F7")"'.title == "" and .dir == env.HOME+"/empty" and .running and .idle and (has("alias") | not)'
+# titles: map name, else the file title (cleaned), else the transcript title
+check "titles: map name beats the file title, alias the file title" "$GL" "$(it "$ID1")"'.title == "Alpha fallback" and .alias == "File One"'
+check "titles: blank map name gives the cleaned file title, alias the transcript title" "$GL" "$(it "$IDN")"'.title == "File Title N" and .alias == "Own Title C"'
+check "titles: blank file title, map name kept" "$GL" "$(it "$ID8")"'.title == "Beta" and (has("alias") | not)'
+check "titles: hostile file-only title on one line" "$GL" "$(it "$F1")"'.title == "Say \"hi\" | pipe 🦊 Tab Next" and .kind == "session" and .dir == env.HOME+"/glenn-secret"'
+check "titles: 5000 characters cut to 200" "$GL" "$(it "$F2")"'(.title | length) == 200'
+check "titles: \$(touch pwned) stays text" "$GL" "$(it "$F3")"'.title == "$(touch pwned)" and .wait'
+[ -e "$HOME/pwned" ] || [ -e pwned ] && bad "titles: no command substitution" || ok "titles: no command substitution"
+# last: max(transcript mtime, the file's last / 1000); a bad last counts as nothing
+check "last: ms from the file" "$GL" "$(it "$ID1")"'.last == 1700000900'
+check 'last: "x" gives the transcript mtime' "$GL" "$(it "$ID8")"'.last == 1700000500'
+check "last: -5 gives the transcript mtime" "$GL" "$(it "$IDN")"'.last == 1700000600'
+check "last: 1e30 gives the transcript mtime" "$GL" "$(it "$IDB")"'.last == 1700000600'
+check 'last: "x" on a file-only row gives 0' "$GL" "$(it "$F1")"'.last == 0'
+# fields: the 0.6.0 key set; never [stop] (bg) nor Termux brought forward (term) for file-led sessions
+check "fields: every item has all fields (alias optional)" "$GL" '[.items[] | (keys - ["alias"] == ["bg","dir","id","idle","key","kind","last","running","term","title","wait"])] | all'
+check "fields: bg and term always false" "$GL" 'all(.items[]; .bg == false and .term == false)'
+
+B1=$(gid b00 1); B2=$(gid b00 2); B3=$(gid b00 3)
+GB=$(jq -cn --arg h "$HOME" --arg b1 "$B1" --arg b2 "$B2" --arg b3 "$B3" '[42, null, "x", {id:5,state:"working"},
+  {id:"-rf",state:"working"}, {id:"a;b",state:"working"}, {id:"abc\n",state:"working"}, {id:$b1,cwd:"rel/dir"},
+  {id:$b2,cwd:"/glenn\nctl",state:7,title:7}, {id:$b3,cwd:($h+"/glenn-good"),title:"Glenn Good",state:"working"}]')
+gfile "$LIVE" "$GB"; GL=$(glist); rc=$?
+[ $rc = 0 ] && ok "broken entries: list exits 0" || bad "broken entries: list exits 0" "rc=$rc"
+check "broken entries drop one by one" "$GL" '[.items[] | select(.id | startswith("b00")) | .id] | sort == ([$ARGS.named[]] | sort)' \
+  --arg x "$B1" --arg y "$B2" --arg z "$B3"
+check "broken entries: no bad id anywhere" "$GL" '[.items[].id | select(. == "-rf" or . == "a;b" or . == "abc\n")] | length == 0'
+check "broken entries: relative cwd kept, dir empty" "$GL" "$(it "$B1")"'.dir == "" and .running and .idle'
+check "broken entries: cwd with a control character, state 7, title 7" "$GL" "$(it "$B2")"'.dir == "" and .idle and .title == ""'
+check "broken entries: the good one" "$GL" "$(it "$B3")"'.title == "Glenn Good" and .dir == env.HOME+"/glenn-good" and .running and (.idle | not)'
+check "broken entries: the map rows still there" "$GL" '[.items[] | select(.kind == "session")] | length == 10'
+
+G6=$(jq -cn '[range(1; 601) | {id: ("d" + ("000000" + tostring)[-7:] + "-0000-4000-8000-000000000000"), state: "idle"}]')
+gfile "$LIVE" "$G6"; s=$(date +%s%N); GL=$(glist); rc=$?; e=$(( ($(date +%s%N) - s) / 1000000 ))
+[ $rc = 0 ] && [ "$e" -lt 10000 ] && ok "600 entries: exit 0 within 10 s" || bad "600 entries: exit 0 within 10 s" "rc=$rc ${e} ms"
+check "600 entries: exactly the first 500 as rows" "$GL" '[.items[] | select(.id | startswith("d0"))] | length == 500'
+check "600 entries: the 501st absent" "$GL" '[.items[] | select(.id == "d0000501-0000-4000-8000-000000000000")] | length == 0'
+gfile "$LIVE" "$(jq -c 'map(.state = "done")' <<<"$G6")"; GL=$(glist)
+check "600 done entries: no rows, the short list stays short" "$GL" '[.items[] | select(.id | startswith("d0"))] | length == 0 and (.items | length) == 9'
+
+GP=0; for w in "File One" "File Title" 'Say "hi"' "Proj Idle" "Proj Wait" "Proj Four" "Glenn Done" "Gone " "Empty Work" \
+  "Glenn Good" glenn-secret glenn-good rel/dir "$E1" "$F1" "$F8" "$B3"; do grep -qF -- "$w" "$T/stderr" && { GP=1; bad "privacy: $w in stderr"; }; done
+[ $GP = 0 ] && ok "privacy: no test title, folder or id in stderr"
+rm -rf "$HOME/.glenncode"
+
 # --- title cache (~/.cache/rootd/claude-titles): unchanged transcripts are not read again ---
 TCF="$HOME/.cache/rootd/claude-titles"
 [ -f "$TCF" ] && [ "$(head -n 1 "$TCF")" = "rootd-titles 1" ] && ok "cache: written after the first list" || bad "cache: written" "$(cat "$TCF" 2>/dev/null)"
