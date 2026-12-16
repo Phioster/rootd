@@ -90,7 +90,7 @@ class ClaudeFixRound1Test {
     @Test fun tileSaysWhatWaitsFirst() {
         assertEquals("1 wait", claudeTileText(3, null, waitingCount = 1))
         assertEquals("2 wait", claudeTileText(2, null, waitingCount = 2))
-        assertEquals("3 run", claudeTileText(3, null, waitingCount = 0))
+        assertEquals("run", claudeTileText(3, null, waitingCount = 0))
         assertEquals("setup", claudeTileText(3, ClaudeProblem.FAILED, waitingCount = 1))
         assertEquals("?", claudeTileText(0, null, agentsKnown = false, waitingCount = 1))
         val entries = listOf(e("a", running = true, waiting = true), e("b", running = true), e("c", running = true))
