@@ -79,22 +79,6 @@ class ClaudeFinalWaveTest {
         assertEquals("/sdcard/x", claudeFolderLabel("/sdcard/x"))
     }
 
-    @Test fun newProjectAnswerCarriesItsFolder() {
-        assertEquals("/h/p", claudeNewDir("""{"ok":true,"key":"s:1","dir":"/h/p"}"""))
-        assertNull(claudeNewDir("""{"ok":true,"state":"started"}"""))
-        assertNull(claudeNewDir("""{"ok":false,"error":"exists","dir":"/h/p"}"""))
-        assertNull(claudeNewDir("nonsense"))
-    }
-
-    // --- I2: a start that takes longer ---
-    @Test fun timedOutStartSaysStillStarting() {
-        val none = ClaudeAck(false, null, null, null)
-        assertEquals("still starting, check the list", claudeStartMessage(none, timedOut = true))
-        assertEquals("claude not started", claudeStartMessage(none, timedOut = false))
-        assertEquals("claude not started", claudeStartMessage(none))
-        assertNull(claudeStartMessage(ClaudeAck(true, "starting", null, null), timedOut = false))
-    }
-
     // --- I3: Termux not running ---
     @Test fun backgroundStartRefusalIsTermuxAsleep() {
         val msg = "IllegalStateException: Not allowed to start service Intent { act=com.termux.RUN_COMMAND }: app is in background uid UidRecord{}"
@@ -120,18 +104,11 @@ class ClaudeFinalWaveTest {
         assertNull(claudeProblem(true, true, out(0, """{"v":1,"items":[]}""")))
     }
 
-    // --- I4: flock missing, terminal while starting ---
+    // --- I4: flock missing ---
     @Test fun flockMissingIsAMissingTool() {
         val ack = """{"ok":false,"error":"flock missing"}"""
         assertEquals(ClaudeProblem.TOOL_MISSING, claudeProblem(true, true, out(1, ack)))
-        assertEquals(ClaudeProblem.TOOL_MISSING.line, claudeStartMessage(decodeClaudeAck(ack)))
         assertEquals("claude, jq or flock missing in termux", ClaudeProblem.TOOL_MISSING.line)
-    }
-
-    @Test fun terminalIsRefusedWhileStarting() {
-        assertEquals("still starting", claudeTerminalRefusal("s:1", setOf("s:1")))
-        assertNull(claudeTerminalRefusal("s:1", setOf("s:2")))
-        assertNull(claudeTerminalRefusal("s:1", emptySet()))
     }
 
     // --- small fixes ---

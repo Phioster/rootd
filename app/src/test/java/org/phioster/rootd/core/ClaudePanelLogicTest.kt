@@ -8,37 +8,24 @@ class ClaudePanelLogicTest {
     private fun e(key: String, last: Long = 100, running: Boolean = false, kind: ClaudeKind = ClaudeKind.PROJECT) =
         ClaudeEntry(key, kind, key, key, "/h/$key", last, running)
 
-    // tap on a row
-    @Test fun tapOnAStartableRowStartsAndOpensTheApp() {
-        assertEquals(ClaudeTap.START_AND_OPEN, claudeRowTap(e("p:a"), starting = emptySet(), actionsKey = null))
-        assertEquals(ClaudeTap.START_AND_OPEN, claudeRowTap(e("s:1", kind = ClaudeKind.SESSION), emptySet(), null))
-    }
+    // tap on a row (7.19): every row is handed over, whatever its state; only shown actions are put back first
+    private fun row(running: Boolean = false, waiting: Boolean = false, idle: Boolean = false, terminal: Boolean = false, last: Long = 100) =
+        ClaudeEntry("s:1", ClaudeKind.SESSION, "1", "t", "/h/t", last, running, waiting, idle = idle, terminal = terminal)
 
-    @Test fun tapOnARunningRowOnlyOpensTheApp() {
-        assertEquals(ClaudeTap.OPEN_ONLY, claudeRowTap(e("p:a", running = true), emptySet(), null))
-    }
-
-    @Test fun tapOnANeverSavedSessionStaysOpenWithItsMessage() {
-        assertEquals(ClaudeTap.STAY_WITH_MESSAGE, claudeRowTap(e("s:1", last = 0, kind = ClaudeKind.SESSION), emptySet(), null))
-    }
-
-    @Test fun tapOnAStartingRowIsIgnored() {
-        assertEquals(ClaudeTap.IGNORE, claudeRowTap(e("p:a"), setOf("p:a"), null))
-        assertEquals(ClaudeTap.IGNORE, claudeRowTap(e("p:a", running = true), setOf("p:a"), null))
+    @Test fun everyRowHandsOver() {
+        assertEquals(ClaudeTap.HAND_OVER, claudeRowTap(row(running = true), actionsKey = null))
+        assertEquals(ClaudeTap.HAND_OVER, claudeRowTap(row(running = true, waiting = true), actionsKey = null))
+        assertEquals(ClaudeTap.HAND_OVER, claudeRowTap(row(running = true, idle = true), actionsKey = null))
+        assertEquals(ClaudeTap.HAND_OVER, claudeRowTap(row(running = true, terminal = true), actionsKey = null))
+        assertEquals(ClaudeTap.HAND_OVER, claudeRowTap(row(last = 0), actionsKey = null))
+        assertEquals(ClaudeTap.HAND_OVER, claudeRowTap(listOf(row(running = true, waiting = true)).asCached().single(), actionsKey = null))
+        assertEquals(ClaudeTap.HAND_OVER, claudeRowTap(e("p:a"), actionsKey = null))
     }
 
     @Test fun anyTapWhileARowShowsItsActionsOnlyPutsTheTagBack() {
-        assertEquals(ClaudeTap.CLOSE_ACTIONS, claudeRowTap(e("p:a"), emptySet(), actionsKey = "p:a"))
-        assertEquals(ClaudeTap.CLOSE_ACTIONS, claudeRowTap(e("p:a"), emptySet(), actionsKey = "p:b"))
-        assertEquals(ClaudeTap.CLOSE_ACTIONS, claudeRowTap(e("p:a", running = true), setOf("p:a"), actionsKey = "p:b"))
-    }
-
-    // tag
-    @Test fun startingWinsOverEveryOtherTag() {
-        assertEquals("starting", claudeRowTag(e("p:a", running = true), listOf("p:a"), setOf("p:a"), 200))
-        assertEquals("running", claudeRowTag(e("p:a", running = true), listOf("p:a"), emptySet(), 200))
-        assertEquals("pinned", claudeRowTag(e("p:a"), listOf("p:a"), setOf("p:b"), 200))
-        assertEquals("now", claudeRowTag(e("p:a"), emptyList(), emptySet(), 130))
+        assertEquals(ClaudeTap.CLOSE_ACTIONS, claudeRowTap(row(), actionsKey = "s:1"))
+        assertEquals(ClaudeTap.CLOSE_ACTIONS, claudeRowTap(row(running = true), actionsKey = "s:9"))
+        assertEquals(ClaudeTap.CLOSE_ACTIONS, claudeRowTap(e("p:a"), actionsKey = "p:b"))
     }
 
     // LIST mode rows
@@ -85,17 +72,54 @@ class ClaudePanelLogicTest {
         assertEquals("?", claudeTileValue(entries, fresh = true, problem = null, agentsKnown = false))
     }
 
-    // repository fixes
-    @Test fun aTimedOutNewSaysItIsStillBeingCreated() {
-        val failed = ClaudeAck(false, null, null, null)
-        assertEquals("still creating, check the list", claudeNewMessage(failed, timedOut = true))
-        assertEquals("project not created", claudeNewMessage(failed, timedOut = false))
-        assertEquals("project not created", claudeNewMessage(failed))
-    }
-
+    // repository
     @Test fun onlyAGoodListRunCountsTowardTheThrottle() {
         assertEquals(500L, claudeThrottleMark(runStartMs = 500, before = 100, good = true))
         assertEquals(100L, claudeThrottleMark(runStartMs = 500, before = 100, good = false))
         assertNull(claudeThrottleMark(runStartMs = 500, before = null, good = false))
+    }
+
+    // Back and the header (moved from ClaudeFormTest)
+    @Test fun backGoesToTheListFirstThenCloses() {
+        assertNull(claudeBackTarget(ClaudePanelMode.LIST))
+        assertEquals(ClaudePanelMode.LIST, claudeBackTarget(ClaudePanelMode.ALL))
+        assertEquals(ClaudePanelMode.LIST, claudeBackTarget(ClaudePanelMode.NEW))
+    }
+
+    @Test fun headerSaysBackOutsideTheList() {
+        assertEquals("close", claudeHeaderAction(ClaudePanelMode.LIST))
+        assertEquals("back", claudeHeaderAction(ClaudePanelMode.ALL))
+        assertEquals("back", claudeHeaderAction(ClaudePanelMode.NEW))
+    }
+
+    // ALL mode (moved from ClaudeFormTest)
+    private fun f(key: String, title: String = key, dir: String = "/h/$key", last: Long = 100, running: Boolean = false) =
+        ClaudeEntry(key, ClaudeKind.PROJECT, key, title, dir, last, running)
+
+    @Test fun allListIsTheWholeOrderedListFiltered() {
+        val entries = (1..9).map { f("p:$it", title = "proj$it", last = it.toLong()) } +
+            f("p:r", title = "runner", last = 1, running = true) + f("p:x", title = "", dir = "/h/glyphsmith", last = 0)
+        val all = claudeAllList(entries, pins = listOf("p:2"), query = "")
+        assertEquals(entries.size, all.size)
+        assertEquals(listOf("p:r", "p:2", "p:9"), all.take(3).map { it.key })
+        assertEquals(listOf("p:2", "p:9", "p:8"), claudeAllList(entries, listOf("p:2"), "PROJ").take(3).map { it.key })
+        assertEquals(listOf("p:x"), claudeAllList(entries, emptyList(), "glyph").map { it.key })
+        assertEquals(emptyList<ClaudeEntry>(), claudeAllList(entries, emptyList(), "zzz"))
+    }
+
+    // settings section (moved from ClaudeFormTest)
+    @Test fun pinRowsNameEachPinInPinOrder() {
+        val entries = listOf(
+            f("p:/h/sanctumd", title = "Sanctum", dir = "/h/sanctumd"),
+            f("s:abc", title = "", dir = "/h/idea"),
+        )
+        val rows = claudePinRows(listOf("s:abc", "p:/h/sanctumd", "p:/h/glyphsmith/", "s:gone-id"), entries)
+        assertEquals(listOf("s:abc", "p:/h/sanctumd", "p:/h/glyphsmith/", "s:gone-id"), rows.map { it.key })
+        assertEquals(listOf("idea", "Sanctum", "glyphsmith", "gone-id"), rows.map { it.label })
+        assertEquals(emptyList<ClaudePinRow>(), claudePinRows(emptyList(), entries))
+    }
+
+    @Test fun termuxLine() {
+        assertEquals("checking…", claudeTermuxLine(problem = ClaudeProblem.NO_ANSWER, loading = true, fresh = true))
     }
 }

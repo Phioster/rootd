@@ -79,9 +79,8 @@ import org.phioster.rootd.crash.markTermuxPermissionDenied
 import org.phioster.rootd.crash.termuxPermissionDeniedBefore
 import org.phioster.rootd.core.ClaudePanelMode
 import org.phioster.rootd.core.claudeBackTarget
-import org.phioster.rootd.core.ClaudeTap
-import org.phioster.rootd.core.claudeOpenTermuxLine
-import org.phioster.rootd.core.claudeOpensTermux
+import org.phioster.rootd.core.glennNewProject
+import org.phioster.rootd.core.glennRowHandOver
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.claudeTileValue
 import org.phioster.rootd.core.toggleClaudePin
@@ -236,30 +235,10 @@ fun HomeScreen(
     // Distance from the window's bottom to the top of the dock (or the prompt): the panel's anchor.
     var claudeBottom by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
-    val claudeTap: (ClaudeEntry, ClaudeTap) -> Unit = { entry, tap ->
-        val claude = app.claudeRepository
-        when (tap) {
-            // The app comes to the front at once; the session shows up there a few seconds later.
-            ClaudeTap.START_AND_OPEN -> {
-                claude.start(entry)
-                if (!openClaudeApp(context)) say("claude app not found")
-                setClaudeOpen(false)
-            }
-            ClaudeTap.OPEN_ONLY -> {
-                if (!openClaudeApp(context)) say("claude app not found")
-                setClaudeOpen(false)
-            }
-            // Open in a Termux terminal (owner decision 2026-12-16): Termux comes to the front with the terminal
-            // last active there; RootD cannot pick which one.
-            ClaudeTap.OPEN_TERMUX -> {
-                openTermuxApp(context).let { say(claudeOpenTermuxLine(it), ok = it) }
-                setClaudeOpen(false)
-            }
-            // Never saved: the repository says `never used: long press, terminal`; the panel stays open with
-            // the row's actions already shown (ClaudePanel).
-            ClaudeTap.STAY_WITH_MESSAGE -> claude.start(entry)
-            ClaudeTap.IGNORE, ClaudeTap.CLOSE_ACTIONS -> Unit
-        }
+    // Every row is handed over to Glenn Code (7.19); the panel closes, also after a refusal (the tap was the action).
+    val claudeTap: (ClaudeEntry) -> Unit = { entry ->
+        handOverToGlenn(context, glennRowHandOver(entry, TermuxBridge.TERMUX_HOME))?.let { say(it) }
+        setClaudeOpen(false)
     }
 
     val launchApp = { a: AppEntry -> if (!repo.launch(a)) say("app not found") }
@@ -763,19 +742,7 @@ fun HomeScreen(
                     pins = settings.claudePins,
                     mode = claudeMode,
                     onMode = { claudeMode = it },
-                    onStart = claudeTap,
-                    onTerminal = { entry ->
-                        // Already open in a Termux terminal: `term` could only refuse it, so Termux comes forward.
-                        if (claudeOpensTermux(entry)) {
-                            openTermuxApp(context).let { say(claudeOpenTermuxLine(it), ok = it) }
-                        } else {
-                            app.claudeRepository.terminal(entry)?.let { say(it) }
-                        }
-                        setClaudeOpen(false)
-                    },
-                    // The panel stays open (the owner may stop another); the row's actions close and it shows
-                    // `stopping` until the answer (ClaudePanel); a failure comes as a note.
-                    onStop = { entry -> app.claudeRepository.stop(entry) },
+                    onTap = claudeTap,
                     // Arranging, not an action done: the panel stays open (the owner may pin several); the row's
                     // actions close (ClaudePanel).
                     onPin = { entry -> store.update { it.toggleClaudePin(entry.key) } },
@@ -786,10 +753,9 @@ fun HomeScreen(
                             ClaudeFix.RETRY -> app.claudeRepository.refresh(force = true)
                         }
                     },
-                    onNewProject = { name, description -> app.claudeRepository.newProject(name, description) },
-                    // Created: the session runs in the background, the Claude app shows it.
-                    onCreated = {
-                        if (!openClaudeApp(context)) say("claude app not found")
+                    // Glenn Code shows its "new session" box with the folder; its helper makes the folder.
+                    onCreate = { name ->
+                        handOverToGlenn(context, glennNewProject(name, TermuxBridge.TERMUX_HOME))?.let { say(it) }
                         setClaudeOpen(false)
                     },
                     onBack = claudeBack,

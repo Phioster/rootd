@@ -21,7 +21,7 @@ data class ClaudeEntry(
      * is the title whenever it is not blank.
      */
     val alias: String = "",
-    /** Its one active session runs in the background (`bg`; missing = false): only then may `[stop]` end it. */
+    /** Its one active session runs in the background (`bg`; missing = false). Decoded, acted on by nothing since 0.7.0. */
     val background: Boolean = false,
     /**
      * Active, but every session of it has finished its turn and nothing waits (`idle`; missing = false: an old
@@ -30,7 +30,7 @@ data class ClaudeEntry(
     val idle: Boolean = false,
     /**
      * An active session of it is open in a Termux terminal (`term`, kind `interactive`; missing = false: an old
-     * script, shown as before). RootD cannot attach to it; a tap brings Termux to the front ([claudeOpensTermux]).
+     * script, shown as before). Decoded, acted on by nothing since 0.7.0: a tap hands it over like any row.
      */
     val terminal: Boolean = false,
 )
@@ -115,12 +115,10 @@ fun claudeTag(entry: ClaudeEntry, pins: List<String>, nowSeconds: Long): String 
     entry.running && entry.idle -> "idle"
     entry.running -> "running"
     entry.key in pins -> "pinned"
-    !entry.canStartInBackground() -> "new"
+    // A session that was never saved (`last` 0).
+    entry.kind == ClaudeKind.SESSION && entry.lastUsed == 0L -> "new"
     else -> relativeTime(nowSeconds, entry.lastUsed)
 }
-
-/** A session that was never saved (`last` 0) cannot be started in the background. */
-fun ClaudeEntry.canStartInBackground(): Boolean = !(kind == ClaudeKind.SESSION && lastUsed == 0L)
 
 /** `now, 5m, 2h, yesterday, 3d, 2w`; "" when [thenSeconds] is 0 (unknown). */
 fun relativeTime(nowSeconds: Long, thenSeconds: Long): String {
@@ -190,7 +188,7 @@ fun isTermuxAsleep(errmsg: String?): Boolean = errmsg != null && (
         errmsg.contains("ForegroundServiceStartNotAllowedException")
     )
 
-/** Result of start/new: parsed `{"ok":…}` document; anything else is a failure. */
+/** A `{"ok":…}` answer of the script (the list's missing-tool answer); anything else is a failure. */
 data class ClaudeAck(val ok: Boolean, val state: String?, val key: String?, val error: String?)
 
 fun decodeClaudeAck(text: String?): ClaudeAck {
@@ -200,50 +198,7 @@ fun decodeClaudeAck(text: String?): ClaudeAck {
     return ClaudeAck(ok, o.str("state"), o.str("key"), o.str("error"))
 }
 
-/** The folder of a created project (`dir` of a good `new` answer), or null. */
-fun claudeNewDir(text: String?): String? {
-    val o = if (text.isNullOrBlank()) null else runCatching { JSONObject(text) }.getOrNull()
-    return if (o?.opt("ok") == true) o.str("dir")?.takeIf { it.isNotBlank() } else null
-}
-
 /** The script's own answers for a missing tool (`{"ok":false,"error":…}`). */
 private val TOOL_ERRORS = setOf("claude missing", "jq missing", "flock missing")
-
-/** [timedOut]: no answer in time (30 s), but the script may still be starting it. */
-fun claudeStartMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (ack.ok) null else if (timedOut) {
-    "still starting, check the list"
-} else when (ack.error) {
-    in TOOL_ERRORS -> ClaudeProblem.TOOL_MISSING.line
-    "unsaved" -> "never used: long press, terminal"
-    "copy" -> "claude made a copy, stopped it"
-    "agents" -> "claude not answering"
-    "dir" -> "folder is gone"
-    "unknown" -> "session not found"
-    else -> "claude not started"
-}
-
-/** [timedOut]: no answer in time, but the script may still be creating it. */
-fun claudeNewMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (ack.ok) null else if (timedOut) {
-    "still creating, check the list"
-} else when (ack.error) {
-    in TOOL_ERRORS -> ClaudeProblem.TOOL_MISSING.line
-    "exists" -> "a folder with that name exists"
-    "name" -> "name needs letters or digits"
-    "noid" -> "started, but not listed yet"
-    else -> "project not created"
-}
-
-/**
- * The prompt panel's text for a `stop` answer: none for success (the row's tag changing is the answer).
- * [timedOut]: no answer in time (30 s), but the script may still be stopping it.
- */
-fun claudeStopMessage(ack: ClaudeAck, timedOut: Boolean = false): String? = if (ack.ok) null else if (timedOut) {
-    "still stopping, check the list"
-} else when (ack.error) {
-    "interactive" -> "runs in a termux window"
-    "several" -> "several sessions here, use terminal"
-    "starting" -> "still starting"
-    else -> "not stopped"
-}
 
 fun pinKey(entry: ClaudeEntry): String = entry.key

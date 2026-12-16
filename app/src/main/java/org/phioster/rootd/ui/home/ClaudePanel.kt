@@ -48,18 +48,16 @@ import kotlinx.coroutines.delay
 import org.phioster.rootd.core.ClaudeEntry
 import org.phioster.rootd.core.ClaudeFix
 import org.phioster.rootd.core.ClaudeListNote
-import org.phioster.rootd.core.ClaudeNewStep
 import org.phioster.rootd.core.ClaudePanelMode
 import org.phioster.rootd.core.ClaudeProblem
 import org.phioster.rootd.core.ClaudeTap
-import org.phioster.rootd.core.canStopClaude
 import org.phioster.rootd.core.claudeAllList
 import org.phioster.rootd.core.claudeFix
 import org.phioster.rootd.core.claudeHeaderAction
 import org.phioster.rootd.core.claudeListNote
-import org.phioster.rootd.core.claudeRowTag
 import org.phioster.rootd.core.claudeRowTap
 import org.phioster.rootd.core.claudeShortList
+import org.phioster.rootd.core.claudeTag
 import org.phioster.rootd.data.ClaudeState
 import org.phioster.rootd.ui.term.TerminalButton
 import org.phioster.rootd.ui.theme.Term
@@ -100,13 +98,10 @@ internal fun ClaudePanelLayer(bottom: Dp, onBack: () -> Unit, onClose: () -> Uni
  *   the ordered list and `[+ new project]` `[all N]`;
  * - [ClaudePanelMode.ALL]: as tall as it may be, the whole ordered list (scrolling) and under it the filter
  *   line `> filter`;
- * - [ClaudePanelMode.NEW]: the fields `name` and `what is it about`, `[create]` `[cancel]`; `[create]` asks
- *   [onNewProject] and acts on its answer ([ClaudeNewStep]); a created project goes to [onCreated].
- * A tap on a row is decided by [claudeRowTap] and forwarded to [onStart] (never for a row that is starting or
- * stopping, nor while a row shows its actions); a long press swaps a row's tag for `[terminal]`, `[stop]` (only
- * where [canStopClaude]) and `[pin]`/`[unpin]` ([onTerminal], [onStop], [onPin]), one row at a time, and any tap in
- * the panel puts the tag back, as do `[pin]` and `[stop]` (the panel stays open; the row shows `stopping`).
- * A tap on a row never saved shows its actions right away. The panel takes
+ * - [ClaudePanelMode.NEW]: the field `name`, `[create]` `[cancel]`; a good name goes to [onCreate].
+ * A tap on a row is decided by [claudeRowTap] and forwarded to [onTap] (the hand-over to Glenn Code, 7.19; never
+ * while a row shows its action); a long press swaps a row's tag for `[pin]`/`[unpin]` ([onPin]), one row at a
+ * time, and any tap in the panel puts the tag back, as does `[pin]` (the panel stays open). The panel takes
  * every touch inside it. The keyboard opens only on a tap into a field, and goes with the field (another
  * mode, the panel closing). Nothing typed is kept across a mode change or process death.
  */
@@ -116,13 +111,10 @@ fun ClaudePanel(
     pins: List<String>,
     mode: ClaudePanelMode,
     onMode: (ClaudePanelMode) -> Unit,
-    onStart: (ClaudeEntry, ClaudeTap) -> Unit,
-    onTerminal: (ClaudeEntry) -> Unit,
-    onStop: (ClaudeEntry) -> Unit,
+    onTap: (ClaudeEntry) -> Unit,
     onPin: (ClaudeEntry) -> Unit,
     onFix: (ClaudeFix) -> Unit,
-    onNewProject: suspend (name: String, description: String) -> ClaudeNewStep,
-    onCreated: () -> Unit,
+    onCreate: (name: String) -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -169,15 +161,12 @@ fun ClaudePanel(
     ) {
         Header(claudeHeaderAction(mode), if (mode == ClaudePanelMode.LIST) onClose else onBack)
         val rowList: @Composable () -> Unit = {
-            Rows(
-                state, pins, rows, shownActions, nowSeconds, onStart, onTerminal, onStop, onPin,
-                setActions = { actionsKey = it },
-            )
+            Rows(pins, rows, shownActions, nowSeconds, onTap, onPin, setActions = { actionsKey = it })
         }
         when (mode) {
             ClaudePanelMode.LIST -> ListBody(state, rows.isNotEmpty(), onFix, onMode, rowList)
             ClaudePanelMode.ALL -> AllBody(state, rows.isNotEmpty(), query, { query = it }, onFix, rowList)
-            ClaudePanelMode.NEW -> NewForm(onNewProject, onCreated, onList = { onMode(ClaudePanelMode.LIST) })
+            ClaudePanelMode.NEW -> NewForm(onCreate, onList = { onMode(ClaudePanelMode.LIST) })
         }
     }
 }
@@ -237,14 +226,11 @@ private fun ListNote(note: ClaudeListNote) {
 
 @Composable
 private fun Rows(
-    state: ClaudeState,
     pins: List<String>,
     rows: List<ClaudeEntry>,
     shownActions: String?,
     nowSeconds: Long,
-    onStart: (ClaudeEntry, ClaudeTap) -> Unit,
-    onTerminal: (ClaudeEntry) -> Unit,
-    onStop: (ClaudeEntry) -> Unit,
+    onTap: (ClaudeEntry) -> Unit,
     onPin: (ClaudeEntry) -> Unit,
     setActions: (String?) -> Unit,
 ) {
@@ -252,22 +238,16 @@ private fun Rows(
         key(entry.key) {
             ClaudeRow(
                 entry = entry,
-                tag = claudeRowTag(entry, pins, state.starting, nowSeconds, state.stopping),
+                tag = claudeTag(entry, pins, nowSeconds),
                 pinned = entry.key in pins,
                 showActions = shownActions == entry.key,
-                canStop = canStopClaude(entry, state.fresh, state.starting, state.stopping),
                 onTap = {
-                    when (val tap = claudeRowTap(entry, state.starting, shownActions, state.stopping)) {
+                    when (claudeRowTap(entry, shownActions)) {
                         ClaudeTap.CLOSE_ACTIONS -> setActions(null)
-                        ClaudeTap.IGNORE -> Unit
-                        // A row never saved can only go to the terminal: its actions at once, plus the message.
-                        ClaudeTap.STAY_WITH_MESSAGE -> { setActions(entry.key); onStart(entry, tap) }
-                        else -> onStart(entry, tap)
+                        ClaudeTap.HAND_OVER -> onTap(entry)
                     }
                 },
                 onLongPress = { setActions(entry.key) },
-                onTerminal = { setActions(null); onTerminal(entry) },
-                onStop = { setActions(null); onStop(entry) },
                 onPin = { setActions(null); onPin(entry) },
             )
         }

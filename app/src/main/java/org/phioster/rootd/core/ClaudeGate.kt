@@ -18,33 +18,6 @@ fun claudeRefreshDecision(nowMs: Long, lastRunMs: Long?, force: Boolean, inFligh
     else -> RefreshDecision.SKIP
 }
 
-/**
- * Review Focus 2: a key is started only when no start or stop of it is under way and the list received in this
- * process ([freshEntry]; null when only cached rows are known) does not say it runs.
- */
-fun mayStartClaude(key: String, starting: Set<String>, freshEntry: ClaudeEntry?, stopping: Set<String> = emptySet()): Boolean =
-    key !in starting && key !in stopping && freshEntry?.running != true && freshEntry?.waiting != true
-
-/**
- * `[stop]` is offered (and a stop asked) only for an entry of a list received in this process ([fresh]) that
- * runs or waits in the background, while no start ([starting]) or stop ([stopping]) of its key is under way.
- */
-fun canStopClaude(entry: ClaudeEntry, fresh: Boolean, starting: Set<String>, stopping: Set<String> = emptySet()): Boolean =
-    fresh && (entry.running || entry.waiting) && entry.background && entry.key !in starting && entry.key !in stopping
-
-/**
- * Owner decision 2026-12-16: an active session open in a Termux terminal (interactive, also one waiting there for
- * the owner) cannot be attached by RootD; a tap on its row or its `[terminal]` brings Termux to the front instead.
- * Only a list received in this process says so (cached rows never claim [ClaudeEntry.terminal]).
- */
-fun claudeOpensTermux(entry: ClaudeEntry): Boolean = entry.terminal && (entry.running || entry.waiting)
-
-/** The line after bringing Termux to the front: a confirmation, or the failure when it could not be launched. */
-fun claudeOpenTermuxLine(opened: Boolean): String = if (opened) "open in termux" else "termux not reachable"
-
-/** `[terminal]` on a row whose start is under way would race it: refused with this message, else null. */
-fun claudeTerminalRefusal(key: String, starting: Set<String>): String? = if (key in starting) "still starting" else null
-
 /** Opening the panel within this time of a list's answer asks for no second list. */
 const val CLAUDE_PANEL_FRESH_MS = 3_000L
 
@@ -98,7 +71,7 @@ fun termuxResultId(uri: String?, token: String): Int? {
     return parts[1].toIntOrNull()
 }
 
-/** A message for the prompt panel (a failed start, a new project's answer), held until it was shown. */
+/** A message for the prompt panel, held until it was shown (0.7.0: nothing posts one any more; kept for the screen). */
 data class ClaudeNote(val id: Long, val text: String)
 
 /** Undelivered messages kept at most; the oldest goes first. */

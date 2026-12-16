@@ -58,14 +58,6 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
         }
     }
 
-    /** Foreground terminal session (opens Termux). False when the service could not be started. */
-    fun openTerminal(args: List<String>): Boolean = try {
-        startService(commandIntent(args, background = false).putExtra(EXTRA_SESSION_ACTION, SESSION_NEW_AND_OPEN)) == null
-    } catch (e: Exception) {
-        Log.w(TAG, "termux terminal failed", e)
-        false
-    }
-
     private fun commandIntent(args: List<String>, background: Boolean, script: String = SCRIPT) = Intent(ACTION_RUN_COMMAND)
         .setComponent(ComponentName(TERMUX_PACKAGE, RUN_COMMAND_SERVICE))
         .putExtra(EXTRA_COMMAND_PATH, script)
@@ -115,10 +107,7 @@ class TermuxBridge(context: Context, @Suppress("unused") private val scope: Coro
         private const val EXTRA_ARGUMENTS = "com.termux.RUN_COMMAND_ARGUMENTS"
         private const val EXTRA_WORKDIR = "com.termux.RUN_COMMAND_WORKDIR"
         private const val EXTRA_BACKGROUND = "com.termux.RUN_COMMAND_BACKGROUND"
-        private const val EXTRA_SESSION_ACTION = "com.termux.RUN_COMMAND_SESSION_ACTION"
         private const val EXTRA_PENDING_INTENT = "com.termux.RUN_COMMAND_PENDING_INTENT"
-        /** VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY, read by Termux as a String. */
-        private const val SESSION_NEW_AND_OPEN = "0"
 
         /** Cheap and safe from anywhere (also before the repository exists): false only when the package is unknown. */
         fun isInstalled(context: Context): Boolean = try {

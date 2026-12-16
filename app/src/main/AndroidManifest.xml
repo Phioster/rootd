@@ -22,9 +22,18 @@
     <queries>
         <!-- The wallpaper entry of the home menu starts Nothing's picker by its explicit component. -->
         <package android:name="com.nothing.wallpaper" />
-        <!-- The claude area: Termux runs the script; the Claude app is brought to the front. -->
+        <!-- The claude area: Termux runs the script (the list). -->
         <package android:name="com.termux" />
-        <package android:name="com.anthropic.claude" />
+        <!-- the glenn area hands sessions over to Glenn Code -->
+        <package android:name="org.phioster.glenncode" />
+        <intent>
+            <action android:name="org.phioster.glenncode.action.OPEN_SESSION" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent>
+        <intent>
+            <action android:name="org.phioster.glenncode.action.NEW_SESSION" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent>
         <!-- 0.5.0: Termux:API (Wi-Fi switch) and the two apps the search commands open directly. -->
         <package android:name="com.termux.api" />
         <package android:name="app.morphe.android.youtube" />

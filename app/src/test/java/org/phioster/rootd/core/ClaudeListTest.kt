@@ -110,12 +110,6 @@ class ClaudeListTest {
         assertEquals("", claudeTag(e("p"), emptyList(), now))
     }
 
-    @Test fun backgroundStartNeedsASavedSession() {
-        assertFalse(e("s", kind = ClaudeKind.SESSION, last = 0).canStartInBackground())
-        assertTrue(e("s", kind = ClaudeKind.SESSION, last = 1).canStartInBackground())
-        assertTrue(e("p", kind = ClaudeKind.PROJECT, last = 0).canStartInBackground())
-    }
-
     @Test fun tileText() {
         assertEquals("idle", claudeTileText(0, null)); assertEquals("run", claudeTileText(1, null))
         assertEquals("run", claudeTileText(12, null))
@@ -168,25 +162,41 @@ class ClaudeListTest {
         for (t in listOf(null, "", "garbage", "[1]", """{"ok":"yes"}""", """{"x":1}""")) assertFalse(t, decodeClaudeAck(t).ok)
     }
 
-    @Test fun startMessages() {
-        fun m(err: String?) = claudeStartMessage(ClaudeAck(false, null, null, err))
-        assertNull(claudeStartMessage(ClaudeAck(true, "started", null, null)))
-        assertEquals("never used: long press, terminal", m("unsaved"))
-        assertEquals("claude made a copy, stopped it", m("copy"))
-        assertEquals("claude not answering", m("agents"))
-        assertEquals("folder is gone", m("dir"))
-        assertEquals("session not found", m("unknown"))
-        for (x in listOf("lock", "start", "usage", null)) assertEquals("claude not started", m(x))
-    }
-
-    @Test fun newMessages() {
-        fun m(err: String?) = claudeNewMessage(ClaudeAck(false, null, null, err))
-        assertNull(claudeNewMessage(ClaudeAck(true, null, "s:1", null)))
-        assertEquals("a folder with that name exists", m("exists"))
-        assertEquals("name needs letters or digits", m("name"))
-        assertEquals("started, but not listed yet", m("noid"))
-        for (x in listOf("mkdir", "dir", "start", "usage", null)) assertEquals("project not created", m(x))
-    }
-
     @Test fun pinKeyIsTheEntryKey() = assertEquals("p:/x", pinKey(e("p:/x")))
+
+    // `bg` and `term` stay decoded (the script still sends them), though nothing acts on them since 0.7.0
+    // (moved from ClaudeStopTest and ClaudeTermuxTest with the stop and terminal paths).
+    private fun bgItem(extra: String) =
+        """{"v":1,"items":[{"key":"s:1","kind":"session","id":"1","title":"t","dir":"/d","last":1,"running":true$extra}]}"""
+
+    @Test fun bgIsDecoded() {
+        assertTrue(decodeClaudeList(bgItem(""","bg":true"""))!!.entries.single().background)
+        assertFalse(decodeClaudeList(bgItem(""","bg":false"""))!!.entries.single().background)
+    }
+
+    @Test fun bgMissingOrNotABooleanIsFalse() {
+        assertFalse(decodeClaudeList(bgItem(""))!!.entries.single().background)
+        assertFalse(decodeClaudeList(bgItem(""","bg":"yes""""))!!.entries.single().background)
+        assertFalse(decodeClaudeList(bgItem(""","bg":1"""))!!.entries.single().background)
+    }
+
+    @Test fun cachedRowsAreNeverBackground() {
+        val row = ClaudeEntry("s:1", ClaudeKind.SESSION, "1", "t", "/d", 100, running = true, background = true)
+        assertFalse(listOf(row).asCached().single().background)
+    }
+
+    private fun termDoc(vararg items: String) = decodeClaudeList("""{"v":1,"agents":true,"items":[${items.joinToString(",")}]}""")!!
+    private fun termItem(key: String, running: Boolean, wait: Boolean, bg: Boolean, term: Boolean?) =
+        """{"key":"$key","kind":"session","id":"1","title":"t","dir":"/d","last":1700000000,"running":$running,""" +
+            """"wait":$wait,"bg":$bg,"idle":false""" + (if (term == null) "" else ""","term":$term""") + "}"
+
+    @Test fun termIsDecodedAndMissingOrBadMeansNot() {
+        val d = termDoc(termItem("s:a", true, false, false, true), termItem("s:b", true, false, false, null),
+            """{"key":"s:c","kind":"session","term":"yes"}""", termItem("s:d", true, false, true, false))
+        assertEquals(listOf(true, false, false, false), d.entries.map { it.terminal })
+    }
+
+    @Test fun cachedListsNeverClaimTerm() {
+        assertFalse(termDoc(termItem("s:a", true, false, false, true)).entries.asCached().single().terminal)
+    }
 }

@@ -129,4 +129,57 @@ class GlennTest {
         assertEquals("run", claudeTileValue(listOf(working, idle), fresh = true, problem = null, agentsKnown = true))
         assertEquals("idle", claudeTileValue(listOf(working, idle), fresh = false, problem = null, agentsKnown = true))
     }
+
+    // Review Focus 4: RootD 0.7.0 with the 0.6.0 script (no status file read) hands over every row of its list.
+    private val oldScriptList = """
+{"v":1,"agents":true,"items":[{"key":"s:00000001-aaaa-0000-0000-000000000001","kind":"session","id":"00000001-aaaa-0000-0000-000000000001","title":"Alpha fallback","dir":"@H/alpha","last":1700000000,"running":false,"wait":false,"bg":false,"idle":false,"term":false,"alias":"Title From App"},{"key":"s:00000002-aaaa-0000-0000-000000000002","kind":"session","id":"00000002-aaaa-0000-0000-000000000002","title":"Say \"hi\" \\ back $(touch pwned) `id` 🦊 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","dir":"@H","last":0,"running":false,"wait":false,"bg":false,"idle":false,"term":false},{"key":"s:0000000b-aaaa-0000-0000-00000000000b","kind":"session","id":"0000000b-aaaa-0000-0000-00000000000b","title":"a|b","dir":"@H/alpha","last":1700000600,"running":true,"wait":true,"bg":false,"idle":false,"term":true},{"key":"s:00000008-aaaa-0000-0000-000000000008","kind":"session","id":"00000008-aaaa-0000-0000-000000000008","title":"Beta","dir":"@H/beta","last":1700000500,"running":false,"wait":false,"bg":false,"idle":false,"term":false},{"key":"s:1000000c-bbbb-0000-0000-00000000001c","kind":"session","id":"1000000c-bbbb-0000-0000-00000000001c","title":"Own Title C","dir":"@H/alpha","last":1700000600,"running":false,"wait":false,"bg":false,"idle":false,"term":false},{"key":"s:1000000d-bbbb-0000-0000-00000000001d","kind":"session","id":"1000000d-bbbb-0000-0000-00000000001d","title":"Live D","dir":"@H/alpha","last":1700000600,"running":true,"wait":false,"bg":true,"idle":false,"term":false,"alias":"Own Title D"},{"key":"s:00000003-aaaa-0000-0000-000000000003","kind":"session","id":"00000003-aaaa-0000-0000-000000000003","title":"Comma, name","dir":"@H/named","last":1700000300,"running":true,"wait":true,"bg":true,"idle":false,"term":false,"alias":"Live Name"},{"key":"p:@H/proj","kind":"project","id":"00000004-aaaa-0000-0000-000000000004","title":"proj","dir":"@H/proj","last":1700000200,"running":true,"wait":false,"bg":false,"idle":true,"term":true},{"key":"p:@H/empty","kind":"project","id":"","title":"empty","dir":"@H/empty","last":0,"running":false,"wait":false,"bg":false,"idle":false,"term":false}]}
+""".trim()
+
+    @Test fun oldScriptListHandsOver() {
+        val doc = decodeClaudeList(oldScriptList.replace("@H", H))!!
+        assertEquals(9, doc.entries.size)
+        for (entry in doc.entries.filter { it.id.isNotEmpty() }) {
+            val handOver = glennRowHandOver(entry, H)
+            assertTrue(entry.key, handOver is GlennHandOver.Open)
+            assertEquals(entry.key, entry.id, (handOver as GlennHandOver.Open).sessionId)
+        }
+        // the never-saved session and the one open in a Termux terminal open like any other
+        val unsaved = doc.entries.single { it.id == "00000002-aaaa-0000-0000-000000000002" }
+        assertEquals(0L, unsaved.lastUsed)
+        assertTrue(glennRowHandOver(unsaved, H) is GlennHandOver.Open)
+        val terminal = doc.entries.single { it.id == "0000000b-aaaa-0000-0000-00000000000b" }
+        assertTrue(terminal.terminal)
+        assertTrue(glennRowHandOver(terminal, H) is GlennHandOver.Open)
+        val empty = doc.entries.single { it.key == "p:$H/empty" }
+        assertEquals(GlennHandOver.New("$H/empty", "empty", false), glennRowHandOver(empty, H))
+        assertTrue(doc.entries.none { glennRowHandOver(it, H) is GlennHandOver.Refused })
+    }
+
+    // The name check of `[+ new project]` (moved from ClaudeFormTest with the create path): the script's slug rule.
+    @Test fun slugFollowsTheScript() {
+        assertEquals("test-x-y", claudeSlug("Test \"x\" | y"))
+        assertEquals("my-project", claudeSlug("  My  Project! "))
+        assertEquals("aerger-ueber-oel-strasse", claudeSlug("Ärger über Öl Straße"))
+        assertEquals("a-b", claudeSlug("a,b"))
+        assertEquals("caf", claudeSlug("café"))
+        assertEquals("", claudeSlug(""))
+        assertEquals("", claudeSlug("///"))
+        assertEquals("", claudeSlug(".."))
+        assertEquals("", claudeSlug("|,| \t"))
+        assertEquals("", claudeSlug("é😀"))
+    }
+
+    @Test fun aNameIsValidOnlyWithLettersOrDigitsTheScriptKeeps() {
+        assertEquals("name needs letters or digits", claudeNameProblem(""))
+        assertEquals("name needs letters or digits", claudeNameProblem("///"))
+        assertEquals("name needs letters or digits", claudeNameProblem(".."))
+        assertEquals("name needs letters or digits", claudeNameProblem("   "))
+        assertEquals("name needs letters or digits", claudeNameProblem("é"))
+        assertEquals("name needs letters or digits", claudeNameProblem("!!!"))
+        assertNull(claudeNameProblem("Test \"x\" | y"))
+        assertNull(claudeNameProblem("7"))
+        assertNull(claudeNameProblem("ß"))
+        assertFalse(claudeNameValid(""))
+        assertTrue(claudeNameValid("7"))
+    }
 }

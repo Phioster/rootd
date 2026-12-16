@@ -8,9 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClaudeGateTest {
-    private fun e(key: String, running: Boolean = false, last: Long = 5) =
-        ClaudeEntry(key, ClaudeKind.SESSION, key, key, "/h", last, running)
-
     // refresh throttle
     @Test fun firstRefreshRuns() =
         assertEquals(RefreshDecision.RUN, claudeRefreshDecision(nowMs = 1_000, lastRunMs = null, force = false, inFlight = false))
@@ -29,17 +26,6 @@ class ClaudeGateTest {
 
     @Test fun forcedRefreshWhileOneRunsIsQueued() =
         assertEquals(RefreshDecision.QUEUE, claudeRefreshDecision(nowMs = 1, lastRunMs = 0, force = true, inFlight = true))
-
-    // start guard
-    @Test fun startsAnIdleKey() = assertTrue(mayStartClaude("s:a", emptySet(), e("s:a")))
-
-    @Test fun startsAKeyWithoutFreshEntry() = assertTrue(mayStartClaude("s:a", emptySet(), null))
-
-    @Test fun ignoresAKeyAlreadyStarting() = assertFalse(mayStartClaude("s:a", setOf("s:a"), e("s:a")))
-
-    @Test fun otherStartingKeysDoNotBlock() = assertTrue(mayStartClaude("s:a", setOf("s:b"), e("s:a")))
-
-    @Test fun ignoresAKeyTheFreshListSaysIsRunning() = assertFalse(mayStartClaude("s:a", emptySet(), e("s:a", running = true)))
 
     // result table
     @Test fun completeDeliversOnceToTheRegisteredCallback() {

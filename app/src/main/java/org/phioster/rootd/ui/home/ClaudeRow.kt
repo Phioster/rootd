@@ -26,8 +26,7 @@ import org.phioster.rootd.ui.theme.Term
 /**
  * `>` title … tag. Tap and long press come from one detector, so a long press never also fires the tap on
  * release, and a press that moves past the touch slop (sideways too) is neither; the callbacks are read at the moment they fire, so a row that moved under the finger (a refresh,
- * a pin) acts on its own entry. With [showActions] the tag gives way to `[terminal]`, `[stop]` (only with
- * [canStop]) and `[pin]`/`[unpin]`.
+ * a pin) acts on its own entry. With [showActions] the tag gives way to `[pin]`/`[unpin]` (7.19: nothing else).
  */
 @Composable
 internal fun ClaudeRow(
@@ -35,11 +34,8 @@ internal fun ClaudeRow(
     tag: String,
     pinned: Boolean,
     showActions: Boolean,
-    canStop: Boolean,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
-    onTerminal: () -> Unit,
-    onStop: () -> Unit,
     onPin: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -94,11 +90,9 @@ internal fun ClaudeRow(
             modifier = Modifier.weight(1f),
         )
         if (showActions) {
-            // 8 dp before the first button and between the buttons, as in the app's other button rows; the
-            // buttons keep their full width and the 48 dp height, the title takes what is left (one line, …).
+            // 8 dp before the button, as in the app's other button rows; the button keeps its full width and the
+            // 48 dp height, the title takes what is left (one line, …).
             Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TerminalButton("terminal", onTerminal, Modifier.heightIn(min = ClaudeRowHeight))
-                if (canStop) TerminalButton("stop", onStop, Modifier.heightIn(min = ClaudeRowHeight))
                 TerminalButton(if (pinned) "unpin" else "pin", onPin, Modifier.heightIn(min = ClaudeRowHeight))
             }
         } else {

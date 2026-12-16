@@ -8,20 +8,8 @@ import org.junit.Test
 
 /** Task 5, fix round 1: form gone, settings line, noid, grant, long names, live titles and `wait`. */
 class ClaudeFixRound1Test {
-    private fun ack(ok: Boolean, error: String? = null) = ClaudeAck(ok, null, if (ok) "s:1" else null, error)
     private fun e(key: String, last: Long = 100, running: Boolean = false, waiting: Boolean = false) =
         ClaudeEntry(key, ClaudeKind.PROJECT, key, key, "/h/$key", last, running, waiting)
-
-    // 1. the form is gone when the answer comes: every outcome goes to the prompt panel
-    @Test fun withoutAFormEveryAnswerIsReported() {
-        assertEquals("project created", claudeNewFormlessMessage(ack(true), timedOut = false))
-        assertEquals("a folder with that name exists", claudeNewFormlessMessage(ack(false, "exists"), timedOut = false))
-        assertEquals("name needs letters or digits", claudeNewFormlessMessage(ack(false, "name"), timedOut = false))
-        assertEquals("started, but not listed yet", claudeNewFormlessMessage(ack(false, "noid"), timedOut = false))
-        assertEquals("still creating, check the list", claudeNewFormlessMessage(ack(false), timedOut = true))
-        assertEquals("project not created", claudeNewFormlessMessage(ack(false, "start"), timedOut = false))
-        assertEquals("project not created", claudeNewFormlessMessage(ack(false), timedOut = false))
-    }
 
     // 2. settings line
     @Test fun termuxLineIsReadyOnlyAfterAFreshList() {
@@ -30,12 +18,6 @@ class ClaudeFixRound1Test {
         assertEquals("termux permission missing", claudeTermuxLine(ClaudeProblem.PERMISSION, loading = false, fresh = false))
         assertEquals("termux did not answer", claudeTermuxLine(ClaudeProblem.NO_ANSWER, loading = false, fresh = true))
         assertEquals("checking…", claudeTermuxLine(problem = null, loading = true, fresh = false))
-    }
-
-    // 3. noid: back to the list with its message
-    @Test fun noidGoesBackToTheListWithItsMessage() {
-        assertEquals(ClaudeNewStep.BACK_TO_LIST, claudeNewStep(ack(false, "noid"), timedOut = false))
-        assertEquals("started, but not listed yet", claudeNewPromptMessage(ack(false, "noid"), timedOut = false))
     }
 
     // 4. [grant]
@@ -55,7 +37,6 @@ class ClaudeFixRound1Test {
         assertEquals("name needs letters or digits", claudeNameProblem("///"))
         assertEquals("name needs letters or digits", claudeNameProblem(""))
         assertFalse(claudeNameValid("a".repeat(101)))
-        assertEquals(ClaudeCreatePress.BAD_NAME, claudeCreatePress("a".repeat(101), creating = false))
     }
 
     // 8. waiting
@@ -76,7 +57,6 @@ class ClaudeFixRound1Test {
     @Test fun waitingTag() {
         assertEquals("waiting", claudeTag(e("a", running = true, waiting = true), listOf("a"), 200))
         assertEquals("running", claudeTag(e("a", running = true), emptyList(), 200))
-        assertEquals("starting", claudeRowTag(e("a", running = true, waiting = true), emptyList(), setOf("a"), 200))
     }
 
     @Test fun waitingFirstThenRunningThenPinnedThenTheRest() {
@@ -96,11 +76,6 @@ class ClaudeFixRound1Test {
         val entries = listOf(e("a", running = true, waiting = true), e("b", running = true), e("c", running = true))
         assertEquals("1 wait", claudeTileValue(entries, fresh = true, problem = null, agentsKnown = true))
         assertEquals("idle", claudeTileValue(entries, fresh = false, problem = null, agentsKnown = true))
-    }
-
-    @Test fun aTapOnAWaitingRowOnlyOpensTheApp() {
-        assertEquals(ClaudeTap.OPEN_ONLY, claudeRowTap(e("a", running = true, waiting = true), emptySet(), null))
-        assertEquals(ClaudeTap.OPEN_ONLY, claudeRowTap(e("a", waiting = true), emptySet(), null))
     }
 
     // 9. allow-external-apps

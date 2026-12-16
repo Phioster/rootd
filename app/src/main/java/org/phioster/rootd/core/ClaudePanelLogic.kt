@@ -1,43 +1,17 @@
 package org.phioster.rootd.core
 
-/** What a tap on a row of the claude panel does. */
+/** What a tap on a row of the claude panel does (7.19). */
 enum class ClaudeTap {
-    /** Start in the background, bring the Claude app to the front, close the panel. */
-    START_AND_OPEN,
-    /** Already running: only bring the Claude app to the front, close the panel. */
-    OPEN_ONLY,
-    /** Open in a Termux terminal ([claudeOpensTermux]): only bring Termux to the front, close the panel. */
-    OPEN_TERMUX,
-    /** Never saved: ask the repository anyway (it sends its hint); the panel stays open with the row's actions shown. */
-    STAY_WITH_MESSAGE,
-    /** A start or a stop of it is under way: nothing. */
-    IGNORE,
-    /** A row shows its long-press actions: the tap only puts its tag back. */
+    /** Hand the row over to Glenn Code ([glennRowHandOver]), whatever its state; the panel closes. */
+    HAND_OVER,
+    /** A row shows its long-press action: the tap only puts its tag back. */
     CLOSE_ACTIONS,
 }
 
-/** [actionsKey]: the row that shows `[terminal]` `[stop]` `[pin]` instead of its tag, if any. */
-fun claudeRowTap(entry: ClaudeEntry, starting: Set<String>, actionsKey: String?, stopping: Set<String> = emptySet()): ClaudeTap = when {
-    actionsKey != null -> ClaudeTap.CLOSE_ACTIONS
-    entry.key in starting || entry.key in stopping -> ClaudeTap.IGNORE
-    claudeOpensTermux(entry) -> ClaudeTap.OPEN_TERMUX
-    entry.running || entry.waiting -> ClaudeTap.OPEN_ONLY
-    !entry.canStartInBackground() -> ClaudeTap.STAY_WITH_MESSAGE
-    else -> ClaudeTap.START_AND_OPEN
-}
-
-/** The tag on the right of a row: `starting` / `stopping` while its start / stop is under way, else [claudeTag]. */
-fun claudeRowTag(
-    entry: ClaudeEntry,
-    pins: List<String>,
-    starting: Set<String>,
-    nowSeconds: Long,
-    stopping: Set<String> = emptySet(),
-): String = when (entry.key) {
-    in starting -> "starting"
-    in stopping -> "stopping"
-    else -> claudeTag(entry, pins, nowSeconds)
-}
+/** [actionsKey]: the row that shows `[pin]`/`[unpin]` instead of its tag, if any. */
+@Suppress("UNUSED_PARAMETER") // every row hands over alike; the entry stays in the signature for the call site
+fun claudeRowTap(entry: ClaudeEntry, actionsKey: String?): ClaudeTap =
+    if (actionsKey != null) ClaudeTap.CLOSE_ACTIONS else ClaudeTap.HAND_OVER
 
 /** The rows of the panel's short (LIST) mode. */
 fun claudeShortList(entries: List<ClaudeEntry>, pins: List<String>): List<ClaudeEntry> =
@@ -118,61 +92,6 @@ fun claudeNameProblem(name: String): String? {
 
 /** A name the script accepts (its folder name is not empty) and that is not too long. */
 fun claudeNameValid(name: String): Boolean = claudeNameProblem(name) == null
-
-/** What `[create]` does. */
-enum class ClaudeCreatePress {
-    /** A create is under way: a second tap does nothing. */
-    IGNORE,
-    /** No letters or digits, or too long ([claudeNameProblem]): only the name field is marked, no Termux call. */
-    BAD_NAME,
-    /** Ask the script. */
-    RUN,
-}
-
-fun claudeCreatePress(name: String, creating: Boolean): ClaudeCreatePress = when {
-    creating -> ClaudeCreatePress.IGNORE
-    !claudeNameValid(name) -> ClaudeCreatePress.BAD_NAME
-    else -> ClaudeCreatePress.RUN
-}
-
-/** What the new-project form does with the script's answer. */
-enum class ClaudeNewStep {
-    /** Created: open the Claude app, close the panel. */
-    OPEN_AND_CLOSE,
-    /** `a folder with that name exists` under the name field; the form stays. */
-    EXISTS,
-    /** The name field marked, `name needs letters or digits`; the form stays. */
-    BAD_NAME,
-    /**
-     * No answer in time (it may still be creating), or started but its id unknown (`noid`: folder and session
-     * exist, a retry could only say `exists`): back to the list, which is asked again; the panel stays.
-     */
-    BACK_TO_LIST,
-    /** Any other failure: the form stays with its text; the message goes to the prompt panel. */
-    STAY,
-}
-
-fun claudeNewStep(ack: ClaudeAck, timedOut: Boolean): ClaudeNewStep = when {
-    timedOut -> ClaudeNewStep.BACK_TO_LIST
-    ack.ok -> ClaudeNewStep.OPEN_AND_CLOSE
-    ack.error == "noid" -> ClaudeNewStep.BACK_TO_LIST
-    ack.error == "exists" -> ClaudeNewStep.EXISTS
-    ack.error == "name" -> ClaudeNewStep.BAD_NAME
-    else -> ClaudeNewStep.STAY
-}
-
-/** The prompt panel's text for a new-project answer: none for what the form shows itself (or for success). */
-fun claudeNewPromptMessage(ack: ClaudeAck, timedOut: Boolean): String? = when (claudeNewStep(ack, timedOut)) {
-    ClaudeNewStep.OPEN_AND_CLOSE, ClaudeNewStep.EXISTS, ClaudeNewStep.BAD_NAME -> null
-    ClaudeNewStep.BACK_TO_LIST, ClaudeNewStep.STAY -> claudeNewMessage(ack, timedOut)
-}
-
-/**
- * The prompt panel's text for a new-project answer that came when no form was waiting for it any more (Back,
- * Home, a stop during `creating…`): every outcome, success included (the Claude app is not opened then).
- */
-fun claudeNewFormlessMessage(ack: ClaudeAck, timedOut: Boolean): String =
-    claudeNewMessage(ack, timedOut) ?: "project created"
 
 /** What a tap on `[grant]` does first. */
 enum class ClaudeGrant {

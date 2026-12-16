@@ -750,3 +750,21 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] 0.5.0 unverändert: Startseiten-Gesten bei geschlossener Tastatur: langer Druck auf eine freie Stelle öffnet das Menü, Doppeltipp auf eine freie Stelle sperrt; Wischen zwischen den Seiten und zur Nachrichtenseite wie bisher.
 - [ ] 0.5.0 unverändert: Widget hinzufügen (Menü → `+ widget`, auch eines mit Einrichtung) setzt es wie bisher auf die Startseite.
 - [ ] 0.5.0 unverändert: sicherer Start mit Widgets auf dem Startbildschirm (oben `widgets paused after a crash`) → `[load widgets]` lädt sie alle wieder.
+
+## 0.7.0
+
+### Übergabe an Glenn Code
+
+- [ ] Vorbereitung in dieser Reihenfolge: zuerst RootD 0.7.0 installieren, danach in Termux `bash ~/rootd/termux/install.sh` ausführen (nie umgekehrt). Alle folgenden Prüfungen mit Glenn Code 0.2.0 installiert, außer wo anders gesagt.
+- [ ] Tipp auf eine laufende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
+- [ ] Tipp auf eine wartende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
+- [ ] Tipp auf eine gespeicherte (nicht laufende) Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
+- [ ] Tipp auf eine Sitzung, die in einem Termux-Fenster offen ist → Glenn Code (nicht Termux) öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
+- [ ] Tipp auf einen Projektordner ohne Sitzung → Glenn Codes „Neue Sitzung“-Box mit diesem Ordner; gestartet wird erst dort nach Bestätigung, die Liste ist zu.
+- [ ] `[+ new project]` → nur noch das Feld `name` und `[create]` `[cancel]` (kein `what is it about`).
+- [ ] `!!!` eintragen, `[create]` → das Feld wird rot, darunter `name needs letters or digits`; Glenn Code öffnet sich nicht.
+- [ ] Ein guter Name (etwa `Mein Projekt`), `[create]` → Glenn Codes „Neue Sitzung“-Box mit `~/<name>` (hier `~/mein-projekt`); die Liste ist zu.
+- [ ] Langer Druck auf eine Zeile → nur `[pin]` (bzw. `[unpin]`), kein `[terminal]`, kein `[stop]`.
+- [ ] Glenn Code deinstalliert → Tipp auf eine Zeile → unten rot `glenn code not found`, die Liste ist zu; weder die Claude-App noch Termux öffnet sich.
+- [ ] Glenn Code deinstalliert → `[+ new project]` mit gutem Namen → ebenso `glenn code not found`, keine andere App öffnet sich.
+- [ ] (Falls zur Hand) Glenn Code 0.1.x installiert → Tipp auf eine Zeile → unten rot `glenn code too old`, keine andere App öffnet sich.

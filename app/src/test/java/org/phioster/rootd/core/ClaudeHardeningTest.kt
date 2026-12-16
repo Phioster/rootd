@@ -65,16 +65,6 @@ class ClaudeHardeningTest {
         )
     }
 
-    @Test fun startAndNewSayWhatIsMissing() {
-        val claude = ClaudeAck(false, null, null, "claude missing")
-        val jq = ClaudeAck(false, null, null, "jq missing")
-        assertEquals("claude, jq or flock missing in termux", claudeStartMessage(claude))
-        assertEquals("claude, jq or flock missing in termux", claudeStartMessage(jq))
-        assertEquals("claude, jq or flock missing in termux", claudeNewMessage(claude))
-        assertEquals(ClaudeNewStep.STAY, claudeNewStep(jq, timedOut = false))
-        assertEquals("claude, jq or flock missing in termux", claudeNewPromptMessage(jq, timedOut = false))
-    }
-
     // 7. up to three undelivered messages, each consumed once
     @Test fun notesKeepTheNewestThree() {
         var notes = emptyList<ClaudeNote>()
