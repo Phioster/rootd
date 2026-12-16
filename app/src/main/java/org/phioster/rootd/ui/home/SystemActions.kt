@@ -17,6 +17,7 @@ import org.phioster.rootd.core.GLENN_EXTRA_TITLE
 import org.phioster.rootd.core.GLENN_PACKAGE
 import org.phioster.rootd.core.GlennHandOver
 import org.phioster.rootd.core.GlennLaunch
+import org.phioster.rootd.core.GlennLookup
 import org.phioster.rootd.core.glennLaunchLine
 import org.phioster.rootd.core.glennLaunchResult
 
@@ -64,11 +65,19 @@ internal fun handOverToGlenn(context: Context, handOver: GlennHandOver): String?
     }
     intent.setPackage(GLENN_PACKAGE).addCategory(Intent.CATEGORY_DEFAULT).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     var failure: Throwable? = null
-    val installed = runCatching { context.packageManager.getPackageInfo(GLENN_PACKAGE, 0) }
-        .onFailure { if (it !is PackageManager.NameNotFoundException) failure = it }
-        .isSuccess
+    val lookup = runCatching { context.packageManager.getPackageInfo(GLENN_PACKAGE, 0) }.fold(
+        onSuccess = { GlennLookup.FOUND },
+        onFailure = {
+            if (it is PackageManager.NameNotFoundException) {
+                GlennLookup.MISSING
+            } else {
+                failure = it
+                GlennLookup.FAILED
+            }
+        },
+    )
     val result = glennLaunchResult(
-        installed = installed,
+        lookup = lookup,
         resolves = {
             runCatching { context.packageManager.resolveActivity(intent, 0) != null }
                 .onFailure { failure = it }

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Task 5, fix round 1: form gone, settings line, noid, grant, long names, live titles and `wait`. */
+/** What remains of the Claude fix round 1 (745239a) after 0.7.0: settings line, grant, long names, `wait`, the tile, the allow-external-apps line. */
 class ClaudeFixRound1Test {
     private fun e(key: String, last: Long = 100, running: Boolean = false, waiting: Boolean = false) =
         ClaudeEntry(key, ClaudeKind.PROJECT, key, key, "/h/$key", last, running, waiting)

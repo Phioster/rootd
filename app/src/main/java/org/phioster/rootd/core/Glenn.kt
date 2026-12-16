@@ -38,12 +38,12 @@ private val GLENN_SPACES = Regex("\\s+")
 fun isGlennSessionId(id: String): Boolean = GLENN_UUID.matches(id)
 
 /**
- * One line: control characters become spaces, runs of whitespace one space, trimmed, at most [GLENN_TITLE_MAX]
- * code points (never a broken surrogate pair); null when nothing is left.
+ * One line: control characters, the line and paragraph separators (U+2028, U+2029), format characters (bidi
+ * overrides, zero-width ones) and unpaired surrogates become spaces, runs of whitespace one space, trimmed, at most
+ * [GLENN_TITLE_MAX] code points (never a broken surrogate pair); null when nothing is left.
  */
 fun glennTitle(text: String): String? {
-    val line = text.map { if (it.isISOControl()) ' ' else it }.joinToString("")
-        .replace(GLENN_SPACES, " ").trim()
+    val line = glennOneLine(text).replace(GLENN_SPACES, " ").trim()
     val cut = if (line.codePointCount(0, line.length) > GLENN_TITLE_MAX) {
         line.substring(0, line.offsetByCodePoints(0, GLENN_TITLE_MAX)).trimEnd()
     } else {
@@ -52,16 +52,35 @@ fun glennTitle(text: String): String? {
     return cut.ifEmpty { null }
 }
 
+private fun glennOneLine(text: String): String {
+    val out = StringBuilder(text.length)
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        if (Character.isHighSurrogate(c) && i + 1 < text.length && Character.isLowSurrogate(text[i + 1])) {
+            val cp = Character.toCodePoint(c, text[i + 1])
+            if (Character.getType(cp) == Character.FORMAT.toInt()) out.append(' ') else out.append(c).append(text[i + 1])
+            i += 2
+            continue
+        }
+        val blank = c.isISOControl() || c == '\u2028' || c == '\u2029' || Character.isSurrogate(c) ||
+            Character.getType(c) == Character.FORMAT.toInt()
+        out.append(if (blank) ' ' else c)
+        i++
+    }
+    return out.toString()
+}
+
 /**
- * [dir] without a trailing `/` when it is absolute, has no `.` or `..` segment and no control character, and is
- * [home] itself or below it; else null.
+ * [dir] without a trailing `/` when it is absolute, has no `.`, `..` or empty segment (`//`) and no control
+ * character, and is [home] itself or below it; else null.
  */
 fun glennCwd(dir: String, home: String): String? {
     val d = dir.trimEnd('/')
     val h = home.trimEnd('/')
     if (!d.startsWith("/") || h.isEmpty()) return null
     if (d.any { it.isISOControl() }) return null
-    if (d.split('/').any { it == "." || it == ".." }) return null
+    if (d.split('/').drop(1).any { it.isEmpty() || it == "." || it == ".." }) return null
     return d.takeIf { it == h || it.startsWith("$h/") }
 }
 
@@ -110,6 +129,16 @@ fun glennLaunchResult(installed: Boolean, resolves: () -> Boolean, start: () -> 
     !start() -> GlennLaunch.FAILED
     else -> GlennLaunch.SENT
 }
+
+/** The package lookup: found, not installed (`NameNotFoundException`), or failed for another reason. */
+enum class GlennLookup { FOUND, MISSING, FAILED }
+
+/**
+ * As above from the lookup: a lookup that failed for another reason than a missing package is [GlennLaunch.FAILED]
+ * (`glenn code did not open`, not `not found`), and nothing else is asked.
+ */
+fun glennLaunchResult(lookup: GlennLookup, resolves: () -> Boolean, start: () -> Boolean): GlennLaunch =
+    if (lookup == GlennLookup.FAILED) GlennLaunch.FAILED else glennLaunchResult(lookup == GlennLookup.FOUND, resolves, start)
 
 /** The prompt panel's line for [result]; none when it was sent. */
 fun glennLaunchLine(result: GlennLaunch): String? = when (result) {

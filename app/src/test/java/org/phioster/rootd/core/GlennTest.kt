@@ -41,6 +41,17 @@ class GlennTest {
         assertEquals("Say \"hi\" | $fox", glennTitle("Say \"hi\" | $fox"))
     }
 
+    @Test fun titlesLoseSeparatorsFormatCharactersAndLoneSurrogates() {
+        assertEquals("a b c", glennTitle("a\u2028b\u2029c"))
+        assertEquals("evil txt", glennTitle("evil\u202Etxt"))
+        assertEquals("a b", glennTitle("a\u200Bb\u2066"))
+        assertEquals("a b", glennTitle("a\uD83Db"))
+        assertEquals("a", glennTitle("a\uDC00"))
+        assertEquals("a", glennTitle("a\uDB40\uDC01"))
+        assertNull(glennTitle("\u202E\u2028"))
+        assertEquals("a 🦊", glennTitle("a 🦊"))
+    }
+
     @Test fun cwdMustBeTheHomeOrBelow() {
         assertEquals("$H/a", glennCwd("$H/a/", H))
         assertEquals(H, glennCwd(H, H))
@@ -50,6 +61,12 @@ class GlennTest {
         assertNull(glennCwd("/sdcard/x", H))
         assertNull(glennCwd("${H}x", H))
         assertNull(glennCwd("$H/a\u0007", H))
+        assertNull(glennCwd("$H//a", H))
+        assertNull(glennCwd("$H/a//b", H))
+        assertNull(glennCwd("", H))
+        assertNull(glennCwd("~/x", H))
+        assertEquals("$H/a", glennCwd("$H/a", "$H/"))
+        assertEquals(H, glennCwd("$H/", "$H/"))
     }
 
     @Test fun everyRowWithAnIdOpensItsSession() {
@@ -63,6 +80,14 @@ class GlennTest {
         assertEquals(GlennHandOver.Open(ID, null, "Alpha"), glennRowHandOver(row(dir = "/sdcard/x"), H))
         assertEquals(GlennHandOver.Refused("session not found"), glennRowHandOver(row(id = "0000000b"), H))
         assertEquals(open, glennRowHandOver(row(kind = ClaudeKind.PROJECT), H))
+        assertEquals(GlennHandOver.Refused("session not found"), glennRowHandOver(row(id = ""), H))
+        assertEquals(GlennHandOver.Refused("session not found"), glennRowHandOver(row(id = "  "), H))
+        assertEquals(
+            GlennHandOver.Refused("session not found"),
+            glennRowHandOver(row(id = "0000000b", kind = ClaudeKind.PROJECT), H),
+        )
+        assertEquals(GlennHandOver.Open(ID, "$H/alpha", null), glennRowHandOver(row(title = " \t "), H))
+        assertEquals(open, glennRowHandOver(row(), "$H/"))
     }
 
     @Test fun aProjectWithoutASessionStartsANewOneBelowTheHome() {
@@ -78,6 +103,16 @@ class GlennTest {
             GlennHandOver.Refused("folder not in termux home"),
             glennRowHandOver(row(id = "", dir = "/sdcard/x", title = "", kind = ClaudeKind.PROJECT), H),
         )
+        // a home given with a trailing slash
+        assertEquals(
+            GlennHandOver.New("$H/empty", "empty", false),
+            glennRowHandOver(row(id = "", dir = "$H/empty", title = "", kind = ClaudeKind.PROJECT), "$H/"),
+        )
+        assertEquals(
+            GlennHandOver.Refused("folder not in termux home"),
+            glennRowHandOver(row(id = "", dir = "$H/", title = "", kind = ClaudeKind.PROJECT), "$H/"),
+        )
+        assertEquals(GlennHandOver.New("$H/foo", "Foo", true), glennNewProject("Foo", "$H/"))
     }
 
     @Test fun aNewProjectIsCheckedAndCreatedByGlenn() {
@@ -121,6 +156,20 @@ class GlennTest {
 
         reset()
         assertEquals(GlennLaunch.SENT, glennLaunchResult(true, { resolved++; true }, { started++; true }))
+        assertEquals(1, started)
+    }
+
+    @Test fun aLookupThatFailsOtherwiseDidNotOpen() {
+        var resolved = 0
+        var started = 0
+        assertEquals(GlennLaunch.FAILED, glennLaunchResult(GlennLookup.FAILED, { resolved++; true }, { started++; true }))
+        assertEquals(0, resolved); assertEquals(0, started)
+        assertEquals("glenn code did not open", glennLaunchLine(glennLaunchResult(GlennLookup.FAILED, { true }, { true })))
+        assertEquals(GlennLaunch.NOT_INSTALLED, glennLaunchResult(GlennLookup.MISSING, { resolved++; true }, { started++; true }))
+        assertEquals(0, resolved); assertEquals(0, started)
+        assertEquals(GlennLaunch.TOO_OLD, glennLaunchResult(GlennLookup.FOUND, { false }, { started++; true }))
+        assertEquals(0, started)
+        assertEquals(GlennLaunch.SENT, glennLaunchResult(GlennLookup.FOUND, { true }, { started++; true }))
         assertEquals(1, started)
     }
 

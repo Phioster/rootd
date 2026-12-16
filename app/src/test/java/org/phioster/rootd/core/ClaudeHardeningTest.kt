@@ -65,13 +65,7 @@ class ClaudeHardeningTest {
         )
     }
 
-    // 7. up to three undelivered messages, each consumed once
-    @Test fun notesKeepTheNewestThree() {
-        var notes = emptyList<ClaudeNote>()
-        for (i in 1L..4L) notes = notes.plusNote(ClaudeNote(i, "m$i"))
-        assertEquals(listOf("m2", "m3", "m4"), notes.map { it.text })
-    }
-
+    // 7. an undelivered message is consumed once
     @Test fun aNoteIsConsumedOnceByItsId() {
         val notes = listOf(ClaudeNote(1, "same"), ClaudeNote(2, "same"))
         val once = notes.minusNote(1)

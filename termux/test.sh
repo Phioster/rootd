@@ -132,7 +132,7 @@ check "map name beats the transcript title" "$L" --arg id "$ID1" '.items[] | sel
 check "blank map name: the transcript title" "$L" --arg id "$IDN" '.items[] | select(.id == $id) | .title == "Own Title C" and (has("alias") | not)'
 check "blank map name, running: the live name, alias the transcript title" "$L" --arg id "$IDR" '.items[] | select(.id == $id) | .title == "Live D" and .alias == "Own Title D"'
 check "hostile title byte-identical" "$L" --arg id "$ID2" --arg t "$HOSTILE" '.items[] | select(.id == $id) | .title == $t'
-[ -e "$HOME/pwned" ] || [ -e pwned ] && bad "no command substitution" || ok "no command substitution"
+if [ -e "$HOME/pwned" ] || [ -e pwned ]; then bad "no command substitution"; else ok "no command substitution"; fi
 check "active session: map name beats the live name" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .title == "Comma, name"'
 check "active session with empty agents name keeps its title" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .title == "a|b"'
 check "blocked background session waits (state)" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .wait == true and .running == true'
@@ -158,7 +158,8 @@ check "bg: inactive session is not" "$L" --arg id "$ID1" '.items[] | select(.id 
 check "bg: project with an interactive session is not" "$L" --arg d "$HOME/proj" '.items[] | select(.key == "p:"+$d) | .bg == false'
 check "bg: inactive project is not" "$L" --arg d "$HOME/empty" '.items[] | select(.key == "p:"+$d) | .bg == false'
 # term (owner decision 2026-12-16): an active entry of the item is open in a Termux terminal (kind interactive);
-# RootD then brings Termux forward instead of attaching (`term` could only refuse it)
+# RootD 0.6.0 then brings Termux forward instead of attaching (`term` could only refuse it); 0.7.0 hands every row
+# over to Glenn Code and reads `term` no more
 check "term: interactive session waiting in its terminal" "$L" --arg id "$IDB" '.items[] | select(.id == $id) | .term == true and .wait == true'
 check "term: background session is not" "$L" --arg id "$ID3" '.items[] | select(.id == $id) | .term == false'
 check "term: inactive session is not" "$L" --arg id "$ID1" '.items[] | select(.id == $id) | .term == false'
@@ -255,7 +256,7 @@ check "titles: blank file title, map name kept" "$GL" "$(it "$ID8")"'.title == "
 check "titles: hostile file-only title on one line" "$GL" "$(it "$F1")"'.title == "Say \"hi\" | pipe 🦊 Tab Next" and .kind == "session" and .dir == env.HOME+"/glenn-secret"'
 check "titles: 5000 characters cut to 200" "$GL" "$(it "$F2")"'(.title | length) == 200'
 check "titles: \$(touch pwned) stays text" "$GL" "$(it "$F3")"'.title == "$(touch pwned)" and .wait'
-[ -e "$HOME/pwned" ] || [ -e pwned ] && bad "titles: no command substitution" || ok "titles: no command substitution"
+if [ -e "$HOME/pwned" ] || [ -e pwned ]; then bad "titles: no command substitution"; else ok "titles: no command substitution"; fi
 # last: max(transcript mtime, the file's last / 1000); a bad last counts as nothing
 check "last: ms from the file" "$GL" "$(it "$ID1")"'.last == 1700000900'
 check 'last: "x" gives the transcript mtime' "$GL" "$(it "$ID8")"'.last == 1700000500'
@@ -287,6 +288,14 @@ check "600 entries: exactly the first 500 as rows" "$GL" '[.items[] | select(.id
 check "600 entries: the 501st absent" "$GL" '[.items[] | select(.id == "d0000501-0000-4000-8000-000000000000")] | length == 0'
 gfile "$LIVE" "$(jq -c 'map(.state = "done")' <<<"$G6")"; GL=$(glist)
 check "600 done entries: no rows, the short list stays short" "$GL" '([.items[] | select(.id | startswith("d0"))] | length == 0) and (.items | length) == 9'
+
+# ids in the file are compared in lower case; a title cut to 200 at a space loses that space
+U8=$(printf '%s' "$ID8" | tr a-f A-F); X199=$(printf 'x%.0s' $(seq 199))
+GU=$(jq -cn --arg u "$U8" --arg f1 "$F1" --arg t "$X199 yyy" '[{id:$u,state:"waiting"},{id:$f1,title:$t,state:"working"}]')
+gfile "$LIVE" "$GU"; GL=$(glist)
+check "upper-case id: the map row waits" "$GL" "$(it "$ID8")"'.wait and .running'
+check "upper-case id: no row of its own" "$GL" --arg u "$U8" '[.items[] | select(.id == $u or .id == ($u | ascii_downcase))] | length == 1'
+check "title cut to 200 at a space: no trailing space" "$GL" --arg x "$X199" "$(it "$F1")"'.title == $x'
 
 GP=0; for w in "File One" "File Title" 'Say "hi"' "Proj Idle" "Proj Wait" "Proj Four" "Glenn Done" "Gone " "Empty Work" \
   "Glenn Good" glenn-secret glenn-good rel/dir "$E1" "$F1" "$F8" "$B3"; do grep -qF -- "$w" "$T/stderr" && { GP=1; bad "privacy: $w in stderr"; }; done
@@ -511,7 +520,8 @@ touch -d @1700000000 "$(lockfile "$ID1")"   # its start above is over 30 s ago
 yes_ "term on saved session resumes" grep -qx -- "--resume $ID1" "$HOME/stub.log"
 S=$(run start "s:$ID1"); check "start right after term (not listed yet): starting, no second process" "$S" '. == {"ok":true,"state":"starting"}'
 # Interactive, open in another Termux terminal: the precise refusal stays (`running`); with a fresh list RootD never
-# asks (it brings Termux forward), so the line only tells a stale caller where the session is.
+# asks (app 0.6.0 brings Termux forward; 0.7.0 never calls `term`), so the line only tells a stale caller where the
+# session is.
 : > "$HOME/stub.log"; O=$("$SCRIPT" term "s:$IDB" 2>>"$T/stderr"); rc=$?
 [ $rc = 1 ] && [ "$O" = "rootd-claude: this session is open in another termux terminal: swipe in from the left edge to switch" ] \
   && ok "term on an interactive session: one plain line, exit 1" || bad "term on an interactive session: plain line" "rc=$rc $O"
@@ -611,7 +621,7 @@ S=$(run stop "x:1"); check "stop bad key: usage" "$S" '. == {"ok":false,"error":
 S=$(run stop); check "stop without key: usage" "$S" '. == {"ok":false,"error":"usage"}'
 S=$(run stop "s:$ID3" extra); check "stop with two arguments: usage" "$S" '. == {"ok":false,"error":"usage"}'
 nostop "hostile and bad keys: no claude stop"
-[ -e "$HOME/pwned" ] || [ -e pwned ] && bad "stop: no command substitution" || ok "stop: no command substitution"
+if [ -e "$HOME/pwned" ] || [ -e pwned ]; then bad "stop: no command substitution"; else ok "stop: no command substitution"; fi
 
 # --- slug as claude makes it: every character but A-Z a-z 0-9 becomes '-' ---
 mkdir -p "$HOME/my_proj x"; P_ODD="$HOME/.claude/projects/$(slug "$HOME/my_proj x")"; mkdir -p "$P_ODD"
@@ -681,7 +691,7 @@ N=$(run new "-n" "x"); check 'new "-n": ok in folder n' "$N" --arg d "$HOME/n" '
 yes_ 'new "-n": name kept in the line' grep -qxF -- "-n|$NEWID|$HOME/n" "$HOME/.claude-sessions"
 N=$(run new '$(touch pwned)' "x"); check 'new "$(touch pwned)": ok' "$N" --arg d "$HOME/touch-pwned" '.ok == true and .dir == $d'
 yes_ 'new "$(touch pwned)": name verbatim' grep -qxF -- "\$(touch pwned)|$NEWID|$HOME/touch-pwned" "$HOME/.claude-sessions"
-[ -e "$HOME/pwned" ] || [ -e "$HOME/touch-pwned/pwned" ] && bad "new: no command substitution" || ok "new: no command substitution"
+if [ -e "$HOME/pwned" ] || [ -e "$HOME/touch-pwned/pwned" ]; then bad "new: no command substitution"; else ok "new: no command substitution"; fi
 
 : > "$HOME/stub.log"; N=$(run new "  Spaced Out "$'\t' ""); D="$HOME/spaced-out"
 check "new with blanks at the ends: ok" "$N" --arg d "$D" '.ok == true and .dir == $d'

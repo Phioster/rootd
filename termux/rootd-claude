@@ -57,9 +57,10 @@ agents() { local a; a=$(exec 9>&-; "$CLAUDE" agents --json "$@" 2>/dev/null </de
 # sessions as a normalized JSON array [{id,cwd,title,state,last}] and returns 0, or prints nothing and returns 1
 # (file missing, unreadable, over 2 MiB, not exactly one JSON object, sessions not an array, pid missing, not an
 # integer in 2..4194304, or kill -0 fails: the helper is not alive). One jq call reads the file once. Every field is
-# hostile text: an entry without a usable id drops alone; cwd only if absolute, <= 1000 characters, no control
-# character, else ""; title with control characters as spaces, whitespace runs as one space, trimmed, cut to 200
-# (only its first 2000 characters are looked at); state one of six, anything else "idle"; last ms -> s, else 0.
+# hostile text: an entry without a usable id drops alone (ids are compared in lower case); cwd only if absolute,
+# <= 1000 characters, no control character, else ""; title with control characters as spaces, whitespace runs as
+# one space, trimmed, cut to 200 and trimmed again (only its first 2000 characters are looked at); state one of
+# six, anything else "idle"; last ms -> s, else 0.
 # At most the first 500 entries. at, version, source and unknown fields are read by nobody.
 GLENN_STATUS="$HOME/.glenncode/status.json"
 GLENN_MAX=2097152
@@ -72,11 +73,11 @@ status_sessions() { local f=$GLENN_STATUS s out pid arr
     | (.pid | if type == "number" and . == floor and . > 1 and . < 4194305 then floor | tostring else "-" end),
       (.sessions[:500] | map(select(type == "object" and (.id | type) == "string"
           and (.id | test("\\A[0-9A-Fa-f][0-9A-Fa-f-]{0,63}\\z")))
-        | {id,
+        | {id: (.id | ascii_downcase),
            cwd: (.cwd | if type == "string" and startswith("/") and length <= 1000 and (explode | any(ctl) | not)
                   then . else "" end),
            title: (.title | if type == "string" then explode | .[:2000] | map(if ctl then 32 else . end) | implode
-                  | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ") | .[:200] else "" end),
+                  | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ") | .[:200] | rtrimstr(" ") else "" end),
            state: (.state | if IN("working", "waiting", "idle", "done", "stopped", "failed") then . else "idle" end),
            last: (.last | if type == "number" and . >= 0 and . < 1e15 then . / 1000 | floor else 0 end)})
         | tojson)' "$f" 2>/dev/null) || return 1

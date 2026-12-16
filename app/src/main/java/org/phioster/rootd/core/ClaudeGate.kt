@@ -74,15 +74,5 @@ fun termuxResultId(uri: String?, token: String): Int? {
 /** A message for the prompt panel, held until it was shown (0.7.0: nothing posts one any more; kept for the screen). */
 data class ClaudeNote(val id: Long, val text: String)
 
-/** Undelivered messages kept at most; the oldest goes first. */
-const val CLAUDE_NOTES_KEPT = 3
-
-/**
- * [note] queued behind the others, the oldest dropped beyond [CLAUDE_NOTES_KEPT]; a note with the same text as
- * the last one waiting is not queued again (three quick taps on one row give one message).
- */
-fun List<ClaudeNote>.plusNote(note: ClaudeNote): List<ClaudeNote> =
-    if (lastOrNull()?.text == note.text) this else (this + note).takeLast(CLAUDE_NOTES_KEPT)
-
 /** Without the note [id] (shown); a second call for the same id takes nothing else. */
 fun List<ClaudeNote>.minusNote(id: Long): List<ClaudeNote> = filterNot { it.id == id }

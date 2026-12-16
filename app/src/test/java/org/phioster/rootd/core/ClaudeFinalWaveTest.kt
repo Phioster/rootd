@@ -112,15 +112,6 @@ class ClaudeFinalWaveTest {
     }
 
     // --- small fixes ---
-    @Test fun identicalConsecutiveNotesAreKeptOnce() {
-        val one = listOf(ClaudeNote(1, "claude not started"))
-        assertEquals(one, one.plusNote(ClaudeNote(2, "claude not started")))
-        assertEquals(listOf("claude not started", "folder is gone"), one.plusNote(ClaudeNote(2, "folder is gone")).map { it.text })
-        // not consecutive: kept
-        val two = one.plusNote(ClaudeNote(2, "folder is gone"))
-        assertEquals(3, two.plusNote(ClaudeNote(3, "claude not started")).size)
-    }
-
     @Test fun openingThePanelRightAfterAListAsksNoSecond() {
         assertFalse(claudePanelOpenForces(nowMs = 10_000, inFlight = true, lastAnswerMs = null))
         assertFalse(claudePanelOpenForces(nowMs = 10_000, inFlight = false, lastAnswerMs = 7_001))
