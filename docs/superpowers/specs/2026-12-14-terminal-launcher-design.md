@@ -1017,6 +1017,25 @@ ins Netz.
 **Grenzen, die Philip kennen muss.** Wird RootD deinstalliert oder werden seine Daten gelöscht, sind alle
 gemerkten Stände weg; nur eine exportierte Datei überlebt das. Das Hintergrundbild ist nie dabei.
 
+**Festlegungen nach dem Gegenlesen [V]**
+- Ein Stand wird aus dem Zustand im Speicher genommen (das, was RootD gerade zeigt), nicht aus den Dateien,
+  die einen Moment nachhängen können.
+- „Beide oder keine“ heißt: erst beide Teile prüfen, dann beide Zustände im Speicher setzen; die Dateien
+  schreiben die Speicher wie immer. Stirbt RootD genau dazwischen, kann ein halber Stand auf der Platte
+  liegen – deshalb ist `before restore` schon vorher fertig auf die Platte geschrieben.
+- Als Änderung für die Tagesregel zählt jede, die den Zustand wirklich verändert, auch eine, die RootD selbst
+  auslöst (eine deinstallierte App fällt vom Startbildschirm). Nicht gesichert wird beim sicheren Start und
+  solange die Anordnung nicht lesbar war (sonst verdrängte ein leerer Stand die echten). „Gleicht dem zuletzt
+  abgelegten“ vergleicht nur Einstellungen und Anordnung, nicht Zeit und Version.
+- Beim sicheren Start bietet der Bereich `backup` kein `[restore]` und kein `[import]` an (Zeile
+  `not during safe start`); Widgets sind dann angehalten.
+- Widgets beim Zurückholen: „liegt noch da“ heißt gleiche Nummer **und** gleicher Anbieter. Neu verbunden
+  wird vor dem Umschalten, damit die Anordnung nie eine tote Nummer trägt; die neue Nummer ist bis dahin vor
+  dem Aufräumen verwaister Nummern geschützt. Bei einer importierten Datei gilt dasselbe (fremde Nummern
+  passen praktisch nie, also `tap to restore` oder neu verbunden).
+- Das Zurückholen läuft zu Ende, auch wenn sich die Einstellungen dabei schließen. Die 1 MB werden beim Lesen
+  geprüft, nicht danach.
+
 **Geprüft wird** (Tests laufen über GitHub, nicht auf dem Handy): Hin- und Rückweg eines Stands ohne Verlust;
 die Tagesregel und die Aufbewahrung (7 / 3 / 20); kaputte, zu große, fremde und „neuere“ Dateien; das
 Zurückholen als Ganzes (kein halber Stand nach einem Fehler); der Plan für Widgets (bleibt / neu verbinden /
