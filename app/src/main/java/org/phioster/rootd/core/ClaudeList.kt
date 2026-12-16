@@ -28,6 +28,11 @@ data class ClaudeEntry(
      * script, shown as before). Shown `idle` (dim) and not counted as running on the tile.
      */
     val idle: Boolean = false,
+    /**
+     * An active session of it is open in a Termux terminal (`term`, kind `interactive`; missing = false: an old
+     * script, shown as before). RootD cannot attach to it; a tap brings Termux to the front ([claudeOpensTermux]).
+     */
+    val terminal: Boolean = false,
 )
 
 /** [agentsKnown] false: the script could not tell what runs, so every `running` is unknown (and false). */
@@ -54,6 +59,7 @@ private fun decodeEntry(o: JSONObject): ClaudeEntry? {
         alias = o.str("alias") ?: "",
         background = o.opt("bg") as? Boolean ?: false,
         idle = o.opt("idle") as? Boolean ?: false,
+        terminal = o.opt("term") as? Boolean ?: false,
     )
 }
 
@@ -68,8 +74,9 @@ fun decodeClaudeList(text: String?): ClaudeListDoc? {
     return ClaudeListDoc(entries, o.opt("agents") as? Boolean ?: true)
 }
 
-/** Cached lists never claim `running`, `waiting` or `background` (Review Focus 3). */
-fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> = map { it.copy(running = false, waiting = false, background = false, idle = false) }
+/** Cached lists never claim `running`, `waiting`, `background` or `terminal` (Review Focus 3). */
+fun List<ClaudeEntry>.asCached(): List<ClaudeEntry> =
+    map { it.copy(running = false, waiting = false, background = false, idle = false, terminal = false) }
 
 private val byRecent = compareByDescending<ClaudeEntry> { it.lastUsed }.thenBy { it.title }
 

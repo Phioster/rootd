@@ -32,6 +32,16 @@ fun mayStartClaude(key: String, starting: Set<String>, freshEntry: ClaudeEntry?,
 fun canStopClaude(entry: ClaudeEntry, fresh: Boolean, starting: Set<String>, stopping: Set<String> = emptySet()): Boolean =
     fresh && (entry.running || entry.waiting) && entry.background && entry.key !in starting && entry.key !in stopping
 
+/**
+ * Owner decision 2026-12-16: an active session open in a Termux terminal (interactive, also one waiting there for
+ * the owner) cannot be attached by RootD; a tap on its row or its `[terminal]` brings Termux to the front instead.
+ * Only a list received in this process says so (cached rows never claim [ClaudeEntry.terminal]).
+ */
+fun claudeOpensTermux(entry: ClaudeEntry): Boolean = entry.terminal && (entry.running || entry.waiting)
+
+/** The line after bringing Termux to the front: a confirmation, or the failure when it could not be launched. */
+fun claudeOpenTermuxLine(opened: Boolean): String = if (opened) "open in termux" else "termux not reachable"
+
 /** `[terminal]` on a row whose start is under way would race it: refused with this message, else null. */
 fun claudeTerminalRefusal(key: String, starting: Set<String>): String? = if (key in starting) "still starting" else null
 

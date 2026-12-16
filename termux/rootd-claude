@@ -1,10 +1,10 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # rootd-claude: Claude sessions for the RootD launcher.
 #   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
-#                               {key,kind,id,title,dir,last,running,wait,bg,idle[,alias]}
+#                               {key,kind,id,title,dir,last,running,wait,bg,idle,term[,alias]}
 #                               wait: a session waits for the owner (status "waiting", or state "blocked" with no
 #                               status: its process is gone); idle: active, none waits, and every session has
-#                               status "idle" (or no status and state "done")
+#                               status "idle" (or no status and state "done"); term: one is open in a terminal
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions
@@ -151,7 +151,8 @@ cmd_list() {
   # any is active; `wait`: any waits for the owner (status "waiting": a question, permission or dialog is open; or
   # state "blocked" without a live status: its process is gone); `idle`: active, none waits and every one has
   # finished its turn (status "idle", or no status and state "done"); `bg`: exactly one is active and it
-  # runs in the background (what `stop` may end). A session's title: the map's name (the owner's own list)
+  # runs in the background (what `stop` may end); `term`: any is open in a Termux terminal (kind interactive: RootD
+  # cannot attach to it and brings Termux forward instead; owner decision 2026-12-16). A session's title: the map's name (the owner's own list)
   # (trimmed) unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
   # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
   # shown, the live name first, else the transcript's title (so a filter still finds it by that name).
@@ -164,7 +165,8 @@ cmd_list() {
     | any($es[]; .status == "waiting" or (.state == "blocked" and .status == null)) as $w
     | . + {running: ($es | length > 0), wait: $w,
            bg: (($es | length) == 1 and $es[0].kind == "background"),
-           idle: (($es | length > 0) and ($w | not) and all($es[]; .status == "idle" or (.status == null and .state == "done")))}
+           idle: (($es | length > 0) and ($w | not) and all($es[]; .status == "idle" or (.status == null and .state == "done"))),
+           term: any($es[]; .kind == "interactive")}
     | ((if $i.kind == "session" then ($es[0].name? // "") else "" end)
         | if type == "string" and test("\\S") then . else "" end) as $live
     | ((.map? // "") | if type == "string" then . else "" end) as $m
@@ -257,7 +259,7 @@ cmd_term() {
   a=$(agents) || fail agents "claude agents --json failed; nothing started"
   e=$(active_entry "$a")
   if [ -n "$e" ]; then
-    [ "$(jq -r '.kind' <<<"$e")" = background ] || fail running "this session is open in another terminal"
+    [ "$(jq -r '.kind' <<<"$e")" = background ] || fail running "this session is open in another termux terminal: swipe in from the left edge to switch"
     e=$(jq -r '.id // .sessionId // ""' <<<"$e"); is_id "$e" || fail unknown "bad id from claude agents"
     exec 9>&-
     exec "$CLAUDE" attach "$e"

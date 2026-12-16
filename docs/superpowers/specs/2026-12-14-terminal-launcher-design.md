@@ -415,6 +415,18 @@ aufklappt. **Gewählt [P]: nur C.** Die Startseite bleibt frei, die Seite links 
   Rechts in der Zeile: `waiting` (eine echte Rückfrage), `idle` (aktiv, Zug beendet, blass; zählt auf der
   Kachel nicht als `run`), `running`, sonst `pinned` oder die Zeitangabe (Entscheidung des Besitzers 2026-12-15).
 - **Langer Druck auf eine Zeile [P]:** `[terminal]` öffnet die Sitzung im Termux-Fenster; dazu `[pin]`/`[unpin]`. [V]
+- **Sitzung schon in Termux offen (Entscheidung des Besitzers 2026-12-16) [P]:** Ist eine aktive Sitzung der Zeile
+  in einem Termux-Fenster offen (`claude agents --json`: `kind` `interactive`, auch mit `status` `waiting` und
+  `waitingFor`, etwa eine Erlaubnis-Frage oder ein Dialog), kann RootD sich nicht an sie hängen. Dann bringen der
+  Tipp auf die Zeile und `[terminal]` nur die Termux-App nach vorn (ihr normaler Start, kein neues Fenster, kein
+  Befehl), das Feld schließt sich (7.13), unten steht kurz `open in termux`, kein roter Fehler. Lässt sich Termux
+  nicht öffnen: rot `termux not reachable`. Welches Termux-Fenster vorn ist, kann RootD nicht wählen: das zuletzt
+  benutzte (vom Besitzer so angenommen). Woher RootD es weiß: `rootd-claude list` meldet je Zeile `term` (eine aktive
+  Sitzung ist `interactive`), nur aus einer in diesem Prozess gelesenen Liste; ein älteres Skript ohne `term` heißt:
+  wie bisher. `term` des Skripts weist so eine Sitzung weiter ab (`running`, Zeile mit dem Hinweis, wie man in Termux
+  das Fenster wechselt). `[stop]` gibt es für sie nie (nur Hintergrund-Sitzungen). Hintergrund-Sitzungen, auch
+  wartende, bleiben wie bisher (Tipp: Claude-App; `[terminal]`: anhängen). Die Frage „Ordner vertrauen?“ stellt
+  Claude nur in einem Termux-Fenster; ein Start im Hintergrund hängt nicht an ihr (am Gerät geprüft 2026-12-16).
 - **Kurze Wege (7.13):** Die Liste schließt sich nach jeder ausgeführten Aktion selbst, ebenso bei Tipp
   daneben, Zurück und Home. Keine Rückfragen.
 - `[all N]` vergrößert das Feld auf die ganze Liste mit Suchzeile. `[+ new project]` fragt Name und

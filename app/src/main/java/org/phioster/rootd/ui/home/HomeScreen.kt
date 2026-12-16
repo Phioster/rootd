@@ -79,6 +79,8 @@ import org.phioster.rootd.crash.termuxPermissionDeniedBefore
 import org.phioster.rootd.core.ClaudePanelMode
 import org.phioster.rootd.core.claudeBackTarget
 import org.phioster.rootd.core.ClaudeTap
+import org.phioster.rootd.core.claudeOpenTermuxLine
+import org.phioster.rootd.core.claudeOpensTermux
 import org.phioster.rootd.core.TileId
 import org.phioster.rootd.core.claudeTileValue
 import org.phioster.rootd.core.toggleClaudePin
@@ -235,6 +237,12 @@ fun HomeScreen(
             }
             ClaudeTap.OPEN_ONLY -> {
                 if (!openClaudeApp(context)) say("claude app not found")
+                setClaudeOpen(false)
+            }
+            // Open in a Termux terminal (owner decision 2026-12-16): Termux comes to the front with the terminal
+            // last active there; RootD cannot pick which one.
+            ClaudeTap.OPEN_TERMUX -> {
+                openTermuxApp(context).let { say(claudeOpenTermuxLine(it), ok = it) }
                 setClaudeOpen(false)
             }
             // Never saved: the repository says `never used: long press, terminal`; the panel stays open with
@@ -744,7 +752,12 @@ fun HomeScreen(
                     onMode = { claudeMode = it },
                     onStart = claudeTap,
                     onTerminal = { entry ->
-                        app.claudeRepository.terminal(entry)?.let { say(it) }
+                        // Already open in a Termux terminal: `term` could only refuse it, so Termux comes forward.
+                        if (claudeOpensTermux(entry)) {
+                            openTermuxApp(context).let { say(claudeOpenTermuxLine(it), ok = it) }
+                        } else {
+                            app.claudeRepository.terminal(entry)?.let { say(it) }
+                        }
                         setClaudeOpen(false)
                     },
                     // The panel stays open (the owner may stop another); the row's actions close and it shows

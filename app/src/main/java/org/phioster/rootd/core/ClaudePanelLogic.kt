@@ -6,6 +6,8 @@ enum class ClaudeTap {
     START_AND_OPEN,
     /** Already running: only bring the Claude app to the front, close the panel. */
     OPEN_ONLY,
+    /** Open in a Termux terminal ([claudeOpensTermux]): only bring Termux to the front, close the panel. */
+    OPEN_TERMUX,
     /** Never saved: ask the repository anyway (it sends its hint); the panel stays open with the row's actions shown. */
     STAY_WITH_MESSAGE,
     /** A start or a stop of it is under way: nothing. */
@@ -18,6 +20,7 @@ enum class ClaudeTap {
 fun claudeRowTap(entry: ClaudeEntry, starting: Set<String>, actionsKey: String?, stopping: Set<String> = emptySet()): ClaudeTap = when {
     actionsKey != null -> ClaudeTap.CLOSE_ACTIONS
     entry.key in starting || entry.key in stopping -> ClaudeTap.IGNORE
+    claudeOpensTermux(entry) -> ClaudeTap.OPEN_TERMUX
     entry.running || entry.waiting -> ClaudeTap.OPEN_ONLY
     !entry.canStartInBackground() -> ClaudeTap.STAY_WITH_MESSAGE
     else -> ClaudeTap.START_AND_OPEN

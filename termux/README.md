@@ -32,7 +32,7 @@ obwohl die Zeile schon drinsteht, ist genau das der Grund. Termux nie „Beenden
 beendet alle laufenden Claude-Sitzungen.
 
 `list` gibt `{"v":1,"agents":true|false,"items":[…]}` aus, je Eintrag
-`{key,kind,id,title,dir,last,running,wait,bg,idle}` und wahlweise `alias`. `title` einer Sitzung ist der
+`{key,kind,id,title,dir,last,running,wait,bg,idle,term}` und wahlweise `alias`. `title` einer Sitzung ist der
 Name aus `~/.claude-sessions` (Leerzeichen und Tabs an den Enden abgeschnitten), sonst (Name leer oder nur
 Leerzeichen) bei einer aktiven Sitzung der Name,
 den `claude agents --json` meldet (wie in der Claude-App; leer zählt nicht), sonst der eigene Titel aus
@@ -47,7 +47,11 @@ Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf d
 `idle`, oder ohne `status` mit `state` `done`); RootD zeigt dann `idle` statt `running` und zählt sie auf der
 Kachel nicht mit (ein älteres Skript ohne `idle` heißt für RootD: wie bisher). `bg`: genau eine Sitzung ist aktiv (bei einer
 Projektzeile: genau eine in ihrem Ordner), und sie läuft im Hintergrund – nur dann bietet RootD `[stop]` an
-(ein älteres Skript ohne `bg` heißt für RootD: kein `[stop]`). `agents:false` heißt: `claude agents --json` hat
+(ein älteres Skript ohne `bg` heißt für RootD: kein `[stop]`). `term`: eine der aktiven Sitzungen ist in einem Termux-Fenster offen (`kind` `interactive`, auch wenn sie dort
+auf eine Antwort wartet). RootD hängt sich an so eine nicht an, sondern holt bei Tipp und `[terminal]` nur Termux
+nach vorn (`open in termux`; Entscheidung des Besitzers 2026-12-16; ein älteres Skript ohne `term` heißt für RootD:
+wie bisher). `term <key>` lehnt sie weiter ab (`running`, im Fenster die Zeile `this session is open in another
+termux terminal: swipe in from the left edge to switch`). `agents:false` heißt: `claude agents --json` hat
 nicht geantwortet, ob etwas läuft, ist unbekannt.
 
 Den Titel aus `claude-titel` merkt sich `list` in `~/.cache/rootd/claude-titles` (je Transkript Pfad,

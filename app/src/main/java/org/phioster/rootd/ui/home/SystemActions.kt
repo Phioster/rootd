@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import org.phioster.rootd.data.TermuxBridge
 
 /** Hidden API, reached by reflection; needs EXPAND_STATUS_BAR. Fails quietly where it is blocked. */
 @SuppressLint("WrongConstant")
@@ -36,6 +37,18 @@ internal fun openClaudeApp(context: Context): Boolean {
         ?: return false
     return runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { Log.w("HomeScreen", "could not open the claude app", it) }
+        .isSuccess
+}
+
+/**
+ * Brings Termux to the front through its plain launch intent (no new terminal session, no command): it shows the
+ * terminal that was last active there. False when it is not installed or will not start.
+ */
+internal fun openTermuxApp(context: Context): Boolean {
+    val launch = runCatching { context.packageManager.getLaunchIntentForPackage(TermuxBridge.TERMUX_PACKAGE) }.getOrNull()
+        ?: return false
+    return runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { Log.w("HomeScreen", "could not open termux", it) }
         .isSuccess
 }
 

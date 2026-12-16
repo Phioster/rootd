@@ -691,3 +691,11 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Gleich nach `[retry rootd]` (sicherer Start, mit Widgets auf dem Startbildschirm, oben `widgets paused after a crash`): die Zeile findet Apps und `mama`, aber keine anderen Chats, bis `[load widgets]` getippt ist.
 - [ ] Ohne Widgets auf dem Startbildschirm (gibt es kein `[load widgets]`): nach `[retry rootd]` mehr als 10 Sekunden warten, dann in die Zeile tippen und `ma` schreiben: die Chats sind wieder da.
 - [ ] Noch im sicheren Start: in Chrome „Zum Startbildschirm hinzufügen“ mit einer neuen Seite → `added: <name>` wie sonst; die App, in der man ist, bleibt vorn.
+
+**Claude: Sitzung schon in Termux offen (Entscheidung des Besitzers 2026-12-16)**
+- [ ] Vorher einmal in Termux `bash ~/rootd/termux/install.sh` ausführen (das Skript liefert jetzt `term` in der Liste; ohne das bleibt alles wie bisher: die Claude-App öffnet sich).
+- [ ] Eine Claude-Sitzung in Termux öffnen (z. B. `claude` in `~/rootd`), zurück zu RootD, Kachel `claude`: die Zeile steht oben mit `running`/`idle`/`waiting`. Ein Tipp darauf bringt Termux nach vorn (das Fenster, das in Termux zuletzt vorne war; RootD kann es nicht auswählen), das Feld ist zu, unten steht kurz `open in termux` – kein roter Fehler, keine neue Termux-Sitzung, keine Zeile `this session is open in another terminal`.
+- [ ] Dieselbe Zeile lange drücken: kein `[stop]`; `[terminal]` bringt ebenfalls nur Termux nach vorn (`open in termux`), statt ein neues Termux-Fenster mit einer Fehlzeile zu öffnen.
+- [ ] Dieselbe Sitzung wartet in Termux auf eine Antwort (Erlaubnis-Frage oder Dialog, Zeile `waiting`): Tipp bringt Termux nach vorn, dort die Frage beantworten.
+- [ ] Gegenprobe Hintergrund-Sitzung: Tipp auf eine im Hintergrund laufende Sitzung öffnet weiter die Claude-App; `[terminal]` hängt sich in Termux an sie an (wie bisher).
+- [ ] Sollte Termux sich nicht öffnen lassen: rot `termux not reachable`.
