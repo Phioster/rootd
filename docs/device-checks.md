@@ -702,31 +702,32 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 
 ## 0.6.0
 
-### Stände merken
-- [ ] `settings → backup` zeigt rechts in der Kopfzeile `none` bzw. die Anzahl (`1 state`, `5 states`).
+- [ ] Achtung: vor dem ersten Zurückholen einmal [save now], dann ist der jetzige Stand sicher.
+- [ ] `settings → backup` steht vor `system` und zeigt rechts in der Kopfzeile `none` bzw. die Anzahl (`1 state`, `5 states`).
+- [ ] Oben im Bereich stehen `[save now]   [export]   [import]` (bricht bei wenig Platz um, nichts scrollt seitlich).
 - [ ] `[save now]` → oben erscheint `today <uhrzeit>` mit `saved by you`, sonst passiert nichts (keine Zeile).
-- [ ] Eine Zeile antippen → darunter `[delete]`; antippen → die Zeile ist weg, ohne Rückfrage. Eine andere Zeile antippen verschiebt `[delete]` dorthin, dieselbe Zeile noch einmal klappt es zu.
+- [ ] Eine Zeile antippen → darunter `[restore] [delete]`. Eine andere Zeile antippen verschiebt sie dorthin, dieselbe Zeile noch einmal klappt sie zu.
+- [ ] `[delete]` → die Zeile ist weg, ohne Rückfrage.
 - [ ] Eine andere Einstellung ändern (etwa das Farbschema) und den Bereich neu öffnen → eine Zeile `auto` mit dem Stand davor (nur bei der ersten Änderung des Tages).
-- [ ] Nach `:crash` (sicherer Start) eine Einstellung ändern → keine neue `auto`-Zeile; im Bereich steht `not during safe start`.
-
-### Zurückholen
 - [ ] Vorher `[save now]`; dann eine App auf die Startseite legen, ein Widget entfernen, das Farbschema ändern.
 - [ ] Die `saved by you`-Zeile antippen → `[restore] [delete]`; `[restore]` → die Einstellungen schließen sich, unten steht kurz `restored`; Farbschema, App und Widget sind wie vorher, ohne Rückfrage.
 - [ ] Das Widget zeigt wieder seinen Inhalt (oder `tap to restore`, falls es eine Einrichtung braucht).
 - [ ] Oben im Bereich steht jetzt `before restore`; dessen `[restore]` holt den Stand von eben zurück.
-- [ ] Nach `:crash` bietet eine aufgeklappte Zeile nur `[delete]`.
-
-### tap to restore
 - [ ] Ein Widget mit Einrichtung (etwa ein Sanctumd-Widget) auf die Startseite, `[save now]`, das Widget entfernen, die Zeile zurückholen → an seinem Platz `tap to restore`, darunter klein sein Name.
 - [ ] `tap to restore` antippen → Androids Erlauben-Dialog bzw. die Einrichtung, danach sitzt das Widget genau dort (gleicher Platz, gleiche Größe).
+- [ ] Ein Widget ohne Einrichtung als `tap to restore` zweimal schnell hintereinander antippen → das Widget sitzt an seinem Platz, unten steht kein `widget not added`.
 - [ ] Erlauben-Dialog oder Einrichtung abbrechen → das Feld `tap to restore` bleibt unverändert an seinem Platz.
 - [ ] `remove` nimmt das Feld weg.
+- [ ] Ein 1×1-Widget als `tap to restore`: `remove` ist sichtbar und mit dem Finger erreichbar und nimmt das Feld weg.
 - [ ] Langer Druck auf die freie Fläche des Feldes (nicht auf die beiden Kästen) startet den Bearbeiten-Modus wie bei jedem Widget.
-
-### Datei zum Mitnehmen
-- [ ] Oben im Bereich stehen `[save now]   [export]   [import]` (bricht bei wenig Platz um, nichts scrollt seitlich).
 - [ ] `[export]` öffnet Androids „Speichern unter“ mit `rootd-backup-<heutiges datum>.json`; speichern → im Bereich `exported`; in der Dateien-App liegt die Datei.
+- [ ] `[export]` nach Google Drive (im „Speichern unter“ Drive wählen) → entweder `exported` und die Datei liegt in Drive, oder `could not save a state` und in Drive liegt keine (auch keine leere) `rootd-backup-*.json`.
+- [ ] `[export]` wählen, speichern und die Einstellungen sofort schließen → beim nächsten Öffnen steht `exported`, die Datei ist vollständig (ein `[import]` von ihr klappt).
 - [ ] Etwas ändern, `[import]` → diese Datei → die Einstellungen schließen sich, `restored`, alles wie beim Export, oben `before restore`.
 - [ ] `[import]` mit einem Foto → `not a rootd backup`, die Einstellungen bleiben offen.
 - [ ] Abbrechen in der Auswahl (bei `[export]` wie bei `[import]`) ändert nichts, keine Zeile.
-- [ ] Nach `:crash` (sicherer Start) gibt es `[export]`, aber kein `[import]`.
+- [ ] Nach `:crash` (sicherer Start) eine Einstellung ändern → keine neue `auto`-Zeile; im Bereich steht `not during safe start`.
+- [ ] Nach `:crash` bietet eine aufgeklappte Zeile nur `[delete]`, und oben gibt es `[export]`, aber kein `[import]`.
+- [ ] 0.5.0 unverändert: Startseiten-Gesten bei geschlossener Tastatur: langer Druck auf eine freie Stelle öffnet das Menü, Doppeltipp auf eine freie Stelle sperrt; Wischen zwischen den Seiten und zur Nachrichtenseite wie bisher.
+- [ ] 0.5.0 unverändert: Widget hinzufügen (Menü → `+ widget`, auch eines mit Einrichtung) setzt es wie bisher auf die Startseite.
+- [ ] 0.5.0 unverändert: sicherer Start mit Widgets auf dem Startbildschirm (oben `widgets paused after a crash`) → `[load widgets]` lädt sie alle wieder.

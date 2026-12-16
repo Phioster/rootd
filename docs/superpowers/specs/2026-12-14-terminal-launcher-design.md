@@ -47,7 +47,7 @@ Es ist ein Werkzeug für ein Gerät und eine Person. Keine Veröffentlichung gep
 
 - Kein KI-Widget-Baukasten (die ursprüngliche Idee, verworfen zugunsten des Launchers). [P]
 - Keine Ordner, keine Icon-Packs, keine Benachrichtigungspunkte, kein Arbeitsprofil,
-  keine Sicherung/Wiederherstellung des Layouts, kein Tablet-/Querformat-Layout. [V]
+  keine Sicherung/Wiederherstellung des Layouts (kommt mit 0.6.0, siehe 7.18), kein Tablet-/Querformat-Layout. [V]
 - Später, nicht jetzt [P]: Sprünge in einzelne App-Bereiche (Deeplinks), Jarvis als
   Assistent. Der Aufbau soll das nicht verbauen, aber nichts dafür vorbereiten.
   (Die Sprünge kommen mit 0.5.0, siehe 7.17.)
@@ -363,6 +363,7 @@ Philip will die Einstellungen nicht mehr als eine lange Liste. Vorlage: `~/downl
 - Der Inhalt der Bereiche bleibt, was er heute ist; `home` enthält die Zeile zu Seiten/Elementen und
   `[reset home layout]`. Neue Einstellungen kommen als weitere Zeile oder in einen bestehenden Bereich.
 - Nachtrag 0.5.0: neuer Bereich `shortcuts` nach `dock` (Stand rechts `none` / `4 own`); Inhalt in 7.17.
+- Nachtrag 0.6.0: neuer Bereich `backup` vor `system` (Stand rechts `none` / `5 states`); Inhalt in 7.18.
 - Verworfen: Reiter oben (sechs und mehr Namen passen in der Schrift nicht nebeneinander, man müsste seitlich
   wischen); eigene Unterseiten je Bereich (ein Tipp mehr hin und einer zurück).
 
@@ -919,7 +920,7 @@ Nicht überlassen: die Rangfolge, die Grenzen, die Wortlaute, die Liste der verb
 Anruf aus der normalen Suche“, „Absturzbefehle nur ausgeschrieben“, „nichts beim Start, nichts beim sicheren
 Start“.
 
-### 7.18 Stände sichern und zurückholen (Plan 6, Entwurf 2026-12-16)
+### 7.18 Stände sichern und zurückholen (Plan 6, 2026-12-16)
 
 **Wozu.** Philip will einen Weg zurück, wenn er am Handy etwas ausprobiert oder beim Aufräumen des
 Startbildschirms danebentippt. Es geht um dasselbe Handy und dieselbe Installation, nicht um einen Umzug.

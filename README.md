@@ -6,6 +6,61 @@ Kotlin und Jetpack Compose, eckige Kanten, 1-dp-Rahmen, durchgehend DejaVu Sans 
 Ein persönliches Projekt. Das Repo ist öffentlich, damit die Builds laufen; eine Lizenz gibt es nicht,
 alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe erlaubt.
 
+## Stand 0.6.0
+
+0.6.0 gibt einen Weg zurück, wenn beim Ausprobieren oder Aufräumen etwas danebengeht: RootD merkt sich
+frühere Stände von Startbildschirm und Einstellungen, und jeder kommt mit zwei Tipps zurück. Alles steht in
+`settings → backup` (vor `system`; rechts der Stand, etwa `none` oder `5 states`). Die Prüfpunkte stehen in
+`docs/device-checks.md` unter `0.6.0`. Vor dem ersten Zurückholen einmal `[save now]`, dann ist der jetzige
+Stand sicher.
+
+**Was ein Stand enthält:** den ganzen Inhalt von `settings.json` und `layout.json` – Farben, Kacheln, Dock,
+versteckte Apps, eigene Ziele, Nachrichtenquellen, Claude-Ordner, Schalter, die Seiten mit Apps und Widgets
+samt Platz und Größe –, dazu Zeitpunkt, Art und RootD-Version. Nicht dabei: das Hintergrundbild (gehört dem
+System), Nachrichten, Wetter, Symbole und die Claude-Liste (lädt RootD neu), Dateirechte und Anheftungen (hängen
+am Gerät).
+
+**Wann RootD von selbst sichert:** vor der ersten Änderung eines Tages (Ortszeit) an Einstellungen oder
+Anordnung den Stand davor als `auto`; ein Tag ohne Änderung legt nichts ab, ein Stand gleich dem zuletzt
+abgelegten auch nicht. Vor jedem `[restore]` und `[import]` den Stand von eben als `before restore`. Nie
+beim sicheren Start nach einem Absturz und nie, solange `layout.json` nicht lesbar war. Schlägt das Sichern
+fehl (Speicher voll), bleibt die Änderung trotzdem; im Bereich steht `could not save a state`.
+
+**Wie viele:** die letzten 7 `auto` und die letzten 3 `before restore`, ältere fallen weg. `[save now]` legt
+einen Stand `saved by you` ab; die löscht RootD nie von selbst, höchstens 20, danach sagt `[save now]`
+`20 saved – delete one first`.
+
+**Zurückholen:** eine Zeile antippen → `[restore] [delete]`. `[restore]` legt zuerst den Stand von eben als
+`before restore` ab, setzt dann Einstellungen und Anordnung als Ganzes (nie halb) auf den gewählten Stand,
+schließt die Einstellungen, und unten steht kurz `restored`. Keine Rückfrage: der Weg zurück ist die oberste
+Zeile `before restore`. Geht etwas schief, bleibt alles wie vorher (`could not save a state` oder
+`could not restore`). Ein Stand einer neueren RootD-Version kommt nicht zurück (`made by a newer version`).
+`[delete]` entfernt eine Zeile sofort. Apps, die nicht mehr installiert sind, fallen weg; eigene Ziele ohne
+Anheftung oder Dateirecht zeigen `gone` bzw. `no access`.
+
+**Widgets:** ein Widget, das noch auf dem Startbildschirm liegt, bleibt einfach. Ein inzwischen entferntes
+verbindet RootD neu, wo Android das ohne Nachfrage erlaubt. Sonst, oder wenn das Widget seine Einrichtung
+braucht, steht an seinem Platz `tap to restore` mit seinem Namen klein darunter: ein Tipp startet das normale
+Hinzufügen für genau diesen Platz (Erlauben-Dialog, Einrichtung), `remove` nimmt das Feld weg. Ist die App
+des Widgets nicht mehr installiert, fällt es weg.
+
+**Datei zum Mitnehmen:** `[export]` schreibt den Stand von eben über Androids „Speichern unter“
+(`rootd-backup-2026-12-16.json`), danach steht `exported` im Bereich; gelingt es nicht, steht
+`could not save a state`, und die angelegte Datei wird wieder entfernt. `[import]` liest eine solche Datei und
+holt sie zurück wie `[restore]`, mit `before restore` davor. Eine Datei über 1 MB, kaputt oder kein Stand ergibt
+`not a rootd backup`, und nichts ändert sich. Nach einer Neuinstallation kommen Widgets als `tap to restore`,
+angeheftete Verknüpfungen als `gone` und Datei-Ziele als `no access` zurück – mehr erlaubt Android nicht.
+Beim sicheren Start gibt es kein `[restore]` und kein `[import]` (`not during safe start`), `[export]` und
+`[save now]` schon.
+
+**Grenze:** Die gemerkten Stände liegen in der App. Wird RootD deinstalliert oder werden seine Daten gelöscht,
+sind sie alle weg; nur eine exportierte Datei überlebt das.
+
+**Datenschutz:** Stände liegen nur im privaten Speicher (`files/backups/`, von Androids Sicherung
+ausgenommen). Sie enthalten die Namen der eigenen Ziele (Chats, Dateien, Links); den privaten Speicher
+verlassen sie nur durch `[export]`, an den Ort, den man selbst wählt. Kein Netz; ins Protokoll gehen nur Arten,
+Anzahlen, Widget-Nummern und Fehlerklassen, nie Namen, Adressen, Inhalte oder der Ort eines Exports.
+
 ## Stand 0.5.0
 
 0.5.0 macht die Befehlszeile zu mehr als einer App-Suche: sie findet auch, was die Apps selbst an den
@@ -295,8 +350,12 @@ Aus 0.1.1 bleibt:
 
 ## Was folgt
 
-- 0.5.0 (Verknüpfungen und Befehle) wartet auf den Gerätetest des Besitzers (`docs/device-checks.md`, Abschnitt
-  `0.5.0`); erst danach Tag und Release
+- 0.6.0 (Stände sichern und zurückholen) wartet auf den Gerätetest des Besitzers (`docs/device-checks.md`,
+  Abschnitt `0.6.0`); erst danach Tag und Release
+- Nicht in 0.6.0: Sicherung in eine Cloud, zeitgesteuerte Sicherung im Hintergrund, Stände benennen, nur
+  einzelne Teile eines Stands zurückholen
+- Ordner für Apps (ursprünglich als 0.6.0 geplant) sind zurückgestellt: der einzige Anwendungsfall, die
+  Termux-Skripte auf dem Startbildschirm, ist durch die Claude-Kachel erledigt
 - Nicht in 0.5.0: Ziele im Dock oder als Feld auf den Seiten, Kontakte als Kacheln (dafür einen Link
   `tel:+49…` anlegen), eigene Kurznamen für Apps, Symbole in der Trefferliste, ein Flugmodus-Befehl
 - 0.4.1 (kleine Reste): die Claude-Liste kommt schneller (Titel der Transkripte zwischengespeichert, gleiche
