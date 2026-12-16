@@ -73,7 +73,7 @@ class SettingsSummaryTest {
 
     @Test fun sectionsAreInSettingsOrder() {
         assertEquals(
-            listOf("THEME", "TILES", "DOCK", "SHORTCUTS", "DRAWER", "HOME", "CLAUDE", "NEWS", "SYSTEM"),
+            listOf("THEME", "TILES", "DOCK", "SHORTCUTS", "DRAWER", "HOME", "CLAUDE", "NEWS", "BACKUP", "SYSTEM"),
             SettingsSection.values().map { it.name },
         )
     }
