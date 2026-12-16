@@ -255,6 +255,28 @@ class RestoreTest {
         assertEquals(emptyList<Int>(), e.binder.deleted)
     }
 
+    @Test fun idHandedOutTwiceAfterItsDeleteIsDeletedAgain() {
+        // The first bind is refused (100 deleted); the service hands out 100 again: on no home screen, held by no
+        // item, so it is given back too instead of leaking.
+        val e = Env(binder = FakeBinder(refuse = setOf("b.b/.B"), ids = ArrayDeque(listOf(100, 100))))
+        val state = HomeLayout(listOf(w(10, 9, "b.b/.B"), w(11, 10, "c.c/.C", col = 1)), 12)
+        assertEquals("restored", e.restore(StateBody(s0, state)))
+        assertEquals(listOf(-1, -2), e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId })
+        assertEquals(listOf(100, 100), e.binder.deleted)
+        assertEquals(emptyList<Int>(), e.binder.settled)
+    }
+
+    @Test fun idHandedOutTwiceWhileHeldStaysWithItsItem() {
+        // 100 is bound to the first item; handed out again for the second, it is neither deleted nor settled
+        // twice: the first item keeps it.
+        val e = Env(binder = FakeBinder(ids = ArrayDeque(listOf(100, 100))))
+        val state = HomeLayout(listOf(w(10, 9, "b.b/.B"), w(11, 10, "c.c/.C", col = 1)), 12)
+        assertEquals("restored", e.restore(StateBody(s0, state)))
+        assertEquals(listOf(100, -1), e.layout.layout.value.items.filterIsInstance<WidgetItem>().map { it.widgetId })
+        assertEquals(emptyList<Int>(), e.binder.deleted)
+        assertEquals(listOf(100), e.binder.settled)
+    }
+
     @Test fun keptWidgetGoneMeanwhileBecomesPlaceholder() {
         val e = Env(layout = HomeLayout(listOf(w(1, 7, "a.a/.A")), 2))
         // The kept widget leaves the home screen after the plan was made (its id is released then).

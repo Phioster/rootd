@@ -1,5 +1,6 @@
 package org.phioster.rootd.ui.settings
 
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,9 +52,9 @@ private val FAILURE_LINES = setOf(SAVED_FULL_LINE, SAVE_FAILED_LINE, NOT_A_BACKU
  * first. A tap on a row unfolds its actions under it (one at a time); `[delete]` acts at once, without asking, and folds.
  * `[restore]` (not during safe start) checks the state file; one that cannot come back says why in the section
  * and the settings stay; otherwise the restore runs in the app scope and [onClose] closes the settings at once.
- * `[export]` writes the state now through Android's "save as"; `[import]` (not during safe start) reads a file
- * from the picker and brings it back like a `[restore]`. A cancelled picker changes nothing; no lasting access
- * to the file is kept.
+ * `[export]` writes the state now through Android's "save as" (in the app scope; a failed one leaves no file);
+ * `[import]` (not during safe start) reads a file from the picker and brings it back like a `[restore]`. A
+ * cancelled picker changes nothing; no lasting access to the file is kept.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,7 +90,12 @@ internal fun BackupSection(backups: Backups, safeStart: Boolean, onClose: () -> 
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch { backups.export { resolver.openOutputStream(uri, "wt") } }
+        // In the app scope: ends even when the settings close; a failed export removes the document it created.
+        if (uri != null) {
+            backups.exportTo(discard = { DocumentsContract.deleteDocument(resolver, uri) }) {
+                resolver.openOutputStream(uri, "wt")
+            }
+        }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !safeStart) bringBack { backups.load { resolver.openInputStream(uri) } }

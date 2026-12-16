@@ -18,9 +18,10 @@ import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.WidgetResult
 import org.phioster.rootd.core.configureFlowOf
 import org.phioster.rootd.core.configureRequestCode
-import org.phioster.rootd.core.boundAt
+import org.phioster.rootd.core.RestoredAt
 import org.phioster.rootd.core.restoreTarget
 import org.phioster.rootd.core.restoredAt
+import org.phioster.rootd.core.stillAwaiting
 import org.phioster.rootd.core.sameConfigureFlow
 import org.phioster.rootd.core.widgetResult
 import org.phioster.rootd.core.addWidget
@@ -123,9 +124,14 @@ class WidgetAddFlow(
      * The normal add flow (bind, consent dialog, configure screen) for the place of `tap to restore` cell
      * [item]: on success the item keeps its place and span and gets the new widget id; a cancel or a failure
      * leaves the cell as it was and gives the id back. A provider that is malformed or no longer offered counts
-     * as a failure (`widget not added`) without a flow.
+     * as a failure (`widget not added`) without a flow. A tap on a cell that no longer waits (a quick second tap
+     * after the first one restored it silently, before the cell was drawn again) does nothing.
      */
     fun restoreAt(item: WidgetItem) {
+        if (!store.layout.value.stillAwaiting(item)) {
+            Log.i(TAG, "item ${item.id} no longer waits for a widget")
+            return
+        }
         val provider = restoreTarget(item) { flat ->
             val component = runCatching { ComponentName.unflattenFromString(flat) }.getOrNull()
             component != null && host.providers().any { it.provider == component }
@@ -306,19 +312,21 @@ class WidgetAddFlow(
             fail(p)
             return
         }
-        val at = store.layout.value.restoredAt(itemId, p.widgetId) { provider ->
+        val sameProvider = { provider: String ->
             runCatching { ComponentName.unflattenFromString(provider) }.getOrNull() == p.provider
         }
-        if (at == null) {
+        // Decided inside the update, on the layout it changes: the checked [restoredAt] or no change at all.
+        var at: RestoredAt? = null
+        store.update { l -> l.restoredAt(itemId, p.widgetId, sameProvider).also { at = it }?.layout ?: l }
+        val placed = at
+        if (placed == null) {
             Log.i(TAG, "item $itemId is no longer waiting for widget ${p.widgetId}")
             fail(p)
             return
         }
         pending = null
-        // Main thread, right after the check above: nothing changes the layout in between.
-        store.update { it.boundAt(itemId, p.widgetId) ?: it }
         host.settle(p.widgetId)
-        outcome = WidgetAddOutcome(at.page, null, editMode = false)
+        outcome = WidgetAddOutcome(placed.page, null, editMode = false)
     }
 
     /**

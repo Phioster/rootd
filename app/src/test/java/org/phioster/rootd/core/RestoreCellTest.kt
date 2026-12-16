@@ -1,7 +1,9 @@
 package org.phioster.rootd.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The pure decisions behind a `tap to restore` cell (Task 6): which provider a tap adds, where it lands, its fallback name. */
@@ -57,6 +59,17 @@ class RestoreCellTest {
         val l = layout(w(4, -1, provider = "x.y/.Other"))
         assertNull(l.restoredAt(4, 61) { it == "a.b/.W" })
         assertEquals(61, (l.restoredAt(4, 61) { it == "x.y/.Other" }!!.layout.items.single() as WidgetItem).widgetId)
+    }
+
+    @Test fun stillAwaitingOnlyForTheSameWaitingCell() {
+        val cell = w(4, -1)
+        val l = layout(cell, w(5, 8, row = 2))
+        assertTrue(l.stillAwaiting(cell))
+        // A quick second tap: the first one bound the cell silently, it was not drawn again yet.
+        assertFalse(l.boundAt(4, 61)!!.stillAwaiting(cell))
+        assertFalse(layout(w(5, 8, row = 2)).stillAwaiting(cell))                   // removed meanwhile
+        assertFalse(layout(w(4, -1, provider = "x.y/.Other")).stillAwaiting(cell))  // layout replaced
+        assertTrue(layout(w(4, -3, col = 2)).stillAwaiting(cell))                   // moved, still waiting
     }
 
     @Test fun fallbackLabelIsThePackagesLastSegment() {

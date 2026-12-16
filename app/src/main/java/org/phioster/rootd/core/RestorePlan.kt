@@ -91,6 +91,15 @@ fun restoreTarget(item: WidgetItem, offered: (provider: String) -> Boolean): Str
     return item.provider.takeIf(offered)
 }
 
+/**
+ * [item], as a `tap to restore` cell showed it, is still waiting in this layout: same item id, same provider, no
+ * widget yet. False for a quick second tap on a cell the first tap already restored (its cell has not been
+ * drawn again yet), or when the item went or the layout was replaced meanwhile.
+ */
+fun HomeLayout.stillAwaiting(item: WidgetItem): Boolean = items.any {
+    it is WidgetItem && it.id == item.id && it.awaitingRestore && it.provider == item.provider
+}
+
 /** A `tap to restore` flow's widget in place: the layout with it, and the page it is on. */
 class RestoredAt(val layout: HomeLayout, val page: Int)
 

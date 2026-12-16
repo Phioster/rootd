@@ -263,8 +263,13 @@ class BackupsTest {
 
     @Test fun importOverOneMegabyte() {
         val e = Env()
-        val stream = CountingStream(ByteArray(MAX_STATE_BYTES + 1) { ' '.code.toByte() })
+        // A valid state behind a megabyte of spaces: read whole, it would come back; capped, it is refused.
+        val state = encodeState(StateBody(e.settings.settings.value, e.layout.layout.value), StateKind.SAVED, now, "0.6.0", 60)
+        val bytes = " ".repeat(MAX_STATE_BYTES).toByteArray() + state.toByteArray()
+        assertTrue(checkState(String(bytes, Charsets.UTF_8), 60) is StateCheck.Ok)
+        val stream = CountingStream(bytes)
         assertEquals(notABackup, sync { e.backups.load { stream } })
+        assertTrue(bytes.size > MAX_STATE_BYTES + 1)
         assertTrue(stream.read <= MAX_STATE_BYTES + 1L)
         assertTrue(stream.closed)
     }
@@ -323,11 +328,53 @@ class BackupsTest {
         assertEquals("could not save a state", e.backups.line.value)
     }
 
-    @Test fun exportSuccess() {
+    @Test fun failedExportDiscardsItsTarget() {
+        val e = Env()
+        var discarded = 0
+        assertFalse(sync { e.backups.export(discard = { discarded++ }) { null } })
+        assertEquals(1, discarded)
+        val failing = object : OutputStream() {
+            override fun write(b: Int) = throw IOException("disk full")
+        }
+        assertFalse(sync { e.backups.export(discard = { discarded++ }) { failing } })
+        assertEquals(2, discarded)
+        // A discard that fails is ignored: the line still says what happened.
+        assertFalse(sync { e.backups.export(discard = { throw SecurityException("no access") }) { null } })
+        assertEquals("could not save a state", e.backups.line.value)
+    }
+
+    @Test fun exportWhoseCloseFails() {
+        val e = Env()
+        var discarded = 0
+        val out = object : ByteArrayOutputStream() {
+            override fun close() = throw IOException("cloud upload failed")
+        }
+        assertFalse(sync { e.backups.export(discard = { discarded++ }) { out } })
+        assertEquals("could not save a state", e.backups.line.value)
+        assertEquals(1, discarded)
+    }
+
+    @Test fun exportToRunsInTheAppScope() {
         val e = Env()
         val out = ByteArrayOutputStream()
-        assertTrue(sync { e.backups.export { out } })
+        var discarded = 0
+        e.backups.exportTo(discard = { discarded++ }) { out }
         assertEquals("exported", e.backups.line.value)
+        assertTrue(checkState(out.toString(Charsets.UTF_8.name()), 60) is StateCheck.Ok)
+        assertEquals(0, discarded)
+    }
+
+    @Test fun exportSuccess() {
+        val e = Env()
+        var closed = false
+        var discarded = 0
+        val out = object : ByteArrayOutputStream() {
+            override fun close() { closed = true; super.close() }
+        }
+        assertTrue(sync { e.backups.export(discard = { discarded++ }) { out } })
+        assertEquals("exported", e.backups.line.value)
+        assertTrue(closed)
+        assertEquals(0, discarded)
         val check = checkState(out.toString(Charsets.UTF_8.name()), 60)
         assertTrue(check is StateCheck.Ok)
         // An export is a file of its own: nothing is added to the list.

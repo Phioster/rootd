@@ -219,25 +219,47 @@ class Backups(
     }
 
     /**
-     * `[export]`: the state as RootD shows it now, as `saved by you`, written to the stream [open] gives, on
-     * [io]; the stream is always closed. The section's line says `exported` or `could not save a state`.
-     * Nothing of the target is logged.
+     * `[export]` from the settings: [export] in the app scope, so it ends (with its line) even when the settings
+     * close meanwhile.
      */
-    suspend fun export(open: () -> OutputStream?): Boolean {
+    fun exportTo(discard: () -> Unit, open: () -> OutputStream?) {
+        scope.launch { export(discard, open) }
+    }
+
+    /**
+     * `[export]`: the state as RootD shows it now, as `saved by you`, written to the stream [open] gives, on
+     * [io]; the stream is always closed (a failing close is a failed export). The section's line says `exported`
+     * or `could not save a state`; after a failure [discard] removes the target (the document the picker created),
+     * so no empty or cut file stays behind; a failing [discard] is ignored. Nothing of the target is logged.
+     */
+    suspend fun export(discard: () -> Unit = {}, open: () -> OutputStream?): Boolean {
         val body = StateBody(settings.settings.value, layout.layout.value)
-        val ok = withContext(io) {
-            try {
-                val bytes = encodeState(body, StateKind.SAVED, clock(), versionName, versionCode)
-                    .toByteArray(StandardCharsets.UTF_8)
-                // A file over the cap could never be imported.
-                if (bytes.size > MAX_STATE_BYTES) return@withContext false
-                val out = open() ?: return@withContext false
-                out.use { it.write(bytes); it.flush() }
-                true
-            } catch (e: Throwable) {
-                if (e is CancellationException) throw e
-                Log.w(TAG, "export failed: ${e.javaClass.simpleName}")
-                false
+        var ok = false
+        try {
+            ok = withContext(io) {
+                try {
+                    val bytes = encodeState(body, StateKind.SAVED, clock(), versionName, versionCode)
+                        .toByteArray(StandardCharsets.UTF_8)
+                    // A file over the cap could never be imported.
+                    if (bytes.size > MAX_STATE_BYTES) return@withContext false
+                    val out = open() ?: return@withContext false
+                    out.use { it.write(bytes); it.flush() }
+                    true
+                } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "export failed: ${e.javaClass.simpleName}")
+                    false
+                }
+            }
+        } finally {
+            if (!ok) {
+                withContext(NonCancellable + io) {
+                    try {
+                        discard()
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "could not remove a failed export: ${e.javaClass.simpleName}")
+                    }
+                }
             }
         }
         lineFlow.value = if (ok) EXPORTED_LINE else SAVE_FAILED_LINE
@@ -292,7 +314,9 @@ class Backups(
                     if (id <= 0 || !taken.add(id)) {
                         Log.w(TAG, "restore: the widget service gave an unusable id $id; placeholder instead")
                         // In use on the home screen: out of the pending ids (the layout keeps it), never deleted.
-                        if (id in inUse) b.settle(id)
+                        // Held by an earlier item: that item settles or deletes it. Neither (the service handed
+                        // out an id twice): given back, so it does not leak.
+                        if (id in inUse) b.settle(id) else if (id > 0 && id !in held) b.delete(id)
                         continue
                     }
                     held += id
