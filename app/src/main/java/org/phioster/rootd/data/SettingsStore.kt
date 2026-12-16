@@ -24,8 +24,21 @@ class SettingsStore(private val file: File, private val scope: CoroutineScope) {
     val settings: StateFlow<RootdSettings> = state.asStateFlow()
     private val writeLock = Mutex()
 
+    /**
+     * Called on the changing thread after an [update] that made the settings different, with the value before
+     * it; its exceptions are caught (the change stands). Set once, by the backups' watch.
+     */
+    @Volatile var onChanged: ((before: RootdSettings) -> Unit)? = null
+
     fun update(change: (RootdSettings) -> RootdSettings) {
-        state.update(change)
+        var before: RootdSettings? = null
+        var changed = false
+        state.update { old -> change(old).also { before = old; changed = it != old } }
+        val old = before
+        if (changed && old != null) {
+            runCatching { onChanged?.invoke(old) }
+                .onFailure { Log.w("SettingsStore", "change hook failed: ${it.javaClass.simpleName}") }
+        }
         scope.launch(Dispatchers.IO) {
             writeLock.withLock {
                 runCatching {

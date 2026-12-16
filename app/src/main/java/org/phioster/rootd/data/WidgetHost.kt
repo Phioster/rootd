@@ -250,3 +250,19 @@ class RootdWidgetHostView(context: Context) : AppWidgetHostView(context) {
         onFailedChange?.invoke(value)
     }
 }
+
+/** [WidgetBinder] over [WidgetHost]: each call through the host's wrappers, so none throws. */
+class HostBinder(private val host: WidgetHost) : WidgetBinder {
+    override fun allocate(): Int? = host.allocateId().takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
+
+    override fun bindIfAllowed(widgetId: Int, provider: String): Boolean {
+        val component = runCatching { ComponentName.unflattenFromString(provider) }.getOrNull() ?: return false
+        return host.bindIfAllowed(widgetId, component)
+    }
+
+    override fun needsConfigure(widgetId: Int): Boolean = host.needsConfigure(widgetId)
+
+    override fun settle(widgetId: Int) = host.settle(widgetId)
+
+    override fun delete(widgetId: Int) = host.delete(widgetId)
+}

@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.phioster.rootd.data.AppRepository
+import org.phioster.rootd.data.BackupStore
+import org.phioster.rootd.data.Backups
 import org.phioster.rootd.data.ClaudeRepository
 import org.phioster.rootd.data.ContactsSource
 import org.phioster.rootd.data.IconCache
@@ -38,6 +40,7 @@ import org.phioster.rootd.data.TermuxBridge
 import org.phioster.rootd.data.TermuxResults
 import org.phioster.rootd.data.Torch
 import org.phioster.rootd.data.WeatherRepository
+import org.phioster.rootd.data.HostBinder
 import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.core.PictureVisits
 import org.phioster.rootd.core.QUICK_CRASH_WINDOW_MS
@@ -109,6 +112,25 @@ class RootdApp : Application() {
 
     /** `:torch`: created by the first `:torch`, never at start. */
     val torch by lazy { Torch(this) }
+
+    /**
+     * Saved states (spec 7.18): created by [decideSafeStart] (its hooks) or the settings, never on the
+     * crash-forward path; touches no file until a change, a refresh or a save.
+     */
+    val backups by lazy {
+        val info = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        Backups(
+            BackupStore(File(filesDir, "backups")), settingsStore, layoutStore,
+            binder = { HostBinder(widgetHost) },
+            isInstalled = ::isInstalled,
+            installedAppKeys = { appRepository.apps.value.takeIf { it.isNotEmpty() }?.mapTo(HashSet()) { it.key } },
+            safeStart = { liftPicturePauseIfDue(); picturesPaused.value },
+            versionName = info?.versionName ?: "?",
+            versionCode = info?.longVersionCode ?: 0L,
+            scope = appScope,
+            main = Dispatchers.Main,
+        )
+    }
 
     /** The news pictures' visits, misses and last row results: for the process; pure memory, loads nothing. */
     val newsVisits = PictureVisits()
@@ -222,13 +244,19 @@ class RootdApp : Application() {
     /**
      * Once per process, at the first normal start of the activity: with [paused] ([widgetsPausedAtStart]),
      * every widget of the stored layout is held back from view creation until [loadWidgets]. A later
-     * activity of the same process (recreated, or after `[load widgets]`) changes nothing.
+     * activity of the same process (recreated, or after `[load widgets]`) changes nothing. In both cases it
+     * then installs the backups' store hooks ([Backups.watch]).
      */
     fun decideSafeStart(paused: Boolean) {
-        if (!safeStartDecided.compareAndSet(false, true) || !paused) return
-        picturesPausedFlow.value = true
-        pausedIds.value = widgetIds(layoutStore.layout.value)
-        Log.w("RootdApp", "safe start after a crash: widgets paused ${pausedIds.value}")
+        if (!safeStartDecided.compareAndSet(false, true)) return
+        if (paused) {
+            picturesPausedFlow.value = true
+            pausedIds.value = widgetIds(layoutStore.layout.value)
+            Log.w("RootdApp", "safe start after a crash: widgets paused ${pausedIds.value}")
+        }
+        // Only now, after the decision: the automatic save must see a safe start (and never runs on the
+        // crash-forward path, which never gets here).
+        backups.watch()
     }
 
     /** `[load widgets]`: the paused widgets get their views now, and the news page its pictures, for this process. */
@@ -284,7 +312,7 @@ class RootdApp : Application() {
     }
 
     /** False only when the package manager says the package does not exist (disabled apps count as installed). */
-    private fun isInstalled(pkg: String): Boolean = try {
+    internal fun isInstalled(pkg: String): Boolean = try {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(
             pkg, PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS,

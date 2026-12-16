@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import org.phioster.rootd.RootdApp
 import org.phioster.rootd.core.AppEntry
 import org.phioster.rootd.core.HomeLayout
 import org.phioster.rootd.core.RootdSettings
@@ -126,6 +128,13 @@ fun SettingsScreen(
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     val paletteLabel = paletteById(settings.paletteId).label
+    val app = context.applicationContext as RootdApp
+    LaunchedEffect(Unit) {
+        app.liftPicturePauseIfDue()
+        app.backups.refresh()
+    }
+    val states by app.backups.states.collectAsState()
+    val safeStart = app.picturesPaused.collectAsState().value
 
     var open by remember { mutableStateOf<SettingsSection?>(null) }
     var armed by remember { mutableStateOf(false) }
@@ -209,7 +218,7 @@ fun SettingsScreen(
                         if (!isOpen) {
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                sectionSummary(section, settings, paletteLabel, layout, homeRole.held, version),
+                                sectionSummary(section, settings, paletteLabel, layout, homeRole.held, version, stateCount = states.size),
                                 color = Term.InkDim,
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                 maxLines = 1,
@@ -247,7 +256,7 @@ fun SettingsScreen(
                                     onResetArmedAt = { newsArmedAt = it },
                                     resetModifier = Modifier.onGloballyPositioned { newsResetAt[0] = it },
                                 )
-                                SettingsSection.BACKUP -> Unit
+                                SettingsSection.BACKUP -> BackupSection(app.backups, safeStart, onClose)
                                 SettingsSection.SYSTEM -> SystemSection(homeRole, version)
                             }
                         }

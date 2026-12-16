@@ -59,13 +59,24 @@ class LayoutStore(private val file: File, private val scope: CoroutineScope) {
      */
     val removed: SharedFlow<List<GridItem>> = removedFlow.asSharedFlow()
 
+    /**
+     * Called on the changing thread after an [update] that made the layout different, with the value before it;
+     * its exceptions are caught (the change stands). Set once, by the backups' watch.
+     */
+    @Volatile var onChanged: ((before: HomeLayout) -> Unit)? = null
+
     /** Changes the stored layout; a change that leaves it equal writes nothing. */
     fun update(change: (HomeLayout) -> HomeLayout) {
         var gone = emptyList<GridItem>()
         var changed = false
-        state.update { old -> change(old).also { gone = removedItems(old, it); changed = it != old } }
+        var before: HomeLayout? = null
+        state.update { old -> change(old).also { before = old; gone = removedItems(old, it); changed = it != old } }
         if (gone.isNotEmpty()) removedFlow.tryEmit(gone)
         if (!changed) return
+        before?.let { old ->
+            runCatching { onChanged?.invoke(old) }
+                .onFailure { Log.w("LayoutStore", "change hook failed: ${it.javaClass.simpleName}") }
+        }
         scope.launch(Dispatchers.IO) {
             writeLock.withLock {
                 if (!setAside()) return@withLock

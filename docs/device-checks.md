@@ -699,3 +699,12 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Dieselbe Sitzung wartet in Termux auf eine Antwort (Erlaubnis-Frage oder Dialog, Zeile `waiting`): Tipp bringt Termux nach vorn, dort die Frage beantworten.
 - [ ] Gegenprobe Hintergrund-Sitzung: Tipp auf eine im Hintergrund laufende Sitzung öffnet weiter die Claude-App; `[terminal]` hängt sich in Termux an sie an (wie bisher).
 - [ ] Sollte Termux sich nicht öffnen lassen: rot `termux not reachable`.
+
+## 0.6.0
+
+### Stände merken
+- [ ] `settings → backup` zeigt rechts in der Kopfzeile `none` bzw. die Anzahl (`1 state`, `5 states`).
+- [ ] `[save now]` → oben erscheint `today <uhrzeit>` mit `saved by you`, sonst passiert nichts (keine Zeile).
+- [ ] Eine Zeile antippen → darunter `[delete]`; antippen → die Zeile ist weg, ohne Rückfrage. Eine andere Zeile antippen verschiebt `[delete]` dorthin, dieselbe Zeile noch einmal klappt es zu.
+- [ ] Eine andere Einstellung ändern (etwa das Farbschema) und den Bereich neu öffnen → eine Zeile `auto` mit dem Stand davor (nur bei der ersten Änderung des Tages).
+- [ ] Nach `:crash` (sicherer Start) eine Einstellung ändern → keine neue `auto`-Zeile; im Bereich steht `not during safe start`.
