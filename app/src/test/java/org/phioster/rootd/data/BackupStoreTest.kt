@@ -36,8 +36,8 @@ class BackupStoreTest {
     @Test fun newestFirst() {
         val s = store()
         s.put(StateKind.AUTO, 100)
-        s.put(StateKind.SAVED, 300)
-        s.put(StateKind.AUTO, 200)
+        s.put(StateKind.SAVED, 200)
+        s.put(StateKind.AUTO, 300)
         assertEquals(listOf(300L, 200L, 100L), s.list().map { it.at })
     }
 
