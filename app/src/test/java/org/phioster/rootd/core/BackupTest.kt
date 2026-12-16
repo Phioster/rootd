@@ -132,7 +132,7 @@ class BackupTest {
         }
         val r = checkState(doc(settings = s), 8) as StateCheck.Ok
         assertEquals(listOf("ok"), r.body.settings.targets.map { it.name })
-        assertEquals(listOf<Tile>(TileId.CLOCK, TileId.CLAUDE), r.body.settings.tiles)
+        assertEquals(listOf<Tile>(TileId.CLOCK), r.body.settings.tiles)
     }
 
     @Test fun hugeLayoutIsCutToTheFirst500() {

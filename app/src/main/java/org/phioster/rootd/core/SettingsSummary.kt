@@ -1,7 +1,7 @@
 package org.phioster.rootd.core
 
 /** The settings screen's sections, top to bottom (spec 7.12). */
-enum class SettingsSection { THEME, TILES, DOCK, SHORTCUTS, DRAWER, HOME, CLAUDE, NEWS, SYSTEM }
+enum class SettingsSection { THEME, TILES, DOCK, SHORTCUTS, DRAWER, HOME, CLAUDE, NEWS, BACKUP, SYSTEM }
 
 /** The short state shown on the right of a closed section's row (`japan neon`, `6 shown`, `4 apps`, …). */
 fun sectionSummary(
@@ -11,6 +11,7 @@ fun sectionSummary(
     layout: HomeLayout,
     isHomeApp: Boolean,
     version: String,
+    stateCount: Int = 0,
 ): String = when (section) {
     SettingsSection.THEME -> paletteLabel.lowercase() +
         if (settings.backgroundMode == BackgroundMode.PRESET) "" else ", ${settings.backgroundMode.id}"
@@ -29,6 +30,7 @@ fun sectionSummary(
     SettingsSection.HOME -> plural(layout.pageCount, "page") + ", " + plural(layout.items.size, "item")
     SettingsSection.CLAUDE -> if (settings.claudePins.isEmpty()) "none pinned" else "${settings.claudePins.size} pinned"
     SettingsSection.NEWS -> if (!settings.newsEnabled) "off" else plural(settings.newsSources.count { it.enabled }, "source")
+    SettingsSection.BACKUP -> backupSummary(stateCount)
     SettingsSection.SYSTEM -> (if (isHomeApp) "home app" else "not home app") + ", v$version"
 }
 

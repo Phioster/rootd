@@ -247,6 +247,7 @@ fun SettingsScreen(
                                     onResetArmedAt = { newsArmedAt = it },
                                     resetModifier = Modifier.onGloballyPositioned { newsResetAt[0] = it },
                                 )
+                                SettingsSection.BACKUP -> Unit
                                 SettingsSection.SYSTEM -> SystemSection(homeRole, version)
                             }
                         }
