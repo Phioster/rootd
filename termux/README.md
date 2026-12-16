@@ -6,13 +6,33 @@ JSON-Dokument aus (nur `term` nicht: es wird zu `claude` oder schreibt bei einem
 lesbare Zeile ins Termux-Fenster, Exit 1).
 
 ```
-rootd-claude list [<projektordner>…]   # die Ordner aus RootDs Einstellungen (claude → folders)
-rootd-claude start <key>              # key = s:<sitzungs-id> | p:<ordner>
-rootd-claude term <key>               # Sitzung im Termux-Fenster
-rootd-claude new <name> <beschreibung>
-rootd-claude stop <key>               # beendet genau eine Hintergrund-Sitzung (claude stop)
+rootd-claude list [<projektordner>…]   # die Ordner aus RootDs Einstellungen (glenn → folders)
+rootd-claude start <key>              # key = s:<sitzungs-id> | p:<ordner> (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
+rootd-claude term <key>               # Sitzung im Termux-Fenster (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
+rootd-claude new <name> <beschreibung> # (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
+rootd-claude stop <key>               # beendet genau eine Hintergrund-Sitzung (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
 rootd-claude folders                  # nur lesend: die Ordner direkt in ~ für [+ folder]
 ```
+
+RootD 0.7.0 ruft nur noch `list` und `folders` auf; jeden Tipp übergibt es an Glenn Code. `start`, `term`, `new`
+und `stop` bleiben unverändert für eine Version, weil RootD 0.6.0 sie aufruft und `install.sh` vor der neuen App
+laufen kann.
+
+**Woher die Liste kommt:** Die Zeilen kommen aus `~/.claude-sessions` und den angehefteten Ordnern, Titel und
+`last` aus den Transkripten. Ob eine Sitzung läuft, wartet oder fertig ist, steht in der Statusdatei von Glenn Code,
+`~/.glenncode/status.json`, solange dessen Helfer lebt (`pid` aus der Datei, `kill -0`). Lebt er nicht, fehlt die
+Datei, ist sie kaputt oder größer als 2 MiB, antwortet `list` Byte für Byte wie in 0.6.0 aus `claude agents --json`
+und den Transkripten (siehe unten).
+Mit der Datei: `working`, `waiting` und `idle` laufen (`wait` bei `waiting`, `idle` bei `idle`, ein unbekannter
+Zustand zählt wie `idle`), `done`, `stopped` und `failed` nicht; `claude agents` wird nicht gefragt, `agents` ist
+`true`, `bg` und `term` sind immer `false` (RootD 0.6.0 bietet dann kein `[stop]` und holt Termux nicht nach vorn).
+Der Titel ist der Name aus `~/.claude-sessions`, sonst der `title` der Datei, sonst der aus `claude-titel`; `last` ist
+das Neuere aus Transkript und Datei. Eine Projektzeile zählt alle Sitzungen mit diesem `cwd`; hat ihr Ordner kein
+Transkript, bekommt sie die Kennung der neuesten laufenden Sitzung dort. Laufende Sitzungen, die keine Zeile haben,
+werden eigene Zeilen (Titel darf leer sein); beendete fügen nie Zeilen hinzu. Die Datei ist feindlicher Text: ein
+kaputter Eintrag fällt einzeln weg, Titel werden einzeilig und höchstens 200 Zeichen, ein `cwd`, das nicht absolut
+ist oder Steuerzeichen enthält, wird leer, gelesen werden höchstens die ersten 500 Einträge; nichts davon kommt nach
+stderr.
 
 ## Einrichten
 
@@ -22,8 +42,8 @@ bash ~/rootd/termux/install.sh
 
 Kopiert das Skript nach `~/.local/bin/rootd-claude` (überschreibt nur ein früheres
 `rootd-claude`), prüft `jq`, `flock`, `claude` und `allow-external-apps = true` in
-`~/.termux/termux.properties` und sagt, was fehlt. Tests: `nice -n 19 termux/test.sh`
-(laufen nur in einem Wegwerf-HOME).
+`~/.termux/termux.properties` und sagt, was fehlt; ob `~/.glenncode/status.json` da ist, meldet es nur als
+Hinweis. Tests: `termux/test.sh` (laufen nur in einem Wegwerf-HOME, mit falscher Statusdatei und falschem Helfer).
 
 **`allow-external-apps`:** Termux liest `termux.properties` nur neu ein, wenn sein Fenster offen
 ist. Nach dem Eintragen von `allow-external-apps = true` also Termux öffnen und dort

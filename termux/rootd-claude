@@ -2,9 +2,15 @@
 # rootd-claude: Claude sessions for the RootD launcher.
 #   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
 #                               {key,kind,id,title,dir,last,running,wait,bg,idle,term[,alias]}
+#                               Sources: rows from ~/.claude-sessions and the pinned folders (titles and `last`
+#                               from the transcripts). Their state comes from Glenn Code's status file
+#                               ~/.glenncode/status.json while its helper lives (`status_sessions`; its running
+#                               sessions also add rows, `bg` and `term` are false); otherwise, as in 0.6.0, from
+#                               `claude agents --json`:
 #                               wait: a session waits for the owner (status "waiting", or state "blocked" with no
 #                               status: its process is gone); idle: active, none waits, and every session has
 #                               status "idle" (or no status and state "done"); term: one is open in a terminal
+#   start, term, new, stop: kept unchanged only for RootD 0.6.0 (0.7.0 calls only list and folders); gone in 0.8.0.
 #   start <key>                 background start unless already active
 #   term <key>                  foreground claude in this terminal (exec)
 #   new <name> <description>    folder + background start + line in ~/.claude-sessions
@@ -47,6 +53,38 @@ newest() { local f best="" bt=-1 t fs=(); for f in "$PROJECTS/$(slug "$1")"/*.js
 agents() { local a; a=$(exec 9>&-; "$CLAUDE" agents --json "$@" 2>/dev/null </dev/null) \
   && a=$(jq -c 'if type == "array" then map(objects) else error end' <<<"$a" 2>/dev/null) \
   && { printf '%s' "$a"; return 0; }; printf '[]'; return 1; }
+# Glenn Code's status file (spec 7.19), written by its helper. status_sessions is its ONLY reader: it prints the
+# sessions as a normalized JSON array [{id,cwd,title,state,last}] and returns 0, or prints nothing and returns 1
+# (file missing, unreadable, over 2 MiB, not exactly one JSON object, sessions not an array, pid missing, not an
+# integer in 2..4194304, or kill -0 fails: the helper is not alive). One jq call reads the file once. Every field is
+# hostile text: an entry without a usable id drops alone; cwd only if absolute, <= 1000 characters, no control
+# character, else ""; title with control characters as spaces, whitespace runs as one space, trimmed, cut to 200
+# (only its first 2000 characters are looked at); state one of six, anything else "idle"; last ms -> s, else 0.
+# At most the first 500 entries. at, version, source and unknown fields are read by nobody.
+GLENN_STATUS="$HOME/.glenncode/status.json"
+GLENN_MAX=2097152
+status_sessions() { local f=$GLENN_STATUS s out pid arr
+  [ -f "$f" ] && [ -r "$f" ] || return 1
+  s=$(stat -L -c %s -- "$f" 2>/dev/null) && [[ $s =~ ^[0-9]+$ ]] && [ "$s" -le "$GLENN_MAX" ] || return 1
+  out=$(jq -rs 'def ctl: . < 32 or (. >= 127 and . < 160);
+    if length == 1 then .[0] else error("not one document") end
+    | if type == "object" and (.sessions | type) == "array" then . else error("not a status file") end
+    | (.pid | if type == "number" and . == floor and . > 1 and . < 4194305 then floor | tostring else "-" end),
+      (.sessions[:500] | map(select(type == "object" and (.id | type) == "string"
+          and (.id | test("\\A[0-9A-Fa-f][0-9A-Fa-f-]{0,63}\\z")))
+        | {id,
+           cwd: (.cwd | if type == "string" and startswith("/") and length <= 1000 and (explode | any(ctl) | not)
+                  then . else "" end),
+           title: (.title | if type == "string" then explode | .[:2000] | map(if ctl then 32 else . end) | implode
+                  | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ") | .[:200] else "" end),
+           state: (.state | if IN("working", "waiting", "idle", "done", "stopped", "failed") then . else "idle" end),
+           last: (.last | if type == "number" and . >= 0 and . < 1e15 then . / 1000 | floor else 0 end)})
+        | tojson)' "$f" 2>/dev/null) || return 1
+  pid=${out%%$'\n'*}; arr=${out#*$'\n'}
+  [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null || return 1
+  [[ $arr == '['* ]] || return 1
+  printf '%s' "$arr"; }
+
 title_of() { local f t=""; f=$(transcript "$1") && t=$("$TITLE" "$f" --nur-eigener 2>/dev/null); printf '%s' "${t:-$2}"; }
 
 # Title cache for `list` (the transcript title is read from the end of files that can be hundreds of MB, one
@@ -113,10 +151,12 @@ active_entry() { jq -c --arg id "$R_ID" --arg dir "$R_DIR" --arg kind "$R_KIND" 
   'map(select((.sessionId == $id and $id != "") or ($kind == "project" and .cwd == $dir))) | first // empty' <<<"$1"; }
 
 cmd_list() {
-  local a known=true d n f id seen=() s p t k i dirty=0 re=$'^[0-9]+\t[0-9]+$'
+  local a known=true g d n f id seen=() s p t k i dirty=0 re=$'^[0-9]+\t[0-9]+$'
   local rm=() ri=() rd=() rf=() paths=() args=()
   local -A st=() own=()
-  a=$(agents) || { known=false; echo "rootd-claude: claude agents --json failed; running unknown" >&2; }
+  # Glenn's helper alive and its file readable: claude agents is not asked. Otherwise g is null and all below is 0.6.0.
+  if g=$(status_sessions); then a='[]'
+  else g=null; a=$(agents) || { known=false; echo "rootd-claude: claude agents --json failed; running unknown" >&2; }; fi
   # Map lines first, then one stat for all their transcripts, then their titles (cached), then one jq.
   row() { local f T_F=""; seen+=("$3"); rm+=("$1"); ri+=("$2"); rd+=("$3")
     for f in "$PROJECTS"/*/"$2.jsonl"; do [ -f "$f" ] && { T_F=$f; break; }; done
@@ -156,28 +196,56 @@ cmd_list() {
   # (trimmed) unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
   # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
   # shown, the live name first, else the transcript's title (so a filter still finds it by that name).
+  # With Glenn's file ($g, read from stdin; null without it) the file's sessions take the place of claude agents:
+  # an item's entries are those with its session id, or for a project every one whose cwd is its folder; `running`
+  # any of them is working, waiting or idle; `wait` one is waiting; `idle` running and all running ones idle; `bg`
+  # and `term` false (RootD 0.6.0 then offers no [stop] and never brings Termux forward for them); the live name is
+  # the file's title; `last` the newest of the transcript and the file. A project without a transcript takes the id
+  # of its newest running session (so a tap opens that one). Running sessions no row has (by id) become rows of
+  # their own; done, stopped and failed ones never do.
   # Items as positional arguments, six per item: s id own dir last map | p id title dir last "".
-  jq -cn --argjson a "$a" --argjson k "$known" '[$ARGS.positional | range(0; length; 6) as $n | .[$n:$n + 6]
+  jq -cn --argjson a "$a" --argjson k "$known" 'def run: .state == "working" or .state == "waiting" or .state == "idle";
+    input as $g
+    | [$ARGS.positional | range(0; length; 6) as $n | .[$n:$n + 6]
     | if .[0] == "s" then {key:("s:"+.[1]),kind:"session",id:.[1],title:.[5],dir:.[3],last:(.[4] | tonumber),map:.[5],own:.[2]}
       else {key:("p:"+.[3]),kind:"project",id:.[1],title:.[2],dir:.[3],last:(.[4] | tonumber)} end]
-    | {v:1,agents:$k,items:map(. as $i
-    | [$a[] | select(if $i.kind == "session" then .sessionId == $i.id else .cwd == $i.dir end)] as $es
-    | any($es[]; .status == "waiting" or (.state == "blocked" and .status == null)) as $w
-    | . + {running: ($es | length > 0), wait: $w,
-           bg: (($es | length) == 1 and $es[0].kind == "background"),
-           idle: (($es | length > 0) and ($w | not) and all($es[]; .status == "idle" or (.status == null and .state == "done"))),
-           term: any($es[]; .kind == "interactive")}
-    | ((if $i.kind == "session" then ($es[0].name? // "") else "" end)
-        | if type == "string" and test("\\S") then . else "" end) as $live
+    | if $g == null then . else map(if .kind == "project" and .id == "" then . as $p
+        | ([$g[] | select(.cwd == $p.dir and run)] | max_by(.last) | .id?) as $x
+        | if $x != null then .id = $x else . end else . end) end
+    | . as $rows
+    | {v:1,agents:$k,items:(map(. as $i
+    | if $g == null then
+        [$a[] | select(if $i.kind == "session" then .sessionId == $i.id else .cwd == $i.dir end)] as $es
+        | any($es[]; .status == "waiting" or (.state == "blocked" and .status == null)) as $w
+        | . + {running: ($es | length > 0), wait: $w,
+               bg: (($es | length) == 1 and $es[0].kind == "background"),
+               idle: (($es | length > 0) and ($w | not) and all($es[]; .status == "idle" or (.status == null and .state == "done"))),
+               term: any($es[]; .kind == "interactive")}
+        | . + {live: (if $i.kind == "session" then ($es[0].name? // "") else "" end)}
+      else
+        [$g[] | select(if $i.kind == "session" then .id == $i.id else .cwd == $i.dir end)] as $fs
+        | [$fs[] | select(run)] as $rs
+        | . + {running: ($rs | length > 0), wait: any($rs[]; .state == "waiting"), bg: false,
+               idle: (($rs | length > 0) and all($rs[]; .state == "idle")), term: false,
+               live: (if $i.kind == "session" then ($fs[0].title // "") else "" end)}
+        | .last = ([.last, $fs[].last] | max)
+      end
+    | (.live | if type == "string" and test("\\S") then . else "" end) as $live
     | ((.map? // "") | if type == "string" then . else "" end) as $m
     | ($m | sub("^[ \\t\\n\\r\\f\\v]+"; "") | sub("[ \\t\\n\\r\\f\\v]+$"; "")) as $mt
-    | ((.own? // "") | if type == "string" then . else "" end) as $o | del(.map, .own)
+    | ((.own? // "") | if type == "string" then . else "" end) as $o | del(.map, .own, .live)
     | if $i.kind != "session" then . else
         (if ($m | test("\\S")) then $mt elif $live != "" then $live elif ($o | test("\\S")) then $o else $m end) as $t
         | .title = $t
         | ([$live, $o] | map(select(test("\\S") and . != $t)) | first) as $al
         | if $al != null then . + {alias: $al} else . end
-      end)}' --args -- "${args[@]}"
+      end)
+    + (if $g == null then [] else
+        reduce ($g[] | select(run)) as $e ({u: ($rows | map(select(.id != "") | {key: .id, value: true}) | from_entries), o: []};
+          if .u[$e.id] then . else .u[$e.id] = true
+            | .o += [{key: ("s:" + $e.id), kind: "session", id: $e.id, title: $e.title, dir: $e.cwd, last: $e.last,
+                      running: true, wait: ($e.state == "waiting"), bg: false, idle: ($e.state == "idle"), term: false}] end)
+        | .o end))}' --args -- "${args[@]}" <<<"$g"
 }
 
 # The session lock (I4): one lock file per session (s: and p: of one session share it, a fresh start of a

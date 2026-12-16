@@ -24,6 +24,9 @@ if W=$(PATH="$TBIN:$PATH" command -v termux-wifi-enable); then
   echo "ok:     termux-wifi-enable gefunden: $W"
   echo "        (dazu muss die App Termux:API installiert sein)"
 else echo "fehlt:  termux-wifi-enable (pkg install termux-api, dazu die App Termux:API) – nur für :wifi restart"; FEHLER=1; fi
+# Glenn Codes Statusdatei: nur nachgesehen, ob es sie gibt (nie gelesen); fehlt sie, ist das kein Fehler.
+if [ -f "$HOME/.glenncode/status.json" ]; then echo "ok:     Glenn-Statusdatei gefunden"
+else echo "hinweis: keine ~/.glenncode/status.json – RootD zeigt die Sitzungen wie bisher (claude agents)"; fi
 
 # Termux liest seine Einstellungen nur neu ein, wenn sein Fenster offen ist: nach dem Eintragen
 # Termux öffnen und dort termux-reload-settings ausführen. Nie "Beenden erzwingen" – das beendet
@@ -52,6 +55,6 @@ if [ -e "$SYS_DEST" ] && ! head -n 3 "$SYS_DEST" 2>/dev/null | grep -q '^# rootd
 fi
 install -m 755 "$SYS_SRC" "$SYS_DEST" || { echo "abbruch: kopieren nach $SYS_DEST fehlgeschlagen."; exit 1; }
 echo "ok:     $SYS_DEST installiert"
-[ "$FEHLER" = 0 ] && echo "fertig: RootD kann Claude-Sitzungen anzeigen und starten und das WLAN neu starten." \
+[ "$FEHLER" = 0 ] && echo "fertig: RootD kann Sitzungen anzeigen und an Glenn Code übergeben und das WLAN neu starten." \
   || echo "fertig, aber oben fehlt noch etwas."
 exit "$FEHLER"

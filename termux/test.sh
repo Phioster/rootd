@@ -286,7 +286,7 @@ gfile "$LIVE" "$G6"; s=$(date +%s%N); GL=$(glist); rc=$?; e=$(( ($(date +%s%N) -
 check "600 entries: exactly the first 500 as rows" "$GL" '[.items[] | select(.id | startswith("d0"))] | length == 500'
 check "600 entries: the 501st absent" "$GL" '[.items[] | select(.id == "d0000501-0000-4000-8000-000000000000")] | length == 0'
 gfile "$LIVE" "$(jq -c 'map(.state = "done")' <<<"$G6")"; GL=$(glist)
-check "600 done entries: no rows, the short list stays short" "$GL" '[.items[] | select(.id | startswith("d0"))] | length == 0 and (.items | length) == 9'
+check "600 done entries: no rows, the short list stays short" "$GL" '([.items[] | select(.id | startswith("d0"))] | length == 0) and (.items | length) == 9'
 
 GP=0; for w in "File One" "File Title" 'Say "hi"' "Proj Idle" "Proj Wait" "Proj Four" "Glenn Done" "Gone " "Empty Work" \
   "Glenn Good" glenn-secret glenn-good rel/dir "$E1" "$F1" "$F8" "$B3"; do grep -qF -- "$w" "$T/stderr" && { GP=1; bad "privacy: $w in stderr"; }; done
