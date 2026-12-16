@@ -775,6 +775,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 
 - [ ] Die Kachel heißt `glenn`, die Liste `> glenn`.
 - [ ] `:glenn`, `:g`, `:claude` und `:c` öffnen dieselbe Liste.
+- [ ] `:cl` (wie in 0.6.0) zeigt die Zeile `:glenn`; Enter öffnet dieselbe Liste.
 - [ ] `settings → glenn` (früher `claude`) zeigt angeheftete Einträge, `folders` und `[+ folder]` wie bisher.
 - [ ] `settings → tiles` nennt die Kachel `glenn`.
 - [ ] Kachel an/aus und ihre Stelle sind nach dem Update unverändert.

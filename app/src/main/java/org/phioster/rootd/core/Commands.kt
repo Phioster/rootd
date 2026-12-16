@@ -26,7 +26,7 @@ val COMMANDS: List<CommandSpec> = listOf(
     CommandSpec(CommandId.YT, "yt", ArgKind.TEXT, "query", "youtube morphe"),
     CommandSpec(CommandId.SP, "sp", ArgKind.TEXT, "query", "spotify"),
     CommandSpec(CommandId.WEB, "web", ArgKind.TEXT, "text", "web search"),
-    // `:claude` and `:c` stay as second names (7.19); hits list names only, so `:cla` no longer lists it.
+    // `:claude` and `:c` stay as second names (7.19); `:cl` … `:claud` still list it, shown as `:glenn`.
     CommandSpec(CommandId.CLAUDE, "glenn", ArgKind.NONE, "", "sessions", aliases = listOf("g", "claude", "c")),
     CommandSpec(CommandId.NEWS, "news", ArgKind.NONE, "", "news page"),
     CommandSpec(CommandId.SETTINGS, "settings", ArgKind.NONE, "", "rootd settings"),
@@ -85,7 +85,14 @@ fun commandInput(query: String): CommandInput? {
     }
     val arg = if (resolved == null) "" else cleanCommandText(body.substring(resolvedLen), MAX_ARG)
 
-    val matching = COMMANDS.filter { it != resolved && (it.name.startsWith(lower) || it.name.split(' ').any { w -> w.startsWith(lower) }) }
+    // A second name of 2+ letters is matched by prefixes of 2+ letters too (`:cl` lists `:glenn`, as `:claude`
+    // did in 0.6.0); a one-letter alias only exactly. Each command is listed once, under its first name.
+    val matching = COMMANDS.filter {
+        it != resolved && (
+            it.name.startsWith(lower) || it.name.split(' ').any { w -> w.startsWith(lower) } ||
+                (lower.length >= 2 && it.aliases.any { a -> a.length > 1 && a.startsWith(lower) })
+            )
+    }
     return CommandInput(text, resolved, arg, listOfNotNull(resolved) + matching)
 }
 

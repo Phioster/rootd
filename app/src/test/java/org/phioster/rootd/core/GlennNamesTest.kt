@@ -25,9 +25,36 @@ class GlennNamesTest {
         assertTrue(COMMANDS.none { it.name == "claude" })
     }
 
-    // Controller's decision: `claude` and `c` are second names only, so a prefix of `claude` lists nothing.
-    @Test fun aPrefixOfTheSecondNameListsNothing() {
-        assertTrue(commandInput(":cla")!!.hits.isEmpty())
+    // Fix round 1: as in 0.6.0, `:cl` + Enter runs the command; the row shows its first name.
+    @Test fun aPrefixOfTheSecondNameListsGlennAndEnterRunsIt() {
+        for (q in listOf(":cl", ":cla", ":claud", ":CLA")) {
+            val i = commandInput(q)!!
+            assertEquals(q, listOf(":glenn"), i.hits.map { it.title })
+            assertEquals(q, CommandStep.Run(CommandId.CLAUDE, ""), commandEnter(i))
+        }
+    }
+
+    @Test fun oneLetterPrefixesAndGlPrefixAreUnchanged() {
+        assertEquals(listOf("glenn", "call", "crash", "crashloop"), commandInput(":c")!!.hits.map { it.name })
+        assertEquals(listOf("glenn"), commandInput(":gl")!!.hits.map { it.name })
+        assertEquals(listOf("glenn"), commandInput(":g")!!.hits.map { it.name })
+        assertEquals(listOf("call"), commandInput(":ca")!!.hits.map { it.name })
+        assertEquals(listOf("crash", "crashloop"), commandInput(":cr")!!.hits.map { it.name })
+    }
+
+    // `claude` is the only alias of 2+ letters; no other command gains or loses a row by the alias rule.
+    @Test fun onlyGlennHasMultiLetterAliases() {
+        assertEquals(listOf(CommandId.CLAUDE), COMMANDS.filter { s -> s.aliases.any { it.length > 1 } }.map { it.id })
+    }
+
+    @Test fun noCommandIsListedTwice() {
+        val queries = ArrayList<String>()
+        for (spec in COMMANDS) for (n in listOf(spec.name) + spec.aliases) for (k in 1..n.length) queries.add(":" + n.substring(0, k))
+        queries += listOf(":", ":CLAUDE", ":Gle", " :cl ")
+        for (q in queries) {
+            val hits = commandInput(q)!!.hits
+            assertEquals(q, hits.size, hits.toSet().size)
+        }
     }
 
     // ---- tile and settings section ----
