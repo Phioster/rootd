@@ -24,6 +24,7 @@ import org.phioster.rootd.core.edited
 import org.phioster.rootd.core.encodeLayout
 import org.phioster.rootd.core.isLayoutDocument
 import org.phioster.rootd.core.removedItems
+import org.phioster.rootd.core.replacedWidgets
 
 class LayoutStore(private val file: File, private val scope: CoroutineScope) {
     /**
@@ -66,11 +67,20 @@ class LayoutStore(private val file: File, private val scope: CoroutineScope) {
     @Volatile var onChanged: ((before: HomeLayout) -> Unit)? = null
 
     /** Changes the stored layout; a change that leaves it equal writes nothing. */
-    fun update(change: (HomeLayout) -> HomeLayout) {
+    fun update(change: (HomeLayout) -> HomeLayout) = applyChange(change, ::removedItems)
+
+    /**
+     * Puts [next] in place as a whole (a restore). Item ids of the two layouts are unrelated, so what shows on
+     * [removed] is decided by widget id ([replacedWidgets]: the widgets whose id [next] no longer uses), once
+     * each; otherwise exactly an [update] (hook, write).
+     */
+    fun replace(next: HomeLayout) = applyChange({ next }, ::replacedWidgets)
+
+    private fun applyChange(change: (HomeLayout) -> HomeLayout, removals: (old: HomeLayout, new: HomeLayout) -> List<GridItem>) {
         var gone = emptyList<GridItem>()
         var changed = false
         var before: HomeLayout? = null
-        state.update { old -> change(old).also { before = old; gone = removedItems(old, it); changed = it != old } }
+        state.update { old -> change(old).also { before = old; gone = removals(old, it); changed = it != old } }
         if (gone.isNotEmpty()) removedFlow.tryEmit(gone)
         if (!changed) return
         before?.let { old ->

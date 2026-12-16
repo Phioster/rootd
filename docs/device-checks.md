@@ -708,3 +708,10 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Eine Zeile antippen → darunter `[delete]`; antippen → die Zeile ist weg, ohne Rückfrage. Eine andere Zeile antippen verschiebt `[delete]` dorthin, dieselbe Zeile noch einmal klappt es zu.
 - [ ] Eine andere Einstellung ändern (etwa das Farbschema) und den Bereich neu öffnen → eine Zeile `auto` mit dem Stand davor (nur bei der ersten Änderung des Tages).
 - [ ] Nach `:crash` (sicherer Start) eine Einstellung ändern → keine neue `auto`-Zeile; im Bereich steht `not during safe start`.
+
+### Zurückholen
+- [ ] Vorher `[save now]`; dann eine App auf die Startseite legen, ein Widget entfernen, das Farbschema ändern.
+- [ ] Die `saved by you`-Zeile antippen → `[restore] [delete]`; `[restore]` → die Einstellungen schließen sich, unten steht kurz `restored`; Farbschema, App und Widget sind wie vorher, ohne Rückfrage.
+- [ ] Das Widget zeigt wieder seinen Inhalt (oder `tap to restore`, falls es eine Einrichtung braucht).
+- [ ] Oben im Bereich steht jetzt `before restore`; dessen `[restore]` holt den Stand von eben zurück.
+- [ ] Nach `:crash` bietet eine aufgeklappte Zeile nur `[delete]`.

@@ -30,6 +30,9 @@ class SettingsStore(private val file: File, private val scope: CoroutineScope) {
      */
     @Volatile var onChanged: ((before: RootdSettings) -> Unit)? = null
 
+    /** Sets the settings to [next] as a whole (a restore); otherwise exactly an [update]. */
+    fun replace(next: RootdSettings) = update { next }
+
     fun update(change: (RootdSettings) -> RootdSettings) {
         var before: RootdSettings? = null
         var changed = false

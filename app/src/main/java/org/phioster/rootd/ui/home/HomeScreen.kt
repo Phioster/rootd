@@ -184,6 +184,15 @@ fun HomeScreen(
         delay(NOT_FOUND_MS)
         app.claudeRepository.noteShown(note.id)
     }
+    // A restore's outcome (`restored`, or why not), the same way: once RootD is in front, for its full time.
+    val backupNote by app.backups.note.collectAsState()
+    LaunchedEffect(backupNote?.id, resumed) {
+        val note = backupNote ?: return@LaunchedEffect
+        if (!resumed) return@LaunchedEffect
+        say(note.text, ok = note.ok)
+        delay(NOT_FOUND_MS)
+        app.backups.noteShown(note.id)
+    }
     var claudeMode by remember { mutableStateOf(ClaudePanelMode.LIST) }
     LaunchedEffect(claudeOpen) {
         if (claudeOpen) { claudeMode = ClaudePanelMode.LIST; app.claudeRepository.panelOpened() }

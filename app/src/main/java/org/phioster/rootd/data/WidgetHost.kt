@@ -86,9 +86,10 @@ class WidgetHost(context: Context) {
         pendingIds.remove(widgetId)
     }
 
+    /** Gives [widgetId] back to the service; an invalid or negative id (a `tap to restore` placeholder) never reaches it. */
     fun delete(widgetId: Int) {
         pendingIds.remove(widgetId)
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        if (widgetId <= AppWidgetManager.INVALID_APPWIDGET_ID) return
         call("delete $widgetId") { host.deleteAppWidgetId(widgetId) }
     }
 

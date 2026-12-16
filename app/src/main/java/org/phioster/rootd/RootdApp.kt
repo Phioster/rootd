@@ -114,8 +114,8 @@ class RootdApp : Application() {
     val torch by lazy { Torch(this) }
 
     /**
-     * Saved states (spec 7.18): created by [decideSafeStart] (its hooks) or the settings, never on the
-     * crash-forward path; touches no file until a change, a refresh or a save.
+     * Saved states (spec 7.18): created by [decideSafeStart] (its hooks), the settings or the home screen (the
+     * restore's note), never on the crash-forward path; touches no file until a change, a refresh or a save.
      */
     val backups by lazy {
         val info = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
@@ -298,7 +298,8 @@ class RootdApp : Application() {
         }
         appScope.launch(Dispatchers.IO) {
             val gone = layoutStore.layout.value.uninstalledWidgetIds(
-                hasInfo = { widgetHost.info(it) != null },
+                // A placeholder (negative id) has no widget to ask about: it goes only with its app.
+                hasInfo = { it >= 0 && widgetHost.info(it) != null },
                 isInstalled = ::isInstalled,
             )
             if (gone.isNotEmpty()) {
