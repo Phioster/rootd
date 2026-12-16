@@ -1,24 +1,26 @@
 # rootd-claude
 
-Kleines Termux-Skript, über das RootD die Claude-Sitzungen anzeigt. Seit RootD 0.7.0 ruft die App
-nur noch `list` (die Liste und den Zähler der Kachel `glenn`, mit dem Zustand aus Glenn Codes Statusdatei)
-und `folders` (die Auswahl hinter `[+ folder]`) auf; Starten, Öffnen und neue Projekte übernimmt Glenn Code.
-`start`, `term`, `new` und `stop` bleiben nur für RootD 0.6.0 und entfallen mit 0.8.0. RootD ruft es per
-`RUN_COMMAND` auf; es gibt immer genau ein JSON-Dokument aus (nur `term` nicht: es wird zu `claude` oder schreibt bei einem Fehler eine
-lesbare Zeile ins Termux-Fenster, Exit 1).
+Kleines Termux-Skript, über das RootD die Claude-Sitzungen anzeigt. Es liest nur: `list` liefert die Liste und
+den Zähler der Kachel `glenn` (mit dem Zustand aus Glenn Codes Statusdatei), `folders` die Auswahl hinter
+`[+ folder]`. Gestartet, geöffnet und beendet werden Sitzungen in Glenn Code; RootD übergibt jeden Tipp dorthin.
+RootD ruft das Skript per `RUN_COMMAND` auf; es gibt immer genau ein JSON-Dokument aus.
 
 ```
 rootd-claude list [<projektordner>…]   # die Ordner aus RootDs Einstellungen (glenn → folders)
-rootd-claude start <key>              # key = s:<sitzungs-id> | p:<ordner> (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
-rootd-claude term <key>               # Sitzung im Termux-Fenster (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
-rootd-claude new <name> <beschreibung> # (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
-rootd-claude stop <key>               # beendet genau eine Hintergrund-Sitzung (nur noch für RootD 0.6.0, entfällt mit 0.8.0)
 rootd-claude folders                  # nur lesend: die Ordner direkt in ~ für [+ folder]
 ```
 
-RootD 0.7.0 ruft nur noch `list` und `folders` auf; jeden Tipp übergibt es an Glenn Code. `start`, `term`, `new`
-und `stop` bleiben unverändert für eine Version, weil RootD 0.6.0 sie aufruft und `install.sh` vor der neuen App
-laufen kann.
+**Seit 0.8.0 entfernt:** `start`, `term`, `new` und `stop`. Seit RootD 0.7.0 ruft die App sie nicht mehr auf
+(0.7.0 hatte sie nur noch für RootD 0.6.0 behalten). Wer sie trotzdem aufruft (eine alte App oder jemand in
+Termux), bekommt eine saubere Antwort und sonst nichts – kein Aufruf von `claude`, keine Datei geschrieben, Exit 1:
+
+```
+{"ok":false,"error":"gone","hint":"removed in 0.8.0 — sessions are started and stopped in Glenn Code"}
+```
+
+`term` war für ein Termux-Fenster gedacht und antwortet deshalb als lesbare Zeile:
+`rootd-claude: gone: removed in 0.8.0 — sessions are started and stopped in Glenn Code`. Ein unbekannter Befehl
+antwortet wie bisher `{"ok":false,"error":"usage"}`.
 
 **Woher die Liste kommt:** Die Zeilen kommen aus `~/.claude-sessions` und den angehefteten Ordnern, Titel und
 `last` aus den Transkripten. Ob eine Sitzung läuft, wartet oder fertig ist, steht in der Statusdatei von Glenn Code,
@@ -45,9 +47,10 @@ bash ~/rootd/termux/install.sh
 ```
 
 Kopiert das Skript nach `~/.local/bin/rootd-claude` (überschreibt nur ein früheres
-`rootd-claude`), prüft `jq`, `flock`, `claude` und `allow-external-apps = true` in
+`rootd-claude`), prüft `jq`, `claude` und `allow-external-apps = true` in
 `~/.termux/termux.properties` und sagt, was fehlt; ob `~/.glenncode/status.json` da ist, meldet es nur als
-Hinweis. Tests: `termux/test.sh` (laufen nur in einem Wegwerf-HOME, mit falscher Statusdatei und falschem Helfer).
+Hinweis. `flock` braucht das Skript seit 0.8.0 nicht mehr. Tests: `termux/test.sh` (laufen nur in einem
+Wegwerf-HOME, mit falscher Statusdatei und falschem Helfer).
 
 **`allow-external-apps`:** Termux liest `termux.properties` nur neu ein, wenn sein Fenster offen
 ist. Nach dem Eintragen von `allow-external-apps = true` also Termux öffnen und dort
@@ -60,8 +63,7 @@ beendet alle laufenden Claude-Sitzungen.
 Name aus `~/.claude-sessions` (Leerzeichen und Tabs an den Enden abgeschnitten), sonst (Name leer oder nur
 Leerzeichen) bei einer aktiven Sitzung der Name,
 den `claude agents --json` meldet (wie in der Claude-App; leer zählt nicht), sonst der eigene Titel aus
-`claude-titel`. Derselbe Name geht beim Start an `--remote-control` (nie ein leerer oder nur aus Leerzeichen
-bestehender: dann `claude`); `new` schneidet den Namen genauso zu. `alias` ist der andere bekannte
+`claude-titel`. `alias` ist der andere bekannte
 Name, wenn er vom gezeigten Titel abweicht: zuerst der Name aus der Claude-App, sonst der Titel aus
 `claude-titel` (damit der Filter in RootD die Sitzung auch unter ihm findet). `running`: die Sitzung ist aktiv, bei einer
 Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf den Besitzer, also
@@ -69,72 +71,33 @@ Projektzeile irgendeine Sitzung in ihrem Ordner. `wait`: eine davon wartet auf d
 `state` = `blocked` ohne `status` (der Prozess ist weg). `blocked` mit `status` `idle` oder `busy` wartet nicht
 (Entscheidung des Besitzers 2026-12-15). `idle`: aktiv, keine wartet, und jede hat ihren Zug beendet (`status`
 `idle`, oder ohne `status` mit `state` `done`); RootD zeigt dann `idle` statt `running` und zählt sie auf der
-Kachel nicht mit (ein älteres Skript ohne `idle` heißt für RootD: wie bisher). `bg`: genau eine Sitzung ist aktiv (bei einer
-Projektzeile: genau eine in ihrem Ordner), und sie läuft im Hintergrund – nur dann bietet RootD `[stop]` an
-(ein älteres Skript ohne `bg` heißt für RootD: kein `[stop]`). `term`: eine der aktiven Sitzungen ist in einem Termux-Fenster offen (`kind` `interactive`, auch wenn sie dort
-auf eine Antwort wartet). RootD hängt sich an so eine nicht an, sondern holt bei Tipp und `[terminal]` nur Termux
-nach vorn (`open in termux`; Entscheidung des Besitzers 2026-12-16; ein älteres Skript ohne `term` heißt für RootD:
-wie bisher). `term <key>` lehnt sie weiter ab (`running`, im Fenster die Zeile `this session is open in another
-termux terminal: swipe in from the left edge to switch`). `agents:false` heißt: `claude agents --json` hat
-nicht geantwortet, ob etwas läuft, ist unbekannt.
+Kachel nicht mit. `bg`: genau eine Sitzung ist aktiv (bei einer Projektzeile: genau eine in ihrem Ordner), und
+sie läuft im Hintergrund. `term`: eine der aktiven Sitzungen ist in einem Termux-Fenster offen (`kind`
+`interactive`). `bg` und `term` stehen weiter im Dokument (es bleibt Byte für Byte das von 0.6.0), RootD
+handelt seit 0.7.0 nach keinem von beiden. `agents:false` heißt: `claude agents --json` hat nicht geantwortet,
+ob etwas läuft, ist unbekannt.
 
 Den Titel aus `claude-titel` merkt sich `list` in `~/.cache/rootd/claude-titles` (je Transkript Pfad,
 Änderungszeit, Größe, Titel). Ist das Transkript unverändert (gleiche Zeit und Größe), wird es nicht noch
 einmal gelesen. Die Datei hält nur die Transkripte der letzten Liste, wird über eine Temp-Datei ersetzt und
 darf fehlen oder kaputt sein: dann werden die Titel einfach neu gelesen. Sie liefert nie mehr als einen Titel.
 
-`start` antwortet `{"ok":true,"state":"started"|"running"|"starting"}` oder
-`{"ok":false,"error":"…"}` (`unknown`, `dir`, `usage`, `agents`, `unsaved`, `start`, `copy`, `lock`),
-`new` `{"ok":true,"key":"s:<id>","dir":"<ordner>"}` oder `{"ok":false,"error":"…"}` (`name`, `exists`,
-`mkdir`, `dir`, `start`, `noid`). Fehlt `jq`, `claude` oder (bei `start`/`term`) `flock`, antwortet der
-Befehl `{"ok":false,"error":"jq missing"}` bzw. `"claude missing"` bzw. `"flock missing"` (Exit 1), nie
-mit einem nackten Exit 127.
+Fehlt `jq` oder (bei `list`) `claude`, antwortet der Befehl `{"ok":false,"error":"jq missing"}` bzw.
+`"claude missing"` (Exit 1), nie mit einem nackten Exit 127.
 
 `folders` antwortet `{"ok":true,"folders":["name",…]}`: die Ordner (oder Links auf Ordner) direkt in `~`, ohne
 versteckte, ohne `storage` und `claude-aufraeum-sicherung-*`, ohne Namen mit Steuerzeichen oder `|` oder über
 200 Zeichen, höchstens 500. Es liest nur und braucht kein `claude`. Ein älteres Skript kennt `folders` nicht und
 antwortet `{"ok":false,"error":"usage"}`; RootD zeigt dann `run termux/install.sh in termux`.
 
-`stop` antwortet `{"ok":true,"state":"stopped"}` (beendet, oder es lief nichts: dann wird nichts
-aufgerufen) oder `{"ok":false,"error":"…"}`: `interactive` (läuft in einem Termux-Fenster, wird nie beendet),
-`several` (ein Ordner mit mehreren Hintergrund-Sitzungen bzw. eine ID mehrfach gelistet: es wird nie geraten und
-nie mehr als eine beendet), `starting` (die Sperre ist belegt, oder ein Start vor weniger als 30 s ist noch nicht
-gelistet), `agents`, `stop` (`claude stop` schlug fehl oder `claude agents` nannte keine brauchbare ID), dazu
-`unknown`, `dir`, `usage` wie bei `start`. Es läuft unter derselben Sperre wie `start`/`term` und ruft genau
-einmal `claude stop <id>` auf, mit der `id` des Eintrags aus `claude agents --json` (der Kurz-ID, die `claude
---bg` als `backgrounded · <id>` meldet und mit der `term` sich per `claude attach` anhängt). Bei einem
-Schlüssel `s:` ist es der Eintrag mit dieser Sitzungs-ID, bei `p:` der eine Hintergrund-Eintrag unter denen,
-deren `cwd` der Ordner ist. Nie `claude rm`: das Gespräch bleibt gespeichert. Danach wird der Startstempel
-gelöscht. Ein älteres Skript ohne `stop` antwortet `usage`, RootD zeigt dann `not stopped`.
-
-**Sperre:** `start` hält je Sitzung (bzw. je Ordner bei einem frischen Start) mit `flock -n` eine
-Sperrdatei in `$TMPDIR` (`rootd-claude-<hash>.flock`), und zwar für die ganze Prüfung samt Start. Der
-Kernel gibt sie frei, sobald der Aufruf endet, auch wenn er abgeschossen wird; eine Sperre kann also nie
-„veralten“, solange ihr Halter lebt (ein hängendes `claude --bg` hält sie, bis es endet; zeigt eine Sitzung dauerhaft `starting`, den hängenden Aufruf in Termux mit `pkill -f 'rootd-claude start'` beenden, das beendet keine Claude-Sitzung). Ein zweiter
-Aufruf währenddessen antwortet `starting` (bzw. `running`, wenn die Sitzung schon gelistet ist). Dazu ein
-Stempel (Inhalt und Änderungszeit der Sperrdatei, unter der Sperre geschrieben beim Beginn und beim Ende
-des Starts): 30 s lang antwortet ein Aufruf für eine Sitzung, die `claude agents` noch nicht zeigt,
-`starting` statt sie ein zweites Mal zu starten. Ein fehlgeschlagener Start löscht den Stempel. `term`
-nimmt dieselbe Sperre (belegt: Zeile `this session is starting right now`), achtet auf den Stempel und
-schreibt ihn selbst, bevor es zu `claude` wird; die Sperre gibt es dabei ab (sonst hielte alles, was
-Claude im Hintergrund weiterlaufen lässt, sie für immer). Ein Anhängen (`attach`) an eine laufende
-Sitzung braucht keine Sperre.
-
 ## Was es nie anfasst
 
 - Die bestehenden Skripte (`~/.shortcuts/*`, `claude-titel`, `claude-projekt`) werden nur
-  gelesen bzw. nachgebaut, nie geändert.
-- `~/.claude-sessions` wird nur von `new` beschrieben: eine angehängte Zeile im Format von
-  „Neue Idee“, in einem einzigen Schreibvorgang (fehlt am Dateiende der Zeilenumbruch, wird er
-  in demselben Schreibvorgang vorangestellt). Zeilenumbrüche (`\n`, `\r`) und Tabulatoren im
-  Namen werden vorher zu Leerzeichen, `|` und `,` wie in „Neue Idee“ ebenfalls.
-- Es startet nie einen zweiten Prozess auf eine laufende Sitzung, soweit es selbst startet. Die eine
-  Lücke: das Termux-Widget bzw. ein Shortcut (`~/.shortcuts/claude`) kennt die Sperre nicht; startet
-  es dieselbe Sitzung in denselben zwei Sekunden wie RootD (bevor `claude agents` sie zeigt), laufen
-  zwei. Von sich aus stoppt oder löscht es nur eine einzige Art von Sitzung: eine Kopie, die Claude beim
-  Fortsetzen gerade selbst angelegt hat und die nachweislich vorher nicht da war (geht `claude agents --all`
-  schief, fehlt der Nachweis, und die Kopie bleibt). Sonst beendet nur `stop` etwas, und nur die eine
-  Hintergrund-Sitzung, nach der gefragt wurde (ohne sie zu löschen). Andere Sitzungen fasst es nie an.
+  gelesen, nie geändert.
+- `~/.claude-sessions` und `~/.glenncode/status.json` werden nur gelesen. Geschrieben wird nur der
+  Titel-Zwischenspeicher `~/.cache/rootd/claude-titles`.
+- Es startet, beendet und löscht keine Sitzung und ruft `claude` nur als `claude agents --json` auf (und das nur,
+  wenn Glenns Helfer nicht lebt).
 
 ## Grenzen
 
@@ -142,8 +105,6 @@ Sitzung braucht keine Sperre.
   darf `|` enthalten, er wird von rechts gelesen).
 - Der Projektordner unter `~/.claude/projects` wird wie bei Claude gebildet: jedes Zeichen außer
   A–Z, a–z, 0–9 wird `-`.
-- Eine Sitzung, die nie gespeichert wurde, kann nicht im Hintergrund starten (`--bg` übergeht
-  `--session-id`): `start` antwortet `unsaved`, `term` öffnet sie im Termux-Fenster.
 
 # rootd-sys
 

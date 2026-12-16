@@ -10,8 +10,6 @@ PROPS="$HOME/.termux/termux.properties"
 FEHLER=0
 
 command -v jq >/dev/null && echo "ok:     jq gefunden" || { echo "fehlt:  jq (pkg install jq)"; FEHLER=1; }
-# Die Startsperre pro Sitzung (nie zwei Prozesse auf einer Sitzung) braucht flock.
-command -v flock >/dev/null && echo "ok:     flock gefunden" || { echo "fehlt:  flock (pkg install util-linux)"; FEHLER=1; }
 # rootd-claude setzt /data/data/com.termux/files/usr/bin vorne in PATH (RUN_COMMAND bringt
 # nicht unbedingt den PATH der Shell mit); claude muss dort zu finden sein.
 TBIN=/data/data/com.termux/files/usr/bin

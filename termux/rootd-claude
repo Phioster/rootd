@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# rootd-claude: Claude sessions for the RootD launcher.
+# rootd-claude: Claude sessions for the RootD launcher (read-only: it lists, it never starts or stops anything).
 #   list [<pinned-folder>...]   one JSON document {"v":1,"agents":true|false,"items":[...]}; an item is
 #                               {key,kind,id,title,dir,last,running,wait,bg,idle,term[,alias]}
 #                               Sources: rows from ~/.claude-sessions and the pinned folders (titles and `last`
@@ -10,47 +10,36 @@
 #                               wait: a session waits for the owner (status "waiting", or state "blocked" with no
 #                               status: its process is gone); idle: active, none waits, and every session has
 #                               status "idle" (or no status and state "done"); term: one is open in a terminal
-#   start, term, new, stop: kept unchanged only for RootD 0.6.0 (0.7.0 calls only list and folders); gone in 0.8.0.
-#   start <key>                 background start unless already active
-#   term <key>                  foreground claude in this terminal (exec)
-#   new <name> <description>    folder + background start + line in ~/.claude-sessions
-#   stop <key>                  `claude stop` of exactly one background session (the key's); never several, never rm
 #   folders                     read-only: {"ok":true,"folders":[name,...]}, the folders directly in $HOME that
 #                               `[+ folder]` may offer (no hidden ones, no storage, no claude-aufraeum-sicherung-*)
-# key = s:<session id> | p:<absolute folder>. stdout carries exactly one JSON document
-# (except `term`, which becomes claude, or prints one plain line on failure); diagnostics go to stderr.
-# JSON is built only with jq. A missing jq, claude or flock is answered as
-# {"ok":false,"error":"jq missing"|"claude missing"|"flock missing"}, exit 1.
+#   start, term, new, stop      removed in 0.8.0 (sessions are started and stopped in Glenn Code): answered with
+#                               {"ok":false,"error":"gone","hint":...} (term, for a human: one plain line), exit 1,
+#                               before anything else is looked at.
+# key = s:<session id> | p:<absolute folder>. stdout carries exactly one JSON document; diagnostics go to stderr.
+# JSON is built only with jq (the fixed answers for a removed command or a missing jq excepted). A missing jq or
+# claude is answered as {"ok":false,"error":"jq missing"|"claude missing"}, exit 1.
 set -u
-# RUN_COMMAND may start us without the interactive PATH; claude, jq and flock live here.
+# RUN_COMMAND may start us without the interactive PATH; claude and jq live here.
 PATH=/data/data/com.termux/files/usr/bin:$PATH
 CLAUDE=${ROOTD_CLAUDE_BIN:-claude}
-FLOCK=${ROOTD_FLOCK_BIN:-flock}
 TITLE=${ROOTD_TITLE_BIN:-$HOME/.local/bin/claude-titel}
 MAP="$HOME/.claude-sessions"
 PROJECTS="$HOME/.claude/projects"
-LOCK_DIR=${TMPDIR:-/data/data/com.termux/files/usr/tmp}
-STAMP_SECONDS=30
-PLAIN=0   # term: failures as one plain line for a human in the Termux window
 
-fail() { if [ "$PLAIN" = 1 ]; then printf 'rootd-claude: %s\n' "${2:-$1}"
-  else jq -cn --arg e "$1" '{ok:false,error:$e}'; [ -n "${2:-}" ] && printf 'rootd-claude: %s\n' "$2" >&2; fi; exit 1; }
-# Session ids and short ids: hex and '-', never starting with '-' (they are passed as arguments).
+fail() { jq -cn --arg e "$1" '{ok:false,error:$e}'; [ -n "${2:-}" ] && printf 'rootd-claude: %s\n' "$2" >&2; exit 1; }
+# Session ids: hex and '-', never starting with '-'.
 is_id() { [[ $1 =~ ^[0-9A-Fa-f][0-9A-Fa-f-]*$ ]]; }
 # Claude's project directory name: every character but A-Z a-z 0-9 becomes '-'.
 slug() { printf '%s' "$1" | sed 's#[^A-Za-z0-9]#-#g'; }
 mtime() { stat -c %Y "$1" 2>/dev/null || echo 0; }
-# Saved transcript of a session id (any project folder), as ~/.shortcuts/claude finds it.
-transcript() { local f; for f in "$PROJECTS"/*/"$1.jsonl"; do [ -f "$f" ] && { printf '%s' "$f"; return 0; }; done; return 1; }
 # Newest transcript in a folder's project directory.
 # One stat for all of them, in glob order (on equal mtimes the first wins, as before).
 newest() { local f best="" bt=-1 t fs=(); for f in "$PROJECTS/$(slug "$1")"/*.jsonl; do [ -f "$f" ] && fs+=("$f"); done
   [ ${#fs[@]} -gt 0 ] && while IFS=$'\t' read -r -d '' t f; do [[ $t =~ ^[0-9]+$ ]] && [ "$t" -gt "$bt" ] && { bt=$t; best=$f; }
   done < <(stat --printf '%Y\t%n\0' -- "${fs[@]}" 2>/dev/null)
   [ -n "$best" ] && printf '%s' "$best"; }
-# `claude agents --json [--all]` reduced to its objects. Prints [] and fails if claude cannot tell.
-# Every claude call runs without fd 9 (the session lock): nothing claude leaves running may hold it.
-agents() { local a; a=$(exec 9>&-; "$CLAUDE" agents --json "$@" 2>/dev/null </dev/null) \
+# `claude agents --json` reduced to its objects. Prints [] and fails if claude cannot tell.
+agents() { local a; a=$("$CLAUDE" agents --json "$@" 2>/dev/null </dev/null) \
   && a=$(jq -c 'if type == "array" then map(objects) else error end' <<<"$a" 2>/dev/null) \
   && { printf '%s' "$a"; return 0; }; printf '[]'; return 1; }
 # Glenn Code's status file (spec 7.19), written by its helper. status_sessions is its ONLY reader: it prints the
@@ -86,8 +75,6 @@ status_sessions() { local f=$GLENN_STATUS s out pid arr
   [[ $arr == '['* ]] || return 1
   printf '%s' "$arr"; }
 
-title_of() { local f t=""; f=$(transcript "$1") && t=$("$TITLE" "$f" --nur-eigener 2>/dev/null); printf '%s' "${t:-$2}"; }
-
 # Title cache for `list` (the transcript title is read from the end of files that can be hundreds of MB, one
 # claude-titel process each). One line per transcript: path TAB mtime TAB size TAB title, under a version line.
 # Only a title string is ever taken from it, and only for the same path with the same mtime and size; malformed
@@ -111,12 +98,7 @@ cache_save() { local p tmp dir=${TITLE_CACHE%/*}
   { printf '%s\n' "$TC_HEAD"; for p in "$@"; do [ -n "${TC_KEY[$p]+x}" ] || continue
       printf '%s\t%s\t%s\n' "$p" "${TC_KEY[$p]/ /$'\t'}" "${TC_TITLE[$p]}"; done; } > "$tmp" 2>/dev/null \
     && mv -f -- "$tmp" "$TITLE_CACHE" 2>/dev/null || rm -f -- "$tmp"; }
-nonblank() { [[ $1 =~ [^[:space:]] ]]; }
-# trimmed <text>: sets TRIMMED to the text without whitespace at both ends.
-# Space, tab, newline, CR, FF, VT: the same set as the trim in list's jq.
-trimmed() { local t=$1 w=$' \t\n\r\f\v'; t=${t#"${t%%[!$w]*}"}; TRIMMED=${t%"${t##*[!$w]}"}; }
 abs_dir() { [ -n "$1" ] && (cd -- "$1" 2>/dev/null && pwd); }
-claude_env() { env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" "$@" 9>&-; }
 
 # Reads ~/.claude-sessions (Name|ID|Folder) from the right, so a name may contain '|'.
 # Skips lines without a usable id. Calls "$1" name id dir for each line.
@@ -128,28 +110,6 @@ each_line() { local line name id dir rest
     is_id "$id" || continue
     "$1" "$name" "$id" "${dir:-$HOME}"
   done < "$MAP"; }
-
-# Resolves a key into R_ID R_DIR R_TITLE R_SAVED (1 = transcript exists) R_KIND.
-resolve() { local key=$1 f
-  R_ID="" R_DIR="" R_TITLE="" R_SAVED=0 R_KIND=""
-  case $key in
-    s:*) R_KIND=session; R_ID=${key#s:}; is_id "$R_ID" || fail unknown "bad session id"
-         # The map's name if it has one, else the transcript's own title (a live name only exists while the
-         # session runs, and then nothing is started with this title).
-         found() { [ "$2" = "$R_ID" ] && [ -z "$R_DIR" ] && { R_DIR=$3
-           if nonblank "$1"; then trimmed "$1"; R_TITLE=$TRIMMED; else R_TITLE=$(title_of "$2" "$1"); fi; }; }
-         each_line found; [ -n "$R_DIR" ] || fail unknown "no line for $R_ID in $MAP"
-         nonblank "$R_TITLE" || R_TITLE=claude   # never --remote-control= with nothing but blanks
-         transcript "$R_ID" >/dev/null && R_SAVED=1 ;;
-    p:*) R_KIND=project; R_DIR=$(abs_dir "${key#p:}") || fail dir "no folder ${key#p:}"
-         R_TITLE=$(basename -- "$R_DIR")
-         f=$(newest "$R_DIR") && { R_ID=$(basename -- "$f" .jsonl); R_SAVED=1; } ;;
-    *) fail usage "key must be s:<id> or p:<folder>" ;;
-  esac; }
-
-# The active entry for the resolved key (by id, or by cwd for a project), or nothing.
-active_entry() { jq -c --arg id "$R_ID" --arg dir "$R_DIR" --arg kind "$R_KIND" \
-  'map(select((.sessionId == $id and $id != "") or ($kind == "project" and .cwd == $dir))) | first // empty' <<<"$1"; }
 
 cmd_list() {
   local a known=true g d n f id seen=() s p t k i dirty=0 re=$'^[0-9]+\t[0-9]+$'
@@ -192,8 +152,8 @@ cmd_list() {
   # any is active; `wait`: any waits for the owner (status "waiting": a question, permission or dialog is open; or
   # state "blocked" without a live status: its process is gone); `idle`: active, none waits and every one has
   # finished its turn (status "idle", or no status and state "done"); `bg`: exactly one is active and it
-  # runs in the background (what `stop` may end); `term`: any is open in a Termux terminal (kind interactive; RootD
-  # 0.7.0 acts on neither `bg` nor `term`: a tap hands every row over to Glenn Code). A session's title: the map's name (the owner's own list)
+  # runs in the background; `term`: any is open in a Termux terminal (kind interactive; RootD since 0.7.0 acts
+  # on neither `bg` nor `term`: a tap hands every row over to Glenn Code; both stay for the 0.6.0 document). A session's title: the map's name (the owner's own list)
   # (trimmed) unless it is blank, else its live name (as the Claude app shows it, while it runs) unless blank, else the
   # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
   # shown, the live name first, else the transcript's title (so a filter still finds it by that name).
@@ -201,7 +161,7 @@ cmd_list() {
   # an item's entry is the one with its own id (a project's too: the other sessions in its folder keep rows of
   # their own, so one waiting session counts once); ids compared in lower case on both sides, the row's id printed
   # as it is; `running` it is working, waiting or idle; `wait` it is waiting; `idle` it is idle; `bg`
-  # and `term` false (RootD 0.6.0 then offers no [stop] and never brings Termux forward for them); the live name is
+  # and `term` false; the live name is
   # the file's title; `last` the newest of the transcript and the file. A project without a transcript takes the id
   # of its newest running session (so a tap opens that one). Running sessions no row has (by id) become rows of
   # their own; done, stopped and failed ones never do.
@@ -250,171 +210,6 @@ cmd_list() {
         | .o end))}' --args -- "${args[@]}" <<<"$g"
 }
 
-# The session lock (I4): one lock file per session (s: and p: of one session share it, a fresh start of a
-# folder has its own), held with `flock -n` on fd 9 by the caller for its whole check-and-start and released by
-# the kernel when that process ends, however it ends: no staleness logic. Its content+mtime is a stamp, written
-# under the lock when a start begins and again when it is done; for STAMP_SECONDS after that, a session that is
-# not listed yet counts as starting. A failed start clears the stamp (empty file).
-lock_open() { command -v "$FLOCK" >/dev/null || fail "flock missing" "flock missing (pkg install util-linux)"
-  LOCK="$LOCK_DIR/rootd-claude-$(printf '%s' "${R_ID:-p:$R_DIR}" | md5sum | cut -c1-16).flock"
-  exec 9>>"$LOCK" || fail lock "cannot open $LOCK"; }
-lock_take() { "$FLOCK" -n 9; }
-stamp() { printf 'started\n' > "$LOCK"; }
-stamp_clear() { : > "$LOCK"; }
-stamp_fresh() { [ -s "$LOCK" ] && [ $(( $(date +%s) - $(mtime "$LOCK") )) -lt $STAMP_SECONDS ]; }
-
-# Short id from claude's own line "backgrounded · <short>[ · <name>]" (anchored: a name that
-# follows on the same line cannot be mistaken for it).
-bg_short() { sed -n 's/^backgrounded · \([0-9A-Fa-f][0-9A-Fa-f-]*\)\( .*\)\{0,1\}$/\1/p' <<<"$1" | head -n 1; }
-# Short id of a copy claude reports on its own note line, anchored at the line start.
-copy_short() { sed -n 's/^note: background session [0-9A-Fa-f-]* keeps its own saved options, so the flags you passed started a copy as \([0-9A-Fa-f][0-9A-Fa-f-]*\)\..*$/\1/p' <<<"$1" | head -n 1; }
-# True if the id or short id ($2) matches an entry of the agents JSON ($1).
-listed() { jq -e --arg s "$2" 'any(.[]; .id == $s or ((.sessionId // "") | startswith($s)))' <<<"$1" >/dev/null 2>&1; }
-
-cmd_start() {
-  [ $# = 1 ] || fail usage "start <key>"
-  resolve "$1"
-  local out a all allknown=1 copy short
-  lock_open
-  if ! lock_take; then   # another caller is checking or starting this session right now
-    a=$(agents) && [ -n "$(active_entry "$a")" ] && { jq -cn '{ok:true,state:"running"}'; return 0; }
-    jq -cn '{ok:true,state:"starting"}'; return 0
-  fi
-  a=$(agents) || fail agents "claude agents --json failed"
-  if [ -n "$(active_entry "$a")" ]; then jq -cn '{ok:true,state:"running"}'; return 0; fi
-  stamp_fresh && { jq -cn '{ok:true,state:"starting"}'; return 0; }   # started moments ago, not listed yet
-  # --bg ignores --session-id, so a session that was never saved cannot start in the background
-  # under its own id; `term` can still open it.
-  [ -n "$R_ID" ] && [ "$R_SAVED" = 0 ] && fail unsaved "$R_ID has no saved transcript; use term"
-  # Without --all nothing proves a copy was absent before the start: then a copy is never removed.
-  all=$(agents --all) || { all='[]'; allknown=0; }
-  cd "$R_DIR" 2>/dev/null || cd "$HOME"
-  if [ -z "$R_ID" ]; then set -- --remote-control="$R_TITLE"
-  elif jq -e --arg id "$R_ID" 'any(.[]; .sessionId == $id and .kind == "background")' <<<"$all" >/dev/null; then
-    set -- --resume "$R_ID"   # it keeps its own saved options; flags would start a copy
-  else set -- --remote-control="$R_TITLE" --resume "$R_ID"; fi
-  stamp   # from here on the session may be starting, even if this process is killed
-  if ! out=$(exec 9>&-; claude_env --bg "$@" 2>&1 </dev/null); then stamp_clear; fail start "$out"; fi
-  printf '%s\n' "$out" >&2
-  stamp   # the 30 s count from the completed start
-  [ -z "$R_ID" ] && { jq -cn '{ok:true,state:"started"}'; return 0; }
-  # A resume must come back under its own id. Anything else is a copy.
-  copy=$(copy_short "$out"); short=$(bg_short "$out")
-  [ -z "$copy" ] && [ -n "$short" ] && [ "${R_ID#"$short"}" = "$R_ID" ] && copy=$short
-  if [ -n "$copy" ]; then
-    stamp_clear   # the session itself did not start: a retry may go ahead
-    # Remove it only if it is certainly the one just made: a valid id, not the requested one,
-    # absent before the start (by both lists, --all included), listed now.
-    if [ "$allknown" = 1 ] && is_id "$copy" && [ "${R_ID#"$copy"}" = "$R_ID" ] && ! listed "$a" "$copy" \
-       && ! listed "$all" "$copy" && listed "$(agents)" "$copy"; then
-      "$CLAUDE" stop "$copy" >&2 2>&1 </dev/null 9>&-; "$CLAUDE" rm "$copy" >&2 2>&1 </dev/null 9>&-
-      fail copy "claude started a copy $copy instead of resuming; removed it"
-    fi
-    fail copy "claude reported a copy $copy that cannot be proven to be ours; left alone"
-  fi
-  jq -cn '{ok:true,state:"started"}'   # the lock goes with this process; the stamp holds for 30 s
-}
-
-# term: an attach needs no lock (it starts no process on the session). Anything else takes the session lock
-# first (busy: a start is under way, refused) and honours the stamp like start. The lock is released at the
-# exec, not held by the foreground claude: everything claude leaves behind would hold it for good. Instead the
-# stamp is written under the lock before the exec, so for 30 s a start says `starting` while the new claude
-# is not listed yet; after that it is listed (interactive) and a start says `running`.
-cmd_term() {
-  [ $# = 1 ] || fail usage "usage: rootd-claude term <key>"
-  resolve "$1"
-  local a e
-  lock_open
-  lock_take || fail starting "this session is starting right now; try again in a moment"
-  a=$(agents) || fail agents "claude agents --json failed; nothing started"
-  e=$(active_entry "$a")
-  if [ -n "$e" ]; then
-    [ "$(jq -r '.kind' <<<"$e")" = background ] || fail running "this session is open in another termux terminal: swipe in from the left edge to switch"
-    e=$(jq -r '.id // .sessionId // ""' <<<"$e"); is_id "$e" || fail unknown "bad id from claude agents"
-    exec 9>&-
-    exec "$CLAUDE" attach "$e"
-  fi
-  stamp_fresh && fail starting "this session is starting right now; try again in a moment"
-  stamp
-  exec 9>&-
-  cd "$R_DIR" 2>/dev/null || cd "$HOME"
-  if [ "$R_KIND" = project ]; then
-    [ "$R_SAVED" = 1 ] && exec env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" --continue
-    exec env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE"
-  fi
-  [ "$R_SAVED" = 1 ] && exec env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" --resume "$R_ID"
-  exec env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_CHILD_SESSION "$CLAUDE" --session-id "$R_ID"
-}
-
-# stop: ends exactly one background session, the key's, with `claude stop <id>`, under the session lock (busy: a
-# start is under way, refused). The id is the entry's own `id` in `claude agents --json` (the short id claude
-# printed as "backgrounded · <id>", which `claude stop`/`claude attach` take; `term` attaches with it too).
-# A session key: the entry with that session id; a folder key: the background entry among those whose cwd is the
-# folder. Several candidates are never guessed between; an interactive one (a Termux window) is never stopped;
-# nothing active is already stopped. Never `claude rm`.
-cmd_stop() {
-  [ $# = 1 ] || fail usage "stop <key>"
-  resolve "$1"
-  local a es bgs id
-  lock_open
-  lock_take || fail starting "this session is starting right now"
-  a=$(agents) || fail agents "claude agents --json failed; nothing stopped"
-  es=$(jq -c --arg id "$R_ID" --arg dir "$R_DIR" --arg kind "$R_KIND" \
-    'map(select(if $kind == "session" then .sessionId == $id else .cwd == $dir end))' <<<"$a")
-  if [ "$(jq 'length' <<<"$es")" = 0 ]; then
-    stamp_fresh && fail starting "started moments ago, not listed yet"
-    jq -cn '{ok:true,state:"stopped"}'; return 0
-  fi
-  bgs=$(jq -c 'map(select(.kind == "background"))' <<<"$es")
-  case $R_KIND:$(jq 'length' <<<"$bgs"):$(jq 'length' <<<"$es") in
-    session:1:1|project:1:*) ;;
-    session:*:1|project:0:*) fail interactive "not a background session" ;;
-    *) fail several "several active sessions match; nothing stopped" ;;
-  esac
-  id=$(jq -r '.[0].id // ""' <<<"$bgs")
-  is_id "$id" || fail stop "no usable id from claude agents"
-  "$CLAUDE" stop "$id" >&2 2>&1 </dev/null 9>&- || fail stop "claude stop $id failed"
-  stamp_clear   # not starting any more: a start right after is not held back
-  jq -cn '{ok:true,state:"stopped"}'
-}
-
-cmd_new() {
-  [ $# = 2 ] || fail usage "new <name> <description>"
-  local NAME=$1 IDEE=$2 SLUG DIR ID out short try nl=""
-  # Control characters would break the line-based map: fold them first.
-  NAME=${NAME//[$'\n\r\t']/ }; IDEE=${IDEE//[$'\n\r\t']/ }
-  # Name, slug and line as ~/.shortcuts/Neue Idee.
-  NAME=${NAME//[|,]/ }
-  trimmed "$NAME"; NAME=$TRIMMED   # shown and passed to --remote-control without blanks at the ends
-  SLUG=$(printf '%s\n' "$NAME" | tr 'A-ZÄÖÜ' 'a-zäöü' | sed 's/ä/ae/g;s/ö/oe/g;s/ü/ue/g;s/ß/ss/g;s/[^a-z0-9]\+/-/g;s/^-//;s/-$//')
-  [ -n "$SLUG" ] || fail name "name gives an empty folder name"
-  DIR="$HOME/$SLUG"
-  # Plain mkdir is exclusive: of two simultaneous calls only one gets the folder.
-  mkdir -- "$DIR" 2>/dev/null || { [ -e "$DIR" ] && fail exists "$DIR exists"; fail mkdir "cannot create $DIR"; }
-  cd -- "$DIR" || { rmdir -- "$DIR"; fail dir "cannot enter $DIR"; }
-  # --bg hands out its own session id (it ignores --session-id), so the line is appended after
-  # the start, with that id.
-  if ! out=$(claude_env --bg --remote-control="$NAME" \
-      "Neue Projektidee „$NAME“ (Ordner $DIR). ${IDEE:-Ich erzähle dir gleich mehr.}" 2>&1 </dev/null); then
-    cd "$HOME"; rmdir -- "$DIR" 2>/dev/null; fail start "$out"
-  fi
-  printf '%s\n' "$out" >&2
-  ID=""; short=$(bg_short "$out")
-  if [ -n "$short" ]; then
-    for try in 1 2 3; do   # the list may lag behind --bg by a moment
-      ID=$(agents --all | jq -r --arg s "$short" \
-        'map(select(.id == $s or ((.sessionId // "") | startswith($s)))) | first | .sessionId // empty')
-      is_id "$ID" && break; ID=""; [ $try = 3 ] || sleep 1
-    done
-  fi
-  # Started, but the id is unknown: the folder stays (the session works in it), no line is written.
-  [ -n "$ID" ] || fail noid "started, but no session id in: $out"
-  # One write; a newline first if the map's last line lacks one.
-  [ -s "$MAP" ] && [ -n "$(tail -c 1 "$MAP")" ] && nl=$'\n'
-  printf '%s%s|%s|%s\n' "$nl" "$NAME" "$ID" "$DIR" >> "$MAP"
-  jq -cn --arg id "$ID" --arg d "$DIR" '{ok:true,key:("s:"+$id),dir:$d}'
-}
-
 # folders: names of the directories (or links to directories) directly in $HOME, in glob order; never hidden
 # ones, not `storage`, not the cleanup backups `claude-aufraeum-sicherung-*`; a name with a control character
 # or '|' (the map could not carry it) or over 200 characters is left out; at most 500. Reads only; needs no claude.
@@ -433,18 +228,16 @@ cmd_folders() {
 }
 
 cmd=${1:-}; [ $# -gt 0 ] && shift
-[ "$cmd" = term ] && PLAIN=1
-if ! command -v jq >/dev/null; then
-  if [ "$PLAIN" = 1 ]; then echo "rootd-claude: jq missing (pkg install jq)"; else printf '%s\n' '{"ok":false,"error":"jq missing"}'; fi
-  exit 1
-fi
-case $cmd in list|start|term|new|stop) command -v "$CLAUDE" >/dev/null || fail "claude missing" "claude missing: no $CLAUDE in PATH" ;; esac
+# Removed in 0.8.0: one fixed answer, nothing else is done (no jq or claude needed, nothing read or written).
+GONE_HINT="removed in 0.8.0 — sessions are started and stopped in Glenn Code"
+case $cmd in
+  start|new|stop) printf '{"ok":false,"error":"gone","hint":"%s"}\n' "$GONE_HINT"; exit 1 ;;
+  term) printf 'rootd-claude: gone: %s\n' "$GONE_HINT"; exit 1 ;;   # run in a Termux window: for a human
+esac
+if ! command -v jq >/dev/null; then printf '%s\n' '{"ok":false,"error":"jq missing"}'; exit 1; fi
+case $cmd in list) command -v "$CLAUDE" >/dev/null || fail "claude missing" "claude missing: no $CLAUDE in PATH" ;; esac
 case $cmd in
   list) cmd_list "$@" ;;
-  start) cmd_start "$@" ;;
-  term) cmd_term "$@" ;;
-  new) cmd_new "$@" ;;
-  stop) cmd_stop "$@" ;;
   folders) cmd_folders "$@" ;;
-  *) fail usage "usage: rootd-claude list|start|term|new|stop|folders" ;;
+  *) fail usage "usage: rootd-claude list|folders" ;;
 esac

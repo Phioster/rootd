@@ -14,44 +14,18 @@ bad()  { FAIL=$((FAIL + 1)); echo "FAIL $1"; [ -n "${2:-}" ] && printf '     %s\
 # check <name> <json> [--arg k v ...] <jq filter>: passes when the filter is true on the JSON
 check() { local n=$1 j=$2; shift 2
   if printf '%s' "$j" | jq -e "$@" >/dev/null 2>&1; then ok "$n"; else bad "$n" "$j"; fi; }
-# yes <name> <command...>: passes when the command succeeds
-yes_() { local n=$1; shift; if "$@" >/dev/null 2>&1; then ok "$n"; else bad "$n" "$(cat "$HOME/stub.log" 2>/dev/null)"; fi; }
 run() { "$SCRIPT" "$@" 2>>"$T/stderr"; }
 
 # --- stubs ---
-# Stub claude: logs its argv; `agents` prints fixture files; `--bg` prints what the real one does
-# ("backgrounded · <short> · <name>"). Special ids and flag files trigger the failure cases.
+# Stub claude: logs its argv; `agents` prints the fixture file (fails with the flag file). Anything else it is
+# asked does nothing: list asks only `agents --json`.
 cat > "$T/bin/claude" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
 printf '%s\n' "$*" >> "$HOME/stub.log"
 case $1 in
-  agents) [ -e "$HOME/agents-fail" ] && exit 1
-          [ "${3:-}" = --all ] && [ -e "$HOME/agents-all-fail" ] && exit 1
-          if [ "${3:-}" = --all ]; then cat "$HOME/agents-all.json"; else cat "$HOME/agents.json"; fi; exit 0 ;;
-  stop) [ -e /proc/$$/fd/9 ] && echo "fd9 open" >> "$HOME/stub.log"
-        [ -e "$HOME/stop-fail" ] && { echo "error: no such session"; exit 1; }; echo "$1 $2"; exit 0 ;;
-  attach|rm) echo "$1 $2"; exit 0 ;;
+  agents) [ -e "$HOME/agents-fail" ] && exit 1; cat "$HOME/agents.json"; exit 0 ;;
 esac
-name="" resume=""
-while [ $# -gt 0 ]; do case $1 in
-  --remote-control=*) name=${1#*=} ;; --resume) resume=$2; shift ;; esac; shift; done
-printf 'started %s\n' "$PWD" >> "$HOME/stub.log"
-# Forced interleaving: with the gate (a fifo) in place, --bg hangs until the test opens it.
-[ -p "$HOME/bg-gate" ] && read -r _ < "$HOME/bg-gate"
-if [ -e "$HOME/fail-next" ]; then rm "$HOME/fail-next"; echo "error: could not start"; exit 1; fi
-if [ -e "$HOME/noid-next" ]; then rm "$HOME/noid-next"; echo "backgrounded · eeeeeeee"; exit 0; fi
-case $resume in
-  00000007-*)   # claude starts a real copy instead of resuming
-    echo "note: background session 00000007 keeps its own saved options, so the flags you passed started a copy as dddddddd. Without flags, the same command continues 00000007 itself."
-    echo "backgrounded · dddddddd"
-    jq '. + [{"sessionId":"dddddddd-0000-0000-0000-00000000000d","id":"dddddddd","kind":"background"}]' \
-      "$HOME/agents.json" > "$HOME/a.tmp" && mv "$HOME/a.tmp" "$HOME/agents.json" ;;
-  0000000a-*)   # claims a copy that is in fact an already active session
-    echo "note: background session 0000000a keeps its own saved options, so the flags you passed started a copy as 00000003."
-    echo "backgrounded · 00000003" ;;
-  ?*) echo "backgrounded · ${resume:0:8}${name:+ · $name}" ;;
-  *)  echo "backgrounded · cccccccc${name:+ · $name}" ;;
-esac
+exit 0
 EOF
 cat > "$T/bin/claude-titel" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/bash
@@ -63,7 +37,6 @@ case $1 in *00000001-aaaa-0000-0000-000000000001.jsonl) printf 'Title From App' 
   *1000000d-bbbb-0000-0000-00000000001d.jsonl) printf 'Own Title D' ;; esac
 EOF
 chmod +x "$T/bin/claude" "$T/bin/claude-titel"
-starts() { grep -c '^started ' "$HOME/stub.log" 2>/dev/null || true; }
 
 # --- fixtures ---
 id() { printf '0000000%s-aaaa-0000-0000-00000000000%s' "$1" "$1"; }
@@ -72,15 +45,10 @@ ID2=$(id 2)    # hostile name, never saved
 ID3=$(id 3)    # name with a comma, active in the background
 ID4=$(id 4)    # newest session of the pinned project
 ID5=$(id 5)    # older session of the pinned project
-ID6=$(id 6)    # saved, started with --bg earlier (in agents --all)
-ID7=$(id 7)    # saved; claude answers with a real copy
 ID8=$(id 8)    # saved, the only session in folder beta
-ID9=$(id 9)    # saved; its title contains the copy phrase
-IDA=$(id a)    # saved; claude claims a "copy" that is an active session
 IDB=$(id b)    # name containing '|'
 IDN=1000000c-bbbb-0000-0000-00000000001c   # blank name in the map, saved with its own title
 IDR=1000000d-bbbb-0000-0000-00000000001d   # blank name in the map, saved with its own title, running with a live name
-NEWID=cccccccc-0000-0000-0000-00000000000c # id the stub's --bg hands out for a fresh session
 HOSTILE='Say "hi" \ back $(touch pwned) `id` 🦊 '
 while [ ${#HOSTILE} -lt 200 ]; do HOSTILE+=x; done
 mkdir -p "$HOME"/{alpha,proj,named,empty,existing,beta} "$HOME/.claude/projects"
@@ -95,7 +63,7 @@ echo '{}' > "$P_PROJ/$ID5.jsonl"; touch -d @1700000100 "$P_PROJ/$ID5.jsonl"
 echo '{}' > "$P_PROJ/$ID4.jsonl"; touch -d @1700000200 "$P_PROJ/$ID4.jsonl"
 echo '{}' > "$P_NAMED/$ID3.jsonl"; touch -d @1700000300 "$P_NAMED/$ID3.jsonl"
 echo '{}' > "$P_BETA/$ID8.jsonl"; touch -d @1700000500 "$P_BETA/$ID8.jsonl"
-for i in "$ID6" "$ID7" "$ID9" "$IDA" "$IDB" "$IDN" "$IDR"; do echo '{}' > "$P_ALPHA/$i.jsonl"; touch -d @1700000600 "$P_ALPHA/$i.jsonl"; done
+for i in "$IDB" "$IDN" "$IDR"; do echo '{}' > "$P_ALPHA/$i.jsonl"; touch -d @1700000600 "$P_ALPHA/$i.jsonl"; done
 {
   printf 'Alpha fallback|%s|%s\n' "$ID1" "$HOME/alpha"
   printf '%s|%s|%s\n' "$HOSTILE" "$ID2" "$HOME"
@@ -114,9 +82,6 @@ printf '[{"sessionId":"%s","id":"00000003","cwd":"%s","kind":"background","state
 {"sessionId":"%s","id":"1000000d","cwd":"%s","kind":"background","state":"working","name":"Live D"},
 42, null, "x"]\n' "$ID3" "$HOME/named" "$HOME/proj" "$IDB" "$HOME/alpha" "$IDR" "$HOME/alpha" > "$HOME/agents.json"
 cp "$HOME/agents.json" "$T/agents.orig"
-printf '[{"sessionId":"%s","id":"00000006","kind":"background","state":"stopped"},
-{"sessionId":"%s","id":"cccccccc","kind":"background","state":"working"}, {"id":"ffffffff"}, 7]\n' \
-  "$ID6" "$NEWID" > "$HOME/agents-all.json"
 
 # --- list ---
 L=$(run list "$HOME/proj" "$HOME/named" "$HOME/empty/" "$HOME/missing" ""); rc=$?
@@ -400,322 +365,23 @@ E=$(mv "$HOME/.claude-sessions" "$T/map"; run list); check "missing map: empty l
 : > "$HOME/.claude-sessions"; E=$(run list); check "empty map: empty list" "$E" '. == {"v":1,"agents":true,"items":[]}'
 mv "$T/map" "$HOME/.claude-sessions"
 
-# --- start ---
-: > "$HOME/stub.log"
-S=$(run start "s:$ID3"); check "start active: running" "$S" '. == {"ok":true,"state":"running"}'
-[ "$(starts)" = 0 ] && ok "start active: no start call" || bad "start active: no start call" "$(cat "$HOME/stub.log")"
-S=$(run start "p:$HOME/proj"); check "start active project: running" "$S" '.state == "running"'
-[ "$(starts)" = 0 ] && ok "start active project: no start call" || bad "start active project: no start call"
-
-: > "$HOME/stub.log"
-S1=$(run start "s:$ID1"); sleep 1; S2=$(run start "s:$ID1")
-check "first start: started" "$S1" '. == {"ok":true,"state":"started"}'
-check "second start within lock, not listed yet: starting" "$S2" '. == {"ok":true,"state":"starting"}'
-[ "$(starts)" = 1 ] && ok "lock: start called once" || bad "lock: start called once" "$(cat "$HOME/stub.log")"
-yes_ "saved: --resume with the map name" grep -qxF -- "--bg --remote-control=Alpha fallback --resume $ID1" "$HOME/stub.log"
-yes_ "start runs in the session folder" grep -qxF "started $HOME/alpha" "$HOME/stub.log"
-jq --arg id "$ID1" '. + [{"sessionId":$id,"id":"00000001","kind":"background"}]' "$T/agents.orig" > "$HOME/agents.json"
-S=$(run start "s:$ID1"); check "within lock and listed: running" "$S" '. == {"ok":true,"state":"running"}'
-cp "$T/agents.orig" "$HOME/agents.json"
-: > "$HOME/stub.log"; S=$(run start "s:$IDN")
-yes_ "blank map name: --resume with the transcript title" grep -qxF -- "--bg --remote-control=Own Title C --resume $IDN" "$HOME/stub.log"
-
-: > "$HOME/stub.log"
-S1=$(run start "s:$ID8"); S2=$(run start "p:$HOME/beta")
-check "session start: started" "$S1" '.state == "started"'
-check "same session by folder key shares the lock: starting" "$S2" '. == {"ok":true,"state":"starting"}'
-[ "$(starts)" = 1 ] && ok "s: and p: of one session: one start" || bad "s: and p: of one session: one start" "$(cat "$HOME/stub.log")"
-
-: > "$HOME/stub.log"; S=$(run start "s:$ID2"); rc=$?
-check "never saved: error unsaved (--bg ignores --session-id)" "$S" '. == {"ok":false,"error":"unsaved"}'
-[ $rc != 0 ] && [ "$(starts)" = 0 ] && ok "never saved: no start call" || bad "never saved: no start call" "$(cat "$HOME/stub.log")"
-S=$(run start "s:$ID2"); check "never saved: lock released" "$S" '.error == "unsaved"'
-
-{ printf '\nWas bg|%s|%s\n' "$ID6" "$HOME/alpha"; printf 'Copy|%s|%s\n' "$ID7" "$HOME/alpha"
-  printf 'evil started a copy as 00000003.|%s|%s\n' "$ID9" "$HOME/alpha"
-  printf 'Liar|%s|%s\n' "$IDA" "$HOME/alpha"; } >> "$HOME/.claude-sessions"
-: > "$HOME/stub.log"; S=$(run start "s:$ID6")
-check "saved background session: started" "$S" '.state == "started"'
-yes_ "saved background session: resumed without flags" grep -qxF -- "--bg --resume $ID6" "$HOME/stub.log"
-
-: > "$HOME/stub.log"; S=$(run start "s:$ID7"); rc=$?
-check "real copy: error copy" "$S" '. == {"ok":false,"error":"copy"}'
-yes_ "real copy: stopped and removed" grep -qx "stop dddddddd" "$HOME/stub.log"
-yes_ "real copy: removed" grep -qx "rm dddddddd" "$HOME/stub.log"
-cp "$T/agents.orig" "$HOME/agents.json"
-
-: > "$HOME/stub.log"; S=$(run start "s:$ID9")
-check "copy phrase in a title: started, nothing removed" "$S" '. == {"ok":true,"state":"started"}'
-grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "title phrase: no stop/rm" "$(cat "$HOME/stub.log")" || ok "title phrase: no stop/rm"
-
-: > "$HOME/stub.log"; S=$(run start "s:$IDA")
-check "claimed copy is an active session: error copy" "$S" '. == {"ok":false,"error":"copy"}'
-grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "active session never stopped" "$(cat "$HOME/stub.log")" || ok "active session never stopped"
-
-# --- lock (I4): flock on one lock file per session, held by the starter for its whole check-and-start; its
-# mtime is a stamp, so a call within 30 s after a start whose session is not listed yet says starting ---
-until_() { local i; for i in $(seq 1 200); do "$@" && return 0; sleep 0.05; done; return 1; }
-started_is() { [ "$(starts)" = "$1" ]; }
-gate_open() { [ -p "$HOME/bg-gate" ] && printf 'go\n' 1<>"$HOME/bg-gate"; rm -f "$HOME/bg-gate"; }   # read-write: never blocks
-lockfile() { printf '%s/rootd-claude-%s.flock' "$TMPDIR" "$(printf '%s' "$1" | md5sum | cut -c1-16)"; }
-IDC=$(id c); echo '{}' > "$P_ALPHA/$IDC.jsonl"
-printf 'Race|%s|%s\n' "$IDC" "$HOME/alpha" >> "$HOME/.claude-sessions"
-LOCK=$(lockfile "$IDC")
-: > "$HOME/stub.log"; mkfifo "$HOME/bg-gate"
-"$SCRIPT" start "s:$IDC" > "$T/a.out" 2>>"$T/stderr" & PA=$!
-until_ started_is 1 || bad "holder reached claude --bg"
-S=$(run start "s:$IDC"); check "two callers: the second, during the first's start, says starting" "$S" '. == {"ok":true,"state":"starting"}'
-"$SCRIPT" start "s:$IDC" > "$T/b.out" 2>>"$T/stderr" & PB=$!
-"$SCRIPT" start "s:$IDC" > "$T/c.out" 2>>"$T/stderr" & PC=$!
-wait $PB $PC
-check "three callers: the second says starting" "$(cat "$T/b.out")" '. == {"ok":true,"state":"starting"}'
-check "three callers: the third says starting" "$(cat "$T/c.out")" '. == {"ok":true,"state":"starting"}'
-touch -d @1700000000 "$LOCK"   # the holder hangs past 30 s: its lock is still held, never taken over
-S=$(run start "s:$IDC"); check "holder hanging > 30 s: a caller still says starting" "$S" '. == {"ok":true,"state":"starting"}'
-O=$(timeout 10 "$SCRIPT" term "s:$IDC" 2>>"$T/stderr"); rc=$?
-[ $rc = 1 ] && ok "term during a start: exit 1" || bad "term during a start: exit 1" "rc=$rc"
-[[ $O == "rootd-claude: "*starting* ]] && ok "term during a start: one plain line saying starting" || bad "term during a start: plain line" "$O"
-grep -qx -- "--resume $IDC" "$HOME/stub.log" && bad "term during a start: no claude" "$(cat "$HOME/stub.log")" || ok "term during a start: no claude"
-gate_open; wait $PA
-check "the holder: started" "$(cat "$T/a.out")" '. == {"ok":true,"state":"started"}'
-started_is 1 && ok "concurrent callers: one start" || bad "concurrent callers: one start" "$(cat "$HOME/stub.log")"
-flock -n "$LOCK" true && ok "lock free once the holder is done" || bad "lock free once the holder is done"
-S=$(run start "s:$IDC"); check "within 30 s of a completed start, not listed: starting" "$S" '. == {"ok":true,"state":"starting"}'
-O=$("$SCRIPT" term "s:$IDC" 2>>"$T/stderr"); rc=$?
-[ $rc = 1 ] && [[ $O == *starting* ]] && ok "term within 30 s of a start, not listed: refused" || bad "term within 30 s of a start: refused" "rc=$rc $O"
-started_is 1 && ok "stamp: still one start" || bad "stamp: still one start" "$(cat "$HOME/stub.log")"
-touch -d @1700000000 "$LOCK"; S=$(run start "s:$IDC")
-check "a stamp older than 30 s: starts again" "$S" '. == {"ok":true,"state":"started"}'
-started_is 2 && ok "old stamp: second start" || bad "old stamp: second start" "$(cat "$HOME/stub.log")"
-
-# A holder killed mid-start: the kernel frees the lock (the hanging claude it started does not hold it); the stamp
-# written at the start still says starting for 30 s, since the killed start may have started.
-IDD=$(id d); echo '{}' > "$P_ALPHA/$IDD.jsonl"
-printf 'Killed|%s|%s\n' "$IDD" "$HOME/alpha" >> "$HOME/.claude-sessions"
-LOCKD=$(lockfile "$IDD")
-: > "$HOME/stub.log"; mkfifo "$HOME/bg-gate"
-"$SCRIPT" start "s:$IDD" > /dev/null 2>>"$T/stderr" & PA=$!
-until_ started_is 1 || bad "killed holder reached claude --bg"
-kill -9 $PA; wait $PA 2>/dev/null
-flock -n "$LOCKD" true && ok "killed holder: lock released (its claude child still hangs)" || bad "killed holder: lock released"
-S=$(run start "s:$IDD"); check "killed holder: within 30 s, starting" "$S" '. == {"ok":true,"state":"starting"}'
-gate_open; touch -d @1700000000 "$LOCKD"
-S=$(run start "s:$IDD"); check "killed holder: after 30 s a new start" "$S" '. == {"ok":true,"state":"started"}'
-started_is 2 && ok "killed holder: two start calls in all" || bad "killed holder: two start calls" "$(cat "$HOME/stub.log")"
-
-# A failed start clears the stamp: the retry is not held back.
-touch -d @1700000000 "$LOCKD"
-touch "$HOME/fail-next"; S=$(run start "s:$IDD"); check "failed start: error start" "$S" '. == {"ok":false,"error":"start"}'
-S=$(run start "s:$IDD"); check "failed start: the retry starts at once" "$S" '. == {"ok":true,"state":"started"}'
-
-# (d) `agents --all` failing: the start goes on, but a copy is never removed (no proof it was absent before).
-IDE=$(id e); echo '{}' > "$P_ALPHA/$IDE.jsonl"
-printf 'NoAll|%s|%s\n' "$IDE" "$HOME/alpha" >> "$HOME/.claude-sessions"
-: > "$HOME/stub.log"; touch "$HOME/agents-all-fail"; S=$(run start "s:$IDE"); rm "$HOME/agents-all-fail"
-check "--all failing: start still made" "$S" '. == {"ok":true,"state":"started"}'
-: > "$HOME/stub.log"; touch "$HOME/agents-all-fail"; S=$(run start "s:$ID7"); rm "$HOME/agents-all-fail"
-check "--all failing, copy: error copy" "$S" '. == {"ok":false,"error":"copy"}'
-grep -qE '^(stop|rm) ' "$HOME/stub.log" && bad "--all failing: copy never removed" "$(cat "$HOME/stub.log")" || ok "--all failing: copy never removed"
-cp "$T/agents.orig" "$HOME/agents.json"
-
-# flock missing: answered like a missing tool, nothing started.
-: > "$HOME/stub.log"; S=$(ROOTD_FLOCK_BIN="$T/bin/no-flock" "$SCRIPT" start "s:$IDE" 2>>"$T/stderr"); rc=$?
-check "flock missing: error flock missing" "$S" '. == {"ok":false,"error":"flock missing"}'
-[ $rc = 1 ] && started_is 0 && ok "flock missing: exit 1, no start" || bad "flock missing: exit 1, no start" "rc=$rc"
-O=$(ROOTD_FLOCK_BIN="$T/bin/no-flock" "$SCRIPT" term "s:$ID1" 2>>"$T/stderr"); rc=$?
-[ $rc = 1 ] && [[ $O == "rootd-claude: "*flock* ]] && ok "flock missing: term says so in one plain line" || bad "flock missing: term plain line" "rc=$rc $O"
-
-S=$(run start "s:aaaaaaaa-0000-0000-0000-00000000dead"); rc=$?
-check "unknown key: error" "$S" '. == {"ok":false,"error":"unknown"}'
-[ $rc != 0 ] && ok "unknown key: non-zero exit" || bad "unknown key: non-zero exit"
-S=$(run start "s:-n"); check "id with leading -: error unknown" "$S" '. == {"ok":false,"error":"unknown"}'
-S=$(run start "p:"); check "empty folder key: error dir" "$S" '. == {"ok":false,"error":"dir"}'
-
-# --- term ---
-: > "$HOME/stub.log"; O=$(run term "s:$ID3")
-yes_ "term on background session attaches" grep -qx "attach 00000003" "$HOME/stub.log"
-touch -d @1700000000 "$(lockfile "$ID1")"   # its start above is over 30 s ago
-: > "$HOME/stub.log"; O=$(run term "s:$ID1")
-yes_ "term on saved session resumes" grep -qx -- "--resume $ID1" "$HOME/stub.log"
-S=$(run start "s:$ID1"); check "start right after term (not listed yet): starting, no second process" "$S" '. == {"ok":true,"state":"starting"}'
-# Interactive, open in another Termux terminal: the precise refusal stays (`running`); with a fresh list RootD never
-# asks (app 0.6.0 brings Termux forward; 0.7.0 never calls `term`), so the line only tells a stale caller where the
-# session is.
-: > "$HOME/stub.log"; O=$("$SCRIPT" term "s:$IDB" 2>>"$T/stderr"); rc=$?
-[ $rc = 1 ] && [ "$O" = "rootd-claude: this session is open in another termux terminal: swipe in from the left edge to switch" ] \
-  && ok "term on an interactive session: one plain line, exit 1" || bad "term on an interactive session: plain line" "rc=$rc $O"
-grep -q '^attach\|^--\|^started' "$HOME/stub.log" && bad "term on an interactive session: no attach, no claude" "$(cat "$HOME/stub.log")" \
-  || ok "term on an interactive session: no attach, no claude"
-# A background session waiting for the owner (blocked + waiting, e.g. a dialog) or idle: attached, as before.
-for st in '"state":"blocked","status":"waiting","waitingFor":"dialog open"' '"state":"blocked","status":"idle"'; do
-  jq --arg id "$ID3" --argjson e "{$st}" 'map(if type == "object" and .sessionId == $id then (del(.state, .status) + $e) else . end)' \
-    "$T/agents.orig" > "$HOME/agents.json"
-  : > "$HOME/stub.log"; O=$(run term "s:$ID3")
-  yes_ "term on a background session ($st): attaches" grep -qx "attach 00000003" "$HOME/stub.log"
-done
-cp "$T/agents.orig" "$HOME/agents.json"
-O=$("$SCRIPT" term "s:aaaaaaaa-0000-0000-0000-00000000dead" 2>>"$T/stderr"); rc=$?
-[ $rc = 1 ] && [[ $O == "rootd-claude: "* ]] && [[ $O != *'{'* ]] && ok "term on an unknown key: plain line, no JSON" || bad "term unknown key: plain line" "rc=$rc $O"
-
-# --- stop: exactly one background session, the one asked for; never several, never rm ---
-stoplines() { grep -E '^(stop|rm) ' "$HOME/stub.log" 2>/dev/null; }
-nostop() { if [ -z "$(stoplines)" ]; then ok "$1"; else bad "$1" "$(cat "$HOME/stub.log")"; fi; }
-agents_with() { jq "$@" "$T/agents.orig" > "$HOME/agents.json"; }
-: > "$HOME/stub.log"; S=$(run stop "s:$ID3"); rc=$?
-check "stop a background session: stopped" "$S" '. == {"ok":true,"state":"stopped"}'
-[ $rc = 0 ] && [ "$(stoplines)" = "stop 00000003" ] && ok "stop: exactly one claude stop, with its id from claude agents" \
-  || bad "stop: exactly one claude stop with its id" "rc=$rc $(cat "$HOME/stub.log")"
-grep -q '^fd9 open' "$HOME/stub.log" && bad "stop: claude runs without the lock's fd 9" || ok "stop: claude runs without the lock's fd 9"
-
-: > "$HOME/stub.log"; S=$(run stop "s:$IDB"); rc=$?
-check "stop an interactive session: refused" "$S" '. == {"ok":false,"error":"interactive"}'
-[ $rc = 1 ] && ok "stop interactive: exit 1" || bad "stop interactive: exit 1" "rc=$rc"
-nostop "stop interactive: no claude stop"
-
-touch -d @1700000000 "$(lockfile "$ID1")"
-: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
-check "stop a session that is not active: stopped (nothing to do)" "$S" '. == {"ok":true,"state":"stopped"}'
-nostop "stop not active: no claude stop"
-printf 'started\n' > "$(lockfile "$ID1")"
-: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
-check "stop within 30 s of a start, not listed yet: starting" "$S" '. == {"ok":false,"error":"starting"}'
-nostop "stop while starting: no claude stop"
-: > "$(lockfile "$ID1")"
-
-agents_with --arg d "$HOME/proj" '. + [{"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background"},
-  {"sessionId":"ffffffff-0000-0000-0000-00000000000f","id":"ffffffff","cwd":$d,"kind":"background"}]'
-: > "$HOME/stub.log"; S=$(run stop "p:$HOME/proj")
-check "stop a folder with two background sessions: several" "$S" '. == {"ok":false,"error":"several"}'
-nostop "several: no claude stop"
-agents_with --arg d "$HOME/proj" '. + [{"sessionId":"eeeeeeee-0000-0000-0000-00000000000e","id":"eeeeeeee","cwd":$d,"kind":"background"}]'
-: > "$HOME/stub.log"; S=$(run stop "p:$HOME/proj")
-check "stop a folder with one background session (and an interactive one): stopped" "$S" '. == {"ok":true,"state":"stopped"}'
-[ "$(stoplines)" = "stop eeeeeeee" ] && ok "folder: exactly the background one stopped" || bad "folder: exactly the background one stopped" "$(cat "$HOME/stub.log")"
-cp "$T/agents.orig" "$HOME/agents.json"
-: > "$HOME/stub.log"; S=$(run stop "p:$HOME/proj")
-check "stop a folder with only an interactive session: interactive" "$S" '. == {"ok":false,"error":"interactive"}'
-nostop "folder, interactive only: no claude stop"
-: > "$HOME/stub.log"; S=$(run stop "p:$HOME/empty")
-check "stop a folder with nothing active: stopped" "$S" '. == {"ok":true,"state":"stopped"}'
-nostop "folder, nothing active: no claude stop"
-
-agents_with --arg id "$ID3" '. + [{"sessionId":$id,"id":"0000000d","kind":"background"}]'
-: > "$HOME/stub.log"; S=$(run stop "s:$ID3")
-check "stop a session id listed twice: several" "$S" '. == {"ok":false,"error":"several"}'
-nostop "id listed twice: no claude stop"
-agents_with --arg id "$ID1" '. + [{"sessionId":$id,"kind":"background"}]'
-: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
-check "background entry without a stop id: stop" "$S" '. == {"ok":false,"error":"stop"}'
-nostop "no stop id: no claude stop"
-agents_with --arg id "$ID1" '. + [{"sessionId":$id,"id":"-rf","kind":"background"}]'
-: > "$HOME/stub.log"; S=$(run stop "s:$ID1")
-check "background entry with a bad stop id: stop" "$S" '. == {"ok":false,"error":"stop"}'
-nostop "bad stop id: no claude stop"
-cp "$T/agents.orig" "$HOME/agents.json"
-
-LOCK3=$(lockfile "$ID3"); mkfifo "$HOME/hold"
-flock "$LOCK3" bash -c 'read -r _ < "$1"' _ "$HOME/hold" & PH=$!
-until_ bash -c '! flock -n "$1" true' _ "$LOCK3" || bad "test holds the lock"
-: > "$HOME/stub.log"; S=$(run stop "s:$ID3")
-check "stop while the session lock is held: starting" "$S" '. == {"ok":false,"error":"starting"}'
-nostop "lock busy: no claude stop"
-printf 'go\n' 1<>"$HOME/hold"; wait $PH; rm -f "$HOME/hold"
-
-touch "$HOME/stop-fail"; : > "$HOME/stub.log"; S=$(run stop "s:$ID3"); rc=$?; rm "$HOME/stop-fail"
-check "claude stop failing: error stop" "$S" '. == {"ok":false,"error":"stop"}'
-[ $rc = 1 ] && [ "$(stoplines)" = "stop 00000003" ] && ok "claude stop failing: one call, exit 1" || bad "claude stop failing: one call, exit 1" "rc=$rc $(cat "$HOME/stub.log")"
-touch "$HOME/agents-fail"; : > "$HOME/stub.log"; S=$(run stop "s:$ID3"); rm "$HOME/agents-fail"
-check "agents failing: error agents" "$S" '. == {"ok":false,"error":"agents"}'
-nostop "agents failing: no claude stop"
-
-printf 'started\n' > "$LOCK3"
-S=$(run stop "s:$ID3"); check "stop of a listed session within 30 s of its start: stopped" "$S" '.state == "stopped"'
-[ -s "$LOCK3" ] && bad "stop clears the start stamp" || ok "stop clears the start stamp"
-
-: > "$HOME/stub.log"
-S=$(run stop 's:$(touch pwned)'); check "hostile session key: unknown" "$S" '. == {"ok":false,"error":"unknown"}'
-S=$(run stop "s:-n"); check "stop id with leading -: unknown" "$S" '. == {"ok":false,"error":"unknown"}'
-S=$(run stop "p:$HOSTILE"); check "hostile folder key: dir" "$S" '. == {"ok":false,"error":"dir"}'
-S=$(run stop "x:1"); check "stop bad key: usage" "$S" '. == {"ok":false,"error":"usage"}'
-S=$(run stop); check "stop without key: usage" "$S" '. == {"ok":false,"error":"usage"}'
-S=$(run stop "s:$ID3" extra); check "stop with two arguments: usage" "$S" '. == {"ok":false,"error":"usage"}'
-nostop "hostile and bad keys: no claude stop"
-if [ -e "$HOME/pwned" ] || [ -e pwned ]; then bad "stop: no command substitution"; else ok "stop: no command substitution"; fi
-
 # --- slug as claude makes it: every character but A-Z a-z 0-9 becomes '-' ---
 mkdir -p "$HOME/my_proj x"; P_ODD="$HOME/.claude/projects/$(slug "$HOME/my_proj x")"; mkdir -p "$P_ODD"
 IDF=$(id f); echo '{}' > "$P_ODD/$IDF.jsonl"; touch -d @1700000400 "$P_ODD/$IDF.jsonl"
 L=$(run list "$HOME/my_proj x")
 check "folder with _ and space: its newest session found" "$L" --arg d "$HOME/my_proj x" --arg id "$IDF" '.items[] | select(.key == "p:"+$d) | .id == $id and .last == 1700000400'
 
-# --- map names with whitespace at the ends: trimmed for the title and for --remote-control ---
+# --- map names with whitespace at the ends: trimmed for the title ---
 cp "$HOME/.claude-sessions" "$T/map.trim"
 IDP=2000000a-cccc-0000-0000-00000000002a   # "  Padded Name \t", saved
 IDW=2000000b-cccc-0000-0000-00000000002b   # whitespace-only name, saved, no title of its own
-IDX=2000000c-cccc-0000-0000-00000000002c   # whitespace-only name, never saved
+IDX=2000000c-cccc-0000-0000-00000000002c   # whitespace-only name, never saved (a row without a transcript)
 for i in "$IDP" "$IDW"; do echo '{}' > "$P_ALPHA/$i.jsonl"; touch -d @1700000700 "$P_ALPHA/$i.jsonl"; done
 printf '  Padded Name \t|%s|%s\n \t |%s|%s\n  |%s|%s\n' "$IDP" "$HOME/alpha" "$IDW" "$HOME/alpha" "$IDX" "$HOME/alpha" > "$HOME/.claude-sessions"
 L=$(run list)
 check "padded map name: title trimmed" "$L" --arg id "$IDP" '.items[] | select(.id == $id) | .title == "Padded Name" and (has("alias") | not)'
 check "whitespace-only map name counts as blank" "$L" --arg id "$IDW" '.items[] | select(.id == $id) | .title == " \t " and (has("alias") | not)'
-: > "$HOME/stub.log"; S=$(run start "s:$IDP")
-check "padded map name: started" "$S" '. == {"ok":true,"state":"started"}'
-yes_ "padded map name: --remote-control with the trimmed name" grep -qxF -- "--bg --remote-control=Padded Name --resume $IDP" "$HOME/stub.log"
-: > "$HOME/stub.log"; S=$(run start "s:$IDW")
-check "whitespace-only map name: started" "$S" '. == {"ok":true,"state":"started"}'
-yes_ "whitespace-only map name: --remote-control=claude, never blank" grep -qxF -- "--bg --remote-control=claude --resume $IDW" "$HOME/stub.log"
-grep -q -- '--remote-control=[[:space:]]' "$HOME/stub.log" && bad "no --remote-control= with blanks" "$(cat "$HOME/stub.log")" || ok "no --remote-control= with blanks"
-: > "$HOME/stub.log"; O=$(run term "s:$IDX"); rc=$?
-grep -q -- '--remote-control' "$HOME/stub.log" && bad "term never passes --remote-control" || ok "term never passes --remote-control"
 mv "$T/map.trim" "$HOME/.claude-sessions"; rm -f "$P_ALPHA/$IDP.jsonl" "$P_ALPHA/$IDW.jsonl"
-
-# --- new ---
-printf 'No newline|%s|%s' "$ID5" "$HOME" >> "$HOME/.claude-sessions"   # map ends without newline
-before=$(md5sum < "$HOME/.claude-sessions")
-N=$(run new "" "x"); check 'new "": error name' "$N" '. == {"ok":false,"error":"name"}'
-N=$(run new "///" "x"); check 'new "///": error name' "$N" '. == {"ok":false,"error":"name"}'
-N=$(run new ".." "x"); check 'new "..": error name' "$N" '. == {"ok":false,"error":"name"}'
-N=$(run new "Existing" "x"); check "new existing folder: error exists" "$N" '. == {"ok":false,"error":"exists"}'
-[ "$(md5sum < "$HOME/.claude-sessions")" = "$before" ] && ok "refused new appends nothing" || bad "refused new appends nothing"
-
-touch "$HOME/fail-next"; N=$(run new "Fail Start" "x")
-check "failing start: error start" "$N" '. == {"ok":false,"error":"start"}'
-[ ! -e "$HOME/fail-start" ] && ok "failing start: folder removed again" || bad "failing start: folder removed again"
-[ "$(md5sum < "$HOME/.claude-sessions")" = "$before" ] && ok "failing start: nothing appended" || bad "failing start: nothing appended"
-touch "$HOME/noid-next"; N=$(run new "No Id" "x")
-check "started but id unknown: error noid" "$N" '. == {"ok":false,"error":"noid"}'
-[ -d "$HOME/no-id" ] && ok "noid: folder stays" || bad "noid: folder stays"
-[ "$(md5sum < "$HOME/.claude-sessions")" = "$before" ] && ok "noid: nothing appended" || bad "noid: nothing appended"
-
-: > "$HOME/stub.log"; lines=$(wc -l < "$HOME/.claude-sessions")
-N=$(run new "Fail Start" "Eine Idee."); D="$HOME/fail-start"
-check "retry after failed start: ok, key is the id --bg gave" "$N" --arg d "$D" --arg id "$NEWID" '. == {"ok":true,"key":("s:"+$id),"dir":$d}'
-[ -d "$D" ] && ok "new: folder created" || bad "new: folder created"
-[ "$(tail -n 2 "$HOME/.claude-sessions")" = "No newline|$ID5|$HOME
-Fail Start|$NEWID|$D" ] && ok "new: line appended after a map without final newline" || bad "new: line appended" "$(tail -n 2 "$HOME/.claude-sessions")"
-yes_ "new: background start with prompt" grep -qxF -- "--bg --remote-control=Fail Start Neue Projektidee „Fail Start“ (Ordner $D). Eine Idee." "$HOME/stub.log"
-
-N=$(run new "Mein Projekt, neu" ""); D="$HOME/mein-projekt-neu"
-check "new with comma: ok" "$N" --arg d "$D" '.ok == true and .dir == $d'
-yes_ "new: comma folded as in Neue Idee" grep -qxF "Mein Projekt  neu|$NEWID|$D" "$HOME/.claude-sessions"
-yes_ "new: empty description gets the default" grep -qF "(Ordner $D). Ich erzähle dir gleich mehr." "$HOME/stub.log"
-
-lines=$(wc -l < "$HOME/.claude-sessions")
-N=$(run new $'Zeile1\nZeile2\r\tx' $'erste\nzweite'); D="$HOME/zeile1-zeile2-x"
-check "newline in name: ok" "$N" --arg d "$D" '.ok == true and .dir == $d'
-[ "$(wc -l < "$HOME/.claude-sessions")" = $((lines + 1)) ] && ok "newline in name: exactly one line appended" || bad "newline in name: exactly one line appended" "$(tail -n 3 "$HOME/.claude-sessions")"
-yes_ "newline in name: folded to spaces" grep -qxF "Zeile1 Zeile2  x|$NEWID|$D" "$HOME/.claude-sessions"
-yes_ "newline in description: folded" grep -qF "(Ordner $D). erste zweite" "$HOME/stub.log"
-N=$(run new "-n" "x"); check 'new "-n": ok in folder n' "$N" --arg d "$HOME/n" '.ok == true and .dir == $d'
-yes_ 'new "-n": name kept in the line' grep -qxF -- "-n|$NEWID|$HOME/n" "$HOME/.claude-sessions"
-N=$(run new '$(touch pwned)' "x"); check 'new "$(touch pwned)": ok' "$N" --arg d "$HOME/touch-pwned" '.ok == true and .dir == $d'
-yes_ 'new "$(touch pwned)": name verbatim' grep -qxF -- "\$(touch pwned)|$NEWID|$HOME/touch-pwned" "$HOME/.claude-sessions"
-if [ -e "$HOME/pwned" ] || [ -e "$HOME/touch-pwned/pwned" ]; then bad "new: no command substitution"; else ok "new: no command substitution"; fi
-
-: > "$HOME/stub.log"; N=$(run new "  Spaced Out "$'\t' ""); D="$HOME/spaced-out"
-check "new with blanks at the ends: ok" "$N" --arg d "$D" '.ok == true and .dir == $d'
-yes_ "new with blanks at the ends: trimmed in the line" grep -qxF "Spaced Out|$NEWID|$D" "$HOME/.claude-sessions"
-yes_ "new with blanks at the ends: trimmed for --remote-control" grep -qF -- "--bg --remote-control=Spaced Out Neue" "$HOME/stub.log"
 
 # --- folders: the directories directly in HOME that [+ folder] may offer; reads only ---
 FH="$T/fhome"; mkdir -p "$FH"
@@ -742,16 +408,47 @@ O=$("$SCRIPT" nosuchcommand 2>>"$T/stderr"); check "unknown command (an app newe
 
 # --- missing tools: the script says so itself (never a bare exit 127) ---
 before=$(md5sum < "$HOME/.claude-sessions")
-for c in "list" "start s:$ID1" "new Gone x" "stop s:$ID3"; do
-  O=$(ROOTD_CLAUDE_BIN="$T/bin/no-claude" "$SCRIPT" $c 2>>"$T/stderr"); rc=$?
-  check "claude missing: $c answers claude missing" "$O" '. == {"ok":false,"error":"claude missing"}'
-  [ $rc = 1 ] && ok "claude missing: $c exits 1" || bad "claude missing: $c exits 1" "rc=$rc"
-done
-[ ! -e "$HOME/gone" ] && [ "$(md5sum < "$HOME/.claude-sessions")" = "$before" ] && ok "claude missing: nothing created" || bad "claude missing: nothing created"
+O=$(ROOTD_CLAUDE_BIN="$T/bin/no-claude" "$SCRIPT" list 2>>"$T/stderr"); rc=$?
+check "claude missing: list answers claude missing" "$O" '. == {"ok":false,"error":"claude missing"}'
+[ $rc = 1 ] && ok "claude missing: list exits 1" || bad "claude missing: list exits 1" "rc=$rc"
+[ "$(md5sum < "$HOME/.claude-sessions")" = "$before" ] && ok "claude missing: nothing created" || bad "claude missing: nothing created"
 sed 's#^PATH=.*#PATH=/nonexistent#' "$SCRIPT" > "$T/nojq"
 O=$(PATH=/nonexistent /data/data/com.termux/files/usr/bin/bash "$T/nojq" list 2>/dev/null); rc=$?
 check "jq missing: answers jq missing" "$O" '. == {"ok":false,"error":"jq missing"}'
 [ $rc = 1 ] && ok "jq missing: exits 1" || bad "jq missing: exits 1" "rc=$rc"
+
+# --- removed in 0.8.0: start, term, new and stop answer `gone` and do nothing else (no claude call, nothing
+# written, nothing on stderr), whatever their arguments, even without claude or jq ---
+GONE='{"ok":false,"error":"gone","hint":"removed in 0.8.0 — sessions are started and stopped in Glenn Code"}'
+GONE_LINE='rootd-claude: gone: removed in 0.8.0 — sessions are started and stopped in Glenn Code'
+snap() { (cd "$T" && find home tmp -printf '%p %y %s %T@\n' | sort | md5sum); }
+for c in "start s:$ID1" "start p:$HOME/proj" "start" "new Gone x" "new" "stop s:$ID3" "stop p:$HOME/proj extra"; do
+  : > "$HOME/stub.log"; before=$(snap)
+  O=$("$SCRIPT" $c 2>"$T/gone.err"); rc=$?
+  [ "$O" = "$GONE" ] && ok "gone: $c answers gone, byte for byte" || bad "gone: $c answers gone" "$O"
+  check "gone: $c is one JSON object with the hint" "$O" '.ok == false and .error == "gone" and (.hint | startswith("removed in 0.8.0"))'
+  [ $rc = 1 ] && ok "gone: $c exits 1" || bad "gone: $c exits 1" "rc=$rc"
+  [ ! -s "$HOME/stub.log" ] && ok "gone: $c calls no claude" || bad "gone: $c calls no claude" "$(cat "$HOME/stub.log")"
+  [ ! -s "$T/gone.err" ] && [ "$(snap)" = "$before" ] && ok "gone: $c writes nothing" || bad "gone: $c writes nothing" "$(cat "$T/gone.err")"
+done
+[ ! -e "$HOME/gone" ] && ok "gone: new made no folder" || bad "gone: new made no folder"
+for c in "term s:$ID1" "term p:$HOME/proj" "term"; do
+  : > "$HOME/stub.log"; before=$(snap)
+  O=$("$SCRIPT" $c 2>"$T/gone.err"); rc=$?
+  [ "$O" = "$GONE_LINE" ] && ok "gone: $c answers in one plain line" || bad "gone: $c plain line" "$O"
+  [ $rc = 1 ] && ok "gone: $c exits 1" || bad "gone: $c exits 1" "rc=$rc"
+  [ ! -s "$HOME/stub.log" ] && ok "gone: $c calls no claude" || bad "gone: $c calls no claude" "$(cat "$HOME/stub.log")"
+  [ ! -s "$T/gone.err" ] && [ "$(snap)" = "$before" ] && ok "gone: $c writes nothing" || bad "gone: $c writes nothing" "$(cat "$T/gone.err")"
+done
+O=$(ROOTD_CLAUDE_BIN="$T/bin/no-claude" "$SCRIPT" stop "s:$ID3" 2>>"$T/stderr"); rc=$?
+[ "$O" = "$GONE" ] && [ $rc = 1 ] && ok "gone: without claude still gone" || bad "gone: without claude" "rc=$rc $O"
+O=$(PATH=/nonexistent /data/data/com.termux/files/usr/bin/bash "$T/nojq" start "s:$ID1" 2>/dev/null); rc=$?
+[ "$O" = "$GONE" ] && [ $rc = 1 ] && ok "gone: without jq still gone" || bad "gone: without jq" "rc=$rc $O"
+O=$("$SCRIPT" Start 2>>"$T/stderr"); check "gone: only the exact names (Start is an unknown command: usage)" "$O" '. == {"ok":false,"error":"usage"}'
+
+# --- leftovers: nothing of the removed commands is left in the script ---
+LEFT=$(grep -nE -- '--bg|--resume|--continue|--session-id|--remote-control|attach|flock|FLOCK|9>|(claude|CLAUDE"?)[[:space:]]+(stop|rm)([[:space:]]|$)|>>[[:space:]]*"\$MAP"|am start|termux-open|exec[[:space:]]|cmd_(start|term|new|stop)|resolve|active_entry|copy_short|bg_short|stamp' "$SCRIPT")
+[ -z "$LEFT" ] && ok "leftovers: no claude --bg/--resume/stop/attach, no lock, no map writer in the script" || bad "leftovers in the script" "$LEFT"
 
 # --- rootd-sys: device chores. Only fake binaries, never the real termux-wifi-enable: the script puts Termux's
 # bin first in PATH, so the fake is named through ROOTD_WIFI_BIN (an absolute path) in every single call. ---

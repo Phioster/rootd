@@ -39,7 +39,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           command -v jq >/dev/null || sudo apt-get install -y jq
-          command -v flock >/dev/null || sudo apt-get install -y util-linux
           sudo mkdir -p /data/data/com.termux/files/usr/bin
           sudo ln -sf "$(command -v bash)" /data/data/com.termux/files/usr/bin/bash
           bash termux/test.sh
