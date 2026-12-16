@@ -30,3 +30,4 @@ core/Commands.kt
 core/CommandPanel.kt
 core/PromptBack.kt
 core/Backup.kt
+core/RestorePlan.kt

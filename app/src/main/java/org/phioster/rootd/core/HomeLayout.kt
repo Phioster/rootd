@@ -48,7 +48,7 @@ private fun GridItem.withSpan(sx: Int, sy: Int): GridItem = when (this) {
 }
 
 /** Drops empty pages after page 0 and renumbers the later pages without gaps. */
-private fun HomeLayout.compact(): HomeLayout {
+internal fun HomeLayout.compact(): HomeLayout {
     val used = (items.map { it.page }.toSet() + 0).sorted()
     if (used == used.indices.toList()) return this
     val map = used.withIndex().associate { (i, p) -> p to i }

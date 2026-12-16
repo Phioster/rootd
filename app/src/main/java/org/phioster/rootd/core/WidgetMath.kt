@@ -7,14 +7,14 @@ package org.phioster.rootd.core
 fun spanDp(span: Int, cellDp: Float, insetDp: Float): Float =
     if (span < 1 || cellDp <= 0f) 0f else (span * cellDp - 2 * insetDp).coerceAtLeast(0f)
 
-/** The widget ids a layout uses. */
+/** The widget ids a layout uses; a `tap to restore` placeholder (negative id) has no widget behind it. */
 fun widgetIds(layout: HomeLayout): Set<Int> =
-    layout.items.filterIsInstance<WidgetItem>().mapTo(HashSet()) { it.widgetId }
+    layout.items.filterIsInstance<WidgetItem>().filter { it.widgetId >= 0 }.mapTo(HashSet()) { it.widgetId }
 
 /** The ids to give back after [removed] left the layout: their widget ids that [now] no longer uses, each once. */
 fun releasedWidgetIds(removed: List<GridItem>, now: HomeLayout): List<Int> {
     val used = widgetIds(now)
-    return removed.filterIsInstance<WidgetItem>().map { it.widgetId }.filter { it !in used }.distinct()
+    return removed.filterIsInstance<WidgetItem>().map { it.widgetId }.filter { it >= 0 && it !in used }.distinct()
 }
 
 /** The ids the widget host holds that neither the layout ([keep]) nor an add flow under way ([pending]) uses. */
