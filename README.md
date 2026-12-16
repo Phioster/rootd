@@ -28,7 +28,8 @@ fehl (Speicher voll), bleibt die Änderung trotzdem; im Bereich steht `could not
 
 **Wie viele:** die letzten 7 `auto` und die letzten 3 `before restore`, ältere fallen weg. `[save now]` legt
 einen Stand `saved by you` ab; die löscht RootD nie von selbst, höchstens 20, danach sagt `[save now]`
-`20 saved – delete one first`.
+`20 saved – delete one first`. Weil nur die letzten drei `before restore` bleiben, ist nach vier Zurückholen
+hintereinander der Ausgangsstand weg – außer er wurde vorher mit `[save now]` abgelegt.
 
 **Zurückholen:** eine Zeile antippen → `[restore] [delete]`. `[restore]` legt zuerst den Stand von eben als
 `before restore` ab, setzt dann Einstellungen und Anordnung als Ganzes (nie halb) auf den gewählten Stand,
@@ -42,7 +43,8 @@ Anheftung oder Dateirecht zeigen `gone` bzw. `no access`.
 verbindet RootD neu, wo Android das ohne Nachfrage erlaubt. Sonst, oder wenn das Widget seine Einrichtung
 braucht, steht an seinem Platz `tap to restore` mit seinem Namen klein darunter: ein Tipp startet das normale
 Hinzufügen für genau diesen Platz (Erlauben-Dialog, Einrichtung), `remove` nimmt das Feld weg. Ist die App
-des Widgets nicht mehr installiert, fällt es weg.
+des Widgets nicht mehr installiert, fällt es weg. Ein Widget, das ein Zurückholen entfernt hat, kommt beim
+nächsten Zurückholen frisch verbunden wieder; seine eigene Einrichtung (etwa die gewählte Stadt) ist dann weg.
 
 **Datei zum Mitnehmen:** `[export]` schreibt den Stand von eben über Androids „Speichern unter“
 (`rootd-backup-2026-12-16.json`), danach steht `exported` im Bereich; gelingt es nicht, steht
@@ -371,8 +373,9 @@ Aus 0.1.1 bleibt:
 
 ## Bauen
 
-- `nice -n 19 tools/ktest.sh` – Logiktests (`core/`) auf dem Handy
-- `nice -n 19 termux/test.sh` – Tests des Termux-Skripts (nur in einem Wegwerf-HOME, mit Platzhalter-`claude`)
+- Tests laufen nur auf GitHub Actions, nie auf dem Handy: Änderung hochladen (`git push`), dann den Lauf lesen
+  (`gh run watch <id> --exit-status`, bei Fehlern `gh run view <id> --log-failed`). Der Lauf führt die
+  Logik-/Unit-Tests (`gradle testReleaseUnitTest`) und die Tests des Termux-Skripts (`termux/test.sh`) aus
 - Die APK baut nur GitHub Actions (`build.yml`); ein Tag `v*` löst zusätzlich das Release aus
 
 ## Wenn es abstürzt

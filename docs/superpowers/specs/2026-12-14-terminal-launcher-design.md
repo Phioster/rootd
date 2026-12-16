@@ -1007,6 +1007,12 @@ backup
   und holt sie zurück wie `[restore]` (also mit `before restore` davor). Die Datei ist eine feindliche
   Eingabe: höchstens 1 MB, gelesen mit denselben nachsichtigen Lesern wie die eigenen Dateien (kaputte
   Einträge fallen einzeln weg, verbotene Schemata auch); ist sie gar kein RootD-Stand: `not a rootd backup`.
+- Schlägt `[export]` fehl, steht `could not save a state` im Bereich; eine schon angefangene (geöffnete) Datei
+  entfernt RootD wieder, eine nur gewählte, noch unberührte bleibt (sie kann ein früherer Export sein). Der
+  Export läuft zu Ende, auch wenn sich die Einstellungen dabei schließen.
+- Jedes Element eines Stands muss in festen Grenzen liegen, sonst fällt es beim Lesen einzeln weg: Spalte 0–3
+  und Breite bis zum Rand der vier Spalten, Zeile 0–1000, Höhe 1–100, Seite 0–100 (keine echte Anordnung kommt
+  dorthin; so kann keine Summe aus Platz und Größe überlaufen).
 - Nach einer Neuinstallation oder auf einem anderen Gerät kommen Widgets als `tap to restore`, angeheftete
   Verknüpfungen als `gone`, Datei-Ziele als `no access` zurück – Android erlaubt nichts anderes.
 

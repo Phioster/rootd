@@ -709,25 +709,44 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Eine Zeile antippen → darunter `[restore] [delete]`. Eine andere Zeile antippen verschiebt sie dorthin, dieselbe Zeile noch einmal klappt sie zu.
 - [ ] `[delete]` → die Zeile ist weg, ohne Rückfrage.
 - [ ] Eine andere Einstellung ändern (etwa das Farbschema) und den Bereich neu öffnen → eine Zeile `auto` mit dem Stand davor (nur bei der ersten Änderung des Tages).
+- [ ] Liegt der Stand vor der ersten Änderung des Tages schon als oberste Zeile da (etwa direkt nach `[save now]`, ohne Änderung seitdem), kommt bei dieser Änderung keine neue `auto`-Zeile; das ist richtig so.
 - [ ] Vorher `[save now]`; dann eine App auf die Startseite legen, ein Widget entfernen, das Farbschema ändern.
 - [ ] Die `saved by you`-Zeile antippen → `[restore] [delete]`; `[restore]` → die Einstellungen schließen sich, unten steht kurz `restored`; Farbschema, App und Widget sind wie vorher, ohne Rückfrage.
-- [ ] Das Widget zeigt wieder seinen Inhalt (oder `tap to restore`, falls es eine Einrichtung braucht).
+- [ ] Das Widget zeigt wieder seinen Inhalt, oder an seinem Platz steht `tap to restore`.
+- [ ] `tap to restore` ist kein Fehler: es kommt immer, wenn das Widget eine Einrichtung braucht oder Android RootD das Verbinden ohne Nachfrage nicht erlaubt (das erlaubt Android erst, wenn im Erlauben-Dialog einmal „immer erlauben“ angehakt wurde).
+- [ ] Nach `[restore]` das Handy neu starten (oder RootD aus den letzten Apps wegwischen und neu öffnen) → der zurückgeholte Stand ist noch da.
+- [ ] Nach dem Neustart zeigen die neu verbundenen Widgets ihren Inhalt.
+- [ ] Nach dem Neustart steht ein `tap to restore`-Feld noch an seinem Platz.
+- [ ] Den schweren Rückweg vorbereiten: `[save now]`, danach ein Widget hinzufügen.
+- [ ] Die `saved by you`-Zeile zurückholen → das neue Widget verschwindet.
+- [ ] Jetzt die oberste Zeile `before restore` zurückholen → das Widget ist wieder da, neu verbunden mit Inhalt oder als `tap to restore`.
+- [ ] Dabei steht nirgends `widget unavailable`.
+- [ ] Hinweis: Ein Widget, das ein Zurückholen erst entfernt und dann neu verbindet, ist ein frisches Widget; seine eigene Einrichtung (etwa gewählte Stadt) ist weg und wird neu gemacht.
 - [ ] Oben im Bereich steht jetzt `before restore`; dessen `[restore]` holt den Stand von eben zurück.
 - [ ] Ein Widget mit Einrichtung (etwa ein Sanctumd-Widget) auf die Startseite, `[save now]`, das Widget entfernen, die Zeile zurückholen → an seinem Platz `tap to restore`, darunter klein sein Name.
 - [ ] `tap to restore` antippen → Androids Erlauben-Dialog bzw. die Einrichtung, danach sitzt das Widget genau dort (gleicher Platz, gleiche Größe).
-- [ ] Ein Widget ohne Einrichtung als `tap to restore` zweimal schnell hintereinander antippen → das Widget sitzt an seinem Platz, unten steht kein `widget not added`.
+- [ ] Schnelles Doppel-Tippen vorbereiten: einen Stand mit zwei Widgets ohne Einrichtung ablegen, beide entfernen, den Stand zurückholen, solange Android RootD das Verbinden noch nicht ohne Nachfrage erlaubt → zwei `tap to restore`-Felder.
+- [ ] Das erste Feld antippen → Androids Erlauben-Dialog; „immer erlauben“ anhaken und erlauben → das Widget sitzt an seinem Platz.
+- [ ] Das zweite Feld jetzt zweimal schnell hintereinander antippen → kein Dialog (Android erlaubt es nun ohne Nachfrage), das Widget sitzt an seinem Platz.
+- [ ] Dabei steht unten kein `widget not added`.
 - [ ] Erlauben-Dialog oder Einrichtung abbrechen → das Feld `tap to restore` bleibt unverändert an seinem Platz.
 - [ ] `remove` nimmt das Feld weg.
 - [ ] Ein 1×1-Widget als `tap to restore`: `remove` ist sichtbar und mit dem Finger erreichbar und nimmt das Feld weg.
 - [ ] Langer Druck auf die freie Fläche des Feldes (nicht auf die beiden Kästen) startet den Bearbeiten-Modus wie bei jedem Widget.
+- [ ] Im Bearbeiten-Modus lässt sich ein `tap to restore`-Feld verschieben.
+- [ ] Im Bearbeiten-Modus zeigt ein `tap to restore`-Feld keine Griffe zum Ändern der Größe.
 - [ ] `[export]` öffnet Androids „Speichern unter“ mit `rootd-backup-<heutiges datum>.json`; speichern → im Bereich `exported`; in der Dateien-App liegt die Datei.
-- [ ] `[export]` nach Google Drive (im „Speichern unter“ Drive wählen) → entweder `exported` und die Datei liegt in Drive, oder `could not save a state` und in Drive liegt keine (auch keine leere) `rootd-backup-*.json`.
+- [ ] `[export]` nach Google Drive (im „Speichern unter“ Drive wählen) → entweder `exported` und die Datei liegt in Drive, oder `could not save a state` und in Drive liegt keine halb geschriebene `rootd-backup-*.json`.
+- [ ] `[export]` und im „Speichern unter“ eine frühere Export-Datei zum Überschreiben wählen → `exported`, die Datei enthält den Stand von jetzt.
 - [ ] `[export]` wählen, speichern und die Einstellungen sofort schließen → beim nächsten Öffnen steht `exported`, die Datei ist vollständig (ein `[import]` von ihr klappt).
 - [ ] Etwas ändern, `[import]` → diese Datei → die Einstellungen schließen sich, `restored`, alles wie beim Export, oben `before restore`.
+- [ ] Gleich nach einem `[export]` ohne jede Änderung `[import]` derselben Datei → alle Widgets bleiben, wie sie waren (Inhalt, kein `tap to restore`).
 - [ ] `[import]` mit einem Foto → `not a rootd backup`, die Einstellungen bleiben offen.
 - [ ] Abbrechen in der Auswahl (bei `[export]` wie bei `[import]`) ändert nichts, keine Zeile.
-- [ ] Nach `:crash` (sicherer Start) eine Einstellung ändern → keine neue `auto`-Zeile; im Bereich steht `not during safe start`.
-- [ ] Nach `:crash` bietet eine aufgeklappte Zeile nur `[delete]`, und oben gibt es `[export]`, aber kein `[import]`.
+- [ ] Nach `:crash` (sicherer Start), ohne vorher `[load widgets]` zu tippen, `settings → backup` öffnen → im Bereich steht `not during safe start`.
+- [ ] Im sicheren Start bietet eine aufgeklappte Zeile nur `[delete]` (kein `[restore]`).
+- [ ] Im sicheren Start gibt es oben `[export]`, aber kein `[import]`.
+- [ ] Hinweis: Ob nach einer Änderung im sicheren Start eine `auto`-Zeile fehlt, sagt nichts (heute kann es schon eine geben); geprüft wird an den drei Zeilen oben.
 - [ ] 0.5.0 unverändert: Startseiten-Gesten bei geschlossener Tastatur: langer Druck auf eine freie Stelle öffnet das Menü, Doppeltipp auf eine freie Stelle sperrt; Wischen zwischen den Seiten und zur Nachrichtenseite wie bisher.
 - [ ] 0.5.0 unverändert: Widget hinzufügen (Menü → `+ widget`, auch eines mit Einrichtung) setzt es wie bisher auf die Startseite.
 - [ ] 0.5.0 unverändert: sicherer Start mit Widgets auf dem Startbildschirm (oben `widgets paused after a crash`) → `[load widgets]` lädt sie alle wieder.
