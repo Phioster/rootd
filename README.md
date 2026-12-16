@@ -48,7 +48,7 @@ nächsten Zurückholen frisch verbunden wieder; seine eigene Einrichtung (etwa d
 
 **Datei zum Mitnehmen:** `[export]` schreibt den Stand von eben über Androids „Speichern unter“
 (`rootd-backup-2026-12-16.json`), danach steht `exported` im Bereich; gelingt es nicht, steht
-`could not save a state`, und die angelegte Datei wird wieder entfernt. `[import]` liest eine solche Datei und
+`could not save a state`, und eine angefangene Datei wird wieder entfernt (ließ sie sich gar nicht erst öffnen, kann eine leere Datei zurückbleiben). `[import]` liest eine solche Datei und
 holt sie zurück wie `[restore]`, mit `before restore` davor. Eine Datei über 1 MB, kaputt oder kein Stand ergibt
 `not a rootd backup`, und nichts ändert sich. Nach einer Neuinstallation kommen Widgets als `tap to restore`,
 angeheftete Verknüpfungen als `gone` und Datei-Ziele als `no access` zurück – mehr erlaubt Android nicht.
