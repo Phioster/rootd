@@ -32,6 +32,18 @@ jobs:
       - name: Unit tests
         run: gradle testReleaseUnitTest --no-daemon
 
+      # termux/rootd-claude and rootd-sys against stub claude/titel/wifi tools in a throwaway HOME (fakes only).
+      # Their shebangs and PATH name Termux's bash; on the runner that path is a link to the system bash.
+      # Runs even when the unit tests failed, so both results show in one run.
+      - name: Script tests
+        if: ${{ !cancelled() }}
+        run: |
+          command -v jq >/dev/null || sudo apt-get install -y jq
+          command -v flock >/dev/null || sudo apt-get install -y util-linux
+          sudo mkdir -p /data/data/com.termux/files/usr/bin
+          sudo ln -sf "$(command -v bash)" /data/data/com.termux/files/usr/bin/bash
+          bash termux/test.sh
+
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v4
