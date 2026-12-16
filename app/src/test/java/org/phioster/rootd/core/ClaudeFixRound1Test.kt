@@ -68,13 +68,13 @@ class ClaudeFixRound1Test {
     }
 
     @Test fun tileSaysWhatWaitsFirst() {
-        assertEquals("1 wait", claudeTileText(3, null, waitingCount = 1))
-        assertEquals("2 wait", claudeTileText(2, null, waitingCount = 2))
-        assertEquals("run", claudeTileText(3, null, waitingCount = 0))
+        assertEquals("1 waiting", claudeTileText(3, null, waitingCount = 1))
+        assertEquals("2 waiting", claudeTileText(2, null, waitingCount = 2))
+        assertEquals("running", claudeTileText(3, null, waitingCount = 0))
         assertEquals("setup", claudeTileText(3, ClaudeProblem.FAILED, waitingCount = 1))
         assertEquals("?", claudeTileText(0, null, agentsKnown = false, waitingCount = 1))
         val entries = listOf(e("a", running = true, waiting = true), e("b", running = true), e("c", running = true))
-        assertEquals("1 wait", claudeTileValue(entries, fresh = true, problem = null, agentsKnown = true))
+        assertEquals("1 waiting", claudeTileValue(entries, fresh = true, problem = null, agentsKnown = true))
         assertEquals("idle", claudeTileValue(entries, fresh = false, problem = null, agentsKnown = true))
     }
 

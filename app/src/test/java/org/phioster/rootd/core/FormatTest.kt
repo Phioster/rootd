@@ -55,9 +55,16 @@ class FormatTest {
         assertEquals(18, tileValueSp(""))
     }
 
+    @Test fun glennTileFullWordsKeepTheirSize() {
+        assertEquals("9 waiting", claudeTileText(0, null, true, 9))
+        assertEquals(9, claudeTileText(0, null, true, 9).length)
+        assertEquals(18, tileValueSp("9 waiting"))
+        assertEquals(15, tileValueSp("10 waiting"))
+    }
+
     /** Clock, date, weather and claude have no unit: one span, the text itself, the size as before (pinned). */
     @Test fun tilesWithoutUnitRenderAsBefore() {
-        for (s in listOf("09:05", "mon 14.12", "12° cloudy", "-12° drizzle", "1 wait", "idle", "?", "setup", "")) {
+        for (s in listOf("09:05", "mon 14.12", "12° cloudy", "-12° drizzle", "1 waiting", "idle", "?", "setup", "")) {
             val t = TileText(s)
             assertFalse(t.hasUnit)
             assertEquals(listOf(TileSpan(s, TileSpanStyle.VALUE)), tileSpans(t))

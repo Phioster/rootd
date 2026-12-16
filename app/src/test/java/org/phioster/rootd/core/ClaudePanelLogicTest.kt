@@ -66,7 +66,7 @@ class ClaudePanelLogicTest {
     // tile
     @Test fun tileCountsRunningOnlyFromAFreshList() {
         val entries = listOf(e("p:a", running = true), e("p:b", running = true), e("p:c"))
-        assertEquals("run", claudeTileValue(entries, fresh = true, problem = null, agentsKnown = true))
+        assertEquals("running", claudeTileValue(entries, fresh = true, problem = null, agentsKnown = true))
         assertEquals("idle", claudeTileValue(entries, fresh = false, problem = null, agentsKnown = true))
         assertEquals("setup", claudeTileValue(entries, fresh = true, problem = ClaudeProblem.PERMISSION, agentsKnown = true))
         assertEquals("?", claudeTileValue(entries, fresh = true, problem = null, agentsKnown = false))

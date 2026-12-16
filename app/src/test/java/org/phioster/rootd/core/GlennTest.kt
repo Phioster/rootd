@@ -194,8 +194,8 @@ class GlennTest {
     }
 
     @Test fun theTileCountsOnlyWaitingSessions() {
-        assertEquals("run", claudeTileText(2, null, true, 0))
-        assertEquals("1 wait", claudeTileText(2, null, true, 1))
+        assertEquals("running", claudeTileText(2, null, true, 0))
+        assertEquals("1 waiting", claudeTileText(2, null, true, 1))
         assertEquals("idle", claudeTileText(0, null, true, 0))
         assertEquals("setup", claudeTileText(2, ClaudeProblem.FAILED, true, 1))
         assertEquals("?", claudeTileText(2, null, false, 1))
@@ -203,8 +203,8 @@ class GlennTest {
         val working = row(id = "a", running = true)
         val idle = row(id = "b", running = true, idle = true)
         val waiting = row(id = "c", running = true, waiting = true)
-        assertEquals("1 wait", claudeTileValue(listOf(working, idle, waiting), fresh = true, problem = null, agentsKnown = true))
-        assertEquals("run", claudeTileValue(listOf(working, idle), fresh = true, problem = null, agentsKnown = true))
+        assertEquals("1 waiting", claudeTileValue(listOf(working, idle, waiting), fresh = true, problem = null, agentsKnown = true))
+        assertEquals("running", claudeTileValue(listOf(working, idle), fresh = true, problem = null, agentsKnown = true))
         assertEquals("idle", claudeTileValue(listOf(working, idle), fresh = false, problem = null, agentsKnown = true))
     }
 

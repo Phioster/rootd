@@ -139,14 +139,14 @@ fun relativeTime(nowSeconds: Long, thenSeconds: Long): String {
 }
 
 /**
- * "1 wait" (only waiting sessions are counted, 7.19) | "run" (some run, none waits; no number) | "idle" |
+ * "1 waiting" (only waiting sessions are counted, 7.19) | "running" (some run, none waits; no number) | "idle" |
  * "?" (running unknown) | "setup"
  */
 fun claudeTileText(runningCount: Int, problem: ClaudeProblem?, agentsKnown: Boolean = true, waitingCount: Int = 0): String = when {
     problem != null -> "setup"
     !agentsKnown -> "?"
-    waitingCount > 0 -> "$waitingCount wait"
-    runningCount > 0 -> "run"
+    waitingCount > 0 -> "$waitingCount waiting"
+    runningCount > 0 -> "running"
     else -> "idle"
 }
 

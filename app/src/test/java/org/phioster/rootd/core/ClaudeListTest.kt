@@ -111,8 +111,8 @@ class ClaudeListTest {
     }
 
     @Test fun tileText() {
-        assertEquals("idle", claudeTileText(0, null)); assertEquals("run", claudeTileText(1, null))
-        assertEquals("run", claudeTileText(12, null))
+        assertEquals("idle", claudeTileText(0, null)); assertEquals("running", claudeTileText(1, null))
+        assertEquals("running", claudeTileText(12, null))
         for (p in ClaudeProblem.values()) assertEquals("setup", claudeTileText(3, p))
         assertEquals("?", claudeTileText(0, null, agentsKnown = false))
         assertEquals("?", claudeTileText(3, null, agentsKnown = false))

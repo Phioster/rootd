@@ -8,6 +8,8 @@ alle Rechte vorbehalten. Es wird weder Nutzung noch Änderung noch Weitergabe er
 
 ## Stand 0.8.0
 
+Die Kachel `glenn` zeigt ausgeschriebene Worte: `1 waiting`, `running`, `idle`.
+
 0.8.0 räumt auf. Im Termux-Skript `rootd-claude` sind die Befehle `start`, `term`, `new` und `stop` entfernt.
 RootD ruft sie seit 0.7.0 nicht mehr auf (es übergibt jeden Tipp an Glenn Code); 0.7.0 hatte sie nur noch
 behalten, damit RootD 0.6.0 nicht bricht. Es bleiben `list` (Liste und Zähler der Kachel `glenn`) und `folders`
@@ -59,8 +61,8 @@ Termux-Fenster nach vorn holen, die Claude-App nicht mehr öffnen, keine erste N
 nur in Glenn Code.
 
 **Statusdatei und Rückfall:** Solange Glenns Helfer lebt, nimmt `rootd-claude list` den Zustand aus dessen
-Datei `~/.glenncode/status.json` (die Kachel zählt nur wartende Sitzungen: `1 wait`; läuft eine, aber keine
-wartet: `run`; sonst `idle`). Eine Projektzeile zeigt nur den Zustand ihrer eigenen Sitzung; weitere
+Datei `~/.glenncode/status.json` (die Kachel zählt nur wartende Sitzungen: `1 waiting`; läuft eine, aber keine
+wartet: `running`; sonst `idle`). Eine Projektzeile zeigt nur den Zustand ihrer eigenen Sitzung; weitere
 Sitzungen im selben Ordner haben eigene Zeilen, so zählt eine wartende Sitzung nur einmal. Die Kachel
 aktualisiert sich, wenn die Liste geöffnet wird oder die Startseite wieder nach vorn kommt (nach einer
 Übergabe an Glenn Code sofort, sonst höchstens alle 15 s), nicht während sie vorn bleibt. Neue Zeilen legt

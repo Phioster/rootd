@@ -28,13 +28,13 @@ class ClaudeIdleTest {
 
     @Test fun theTileCountsOnlyRealWaitsAndNoIdleAsRun() {
         val d = doc(item("s:a", true, false, true), item("s:b", true, false, false), item("s:c", true, true, false))
-        assertEquals("1 wait", claudeTileValue(d.entries, fresh = true, problem = null, agentsKnown = true))
+        assertEquals("1 waiting", claudeTileValue(d.entries, fresh = true, problem = null, agentsKnown = true))
         val noWait = doc(item("s:a", true, false, true), item("s:b", true, false, false))
-        assertEquals("run", claudeTileValue(noWait.entries, true, null, true))
+        assertEquals("running", claudeTileValue(noWait.entries, true, null, true))
         val allIdle = doc(item("s:a", true, false, true))
         assertEquals(claudeTileText(0, null, true), claudeTileValue(allIdle.entries, true, null, true))
         // Old script: idle unknown, counted as before.
-        assertEquals("run", claudeTileValue(doc(item("s:a", true, false, null), item("s:b", true, false, null)).entries, true, null, true))
+        assertEquals("running", claudeTileValue(doc(item("s:a", true, false, null), item("s:b", true, false, null)).entries, true, null, true))
     }
 
     @Test fun cachedListsNeverClaimIdle() {

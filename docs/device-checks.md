@@ -760,7 +760,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] `:glenn`, `:g`, `:claude` und `:c` öffnen dieselbe Liste.
 - [ ] `:cl` (wie in 0.6.0) zeigt die Zeile `:glenn`; Enter öffnet dieselbe Liste.
 - [ ] `settings → glenn` (früher `claude`) zeigt angeheftete Einträge, `folders` und `[+ folder]` wie bisher.
-- [ ] Kachel: `1 wait`, wenn eine Sitzung in Glenn Code wartet, sonst `run`, solange eine läuft, sonst `idle`; eine `idle`-Sitzung steht blass als `idle` in der Liste. Die Kachel ändert sich, wenn die Startseite wieder nach vorn kommt oder die Liste geöffnet wird (nicht, während die Startseite vorn bleibt).
+- [ ] Kachel: `1 waiting`, wenn eine Sitzung in Glenn Code wartet, sonst `running`, solange eine läuft, sonst `idle`; eine `idle`-Sitzung steht blass als `idle` in der Liste. Die Kachel ändert sich, wenn die Startseite wieder nach vorn kommt oder die Liste geöffnet wird (nicht, während die Startseite vorn bleibt).
 - [ ] Tipp auf eine laufende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
 - [ ] Tipp auf eine wartende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
 - [ ] Tipp auf eine gespeicherte (nicht laufende) Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
@@ -773,8 +773,8 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] `[+ new project]` mit einem neuen Namen, Glenn Codes Box abbrechen (nichts bestätigen) → in der Liste erscheint keine Zeile für diesen Ordner (das Skript überspringt Ordner, die es nicht gibt); in `settings → glenn` steht der Ordner trotzdem; `[remove]` entfernt ihn.
 - [ ] Langer Druck auf eine Zeile → nur `[pin]` (bzw. `[unpin]`), kein `[terminal]`, kein `[stop]`.
 - [ ] Mit angehaltenem Helfer: den Helfer in Glenn Code beenden → die Liste zeigt die Sitzungen wie in 0.6.0 aus `claude agents`; ein Tipp übergibt trotzdem an Glenn Code. Helfer wieder an → beim Öffnen der Liste oder beim nächsten Zurückkommen auf die Startseite wieder dessen Stand.
-- [ ] Wartende Sitzung antippen, in Glenn Code beantworten, sofort zurück zur Startseite → die Kachel zeigt nicht mehr `1 wait`.
-- [ ] Zwei Sitzungen im selben Ordner, eine wartet → Kachel `1 wait`, genau eine Zeile `waiting`.
+- [ ] Wartende Sitzung antippen, in Glenn Code beantworten, sofort zurück zur Startseite → die Kachel zeigt nicht mehr `1 waiting`.
+- [ ] Zwei Sitzungen im selben Ordner, eine wartet → Kachel `1 waiting`, genau eine Zeile `waiting`.
 - [ ] In Glenn Code eine Sitzung in einem Ordner starten, der weder in der Namensliste noch in `settings → glenn` steht → eigene Zeile, solange sie läuft, danach nicht mehr.
 - [ ] Ordner ohne Verlauf, in dem gerade eine Sitzung läuft → Tipp öffnet diese Sitzung, keine „Neue Sitzung“-Box.
 - [ ] Ein Titel mit Emoji und Anführungszeichen steht einzeilig in der Liste.
@@ -789,7 +789,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 ## 0.8.0
 
 - [ ] Zuerst RootD 0.8.0 installieren, dann in Termux `bash ~/rootd/termux/install.sh` ausführen; es prüft kein `flock` mehr und endet mit `fertig`.
-- [ ] Die Kachel `glenn` zeigt Zähler und Liste wie in 0.7.0 (`1 wait` / `run` / `idle`, dieselben Zeilen).
+- [ ] Die Kachel `glenn` zeigt Zähler und Liste wie in 0.7.0 (`1 waiting` / `running` / `idle`, dieselben Zeilen).
 - [ ] Tipp auf eine Zeile → Glenn Code öffnet genau diese Sitzung, die Liste ist zu.
 - [ ] `[+ new project]` mit einem guten Namen → Glenn Codes „Neue Sitzung“-Box öffnet sich.
 - [ ] Mit angehaltenem Helfer (in Glenn Code beendet) zeigt die Liste weiter Sitzungen (wie in 0.6.0 aus `claude agents`).
