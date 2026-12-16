@@ -1,6 +1,8 @@
 package org.phioster.rootd.data
 
 import android.util.Log
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
@@ -40,6 +42,7 @@ import org.phioster.rootd.core.widgetRestorePlan
 const val RESTORE_FAILED_LINE = "could not restore"
 
 private const val RESTORED_LINE = "restored"
+private const val EXPORTED_LINE = "exported"
 
 /** A state read back from disk for `[restore]`: its body, or the line that says why not. */
 sealed interface Loaded {
@@ -197,6 +200,50 @@ class Backups(
         }
     }
 
+    /**
+     * `[import]`: reads the stream [open] gives (capped at [MAX_STATE_BYTES] while reading, always closed) and
+     * checks it, on [io]. No stream, a throw, too large or not a state: `not a rootd backup`. Never throws but
+     * a cancellation; nothing of the source is logged.
+     */
+    suspend fun load(open: () -> InputStream?): Loaded = withContext(io) {
+        val text = try {
+            open()?.let { readCapped(it) }
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
+            null
+        }
+        when (val check = checkState(text, versionCode)) {
+            is StateCheck.Ok -> Loaded.Ok(check.body)
+            else -> Loaded.Refused(stateCheckLine(check) ?: NOT_A_BACKUP_LINE)
+        }
+    }
+
+    /**
+     * `[export]`: the state as RootD shows it now, as `saved by you`, written to the stream [open] gives, on
+     * [io]; the stream is always closed. The section's line says `exported` or `could not save a state`.
+     * Nothing of the target is logged.
+     */
+    suspend fun export(open: () -> OutputStream?): Boolean {
+        val body = StateBody(settings.settings.value, layout.layout.value)
+        val ok = withContext(io) {
+            try {
+                val bytes = encodeState(body, StateKind.SAVED, clock(), versionName, versionCode)
+                    .toByteArray(StandardCharsets.UTF_8)
+                // A file over the cap could never be imported.
+                if (bytes.size > MAX_STATE_BYTES) return@withContext false
+                val out = open() ?: return@withContext false
+                out.use { it.write(bytes); it.flush() }
+                true
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                Log.w(TAG, "export failed: ${e.javaClass.simpleName}")
+                false
+            }
+        }
+        lineFlow.value = if (ok) EXPORTED_LINE else SAVE_FAILED_LINE
+        return ok
+    }
+
     /** `[restore]`: runs [restoreNow] in the app scope, to its end, whatever happens to the settings screen. */
     fun restore(body: StateBody) {
         scope.launch { restoreNow(body) }
@@ -235,7 +282,8 @@ class Backups(
                 val plan = widgetRestorePlan(body.layout, current.layout, isInstalled)
                 val items = body.layout.items.filterIsInstance<WidgetItem>().associateBy { it.id }
                 // Ids in use now, and ids handed to an item: never given to a second item.
-                val taken = widgetIds(current.layout).toHashSet()
+                val inUse = widgetIds(current.layout).toSet()
+                val taken = inUse.toHashSet()
                 for ((itemId, step) in plan) {
                     if (step != WidgetStep.Rebind) continue
                     val item = items[itemId] ?: continue
@@ -243,6 +291,8 @@ class Backups(
                     val id = b.allocate() ?: continue
                     if (id <= 0 || !taken.add(id)) {
                         Log.w(TAG, "restore: the widget service gave an unusable id $id; placeholder instead")
+                        // In use on the home screen: out of the pending ids (the layout keeps it), never deleted.
+                        if (id in inUse) b.settle(id)
                         continue
                     }
                     held += id
@@ -256,7 +306,17 @@ class Backups(
                 plan
             }
             withContext(main) {
-                val next = restoredBody(body, plan, bound, installedAppKeys())
+                // A kept widget that left the home screen since the snapshot has had its id released: a placeholder.
+                val onScreen = layout.layout.value
+                val items = body.layout.items.filterIsInstance<WidgetItem>().associateBy { it.id }
+                val checked = plan.mapValues { (itemId, step) ->
+                    val item = items[itemId]
+                    if (step == WidgetStep.Keep && (item == null || onScreen.items.none {
+                            it is WidgetItem && it.widgetId == item.widgetId && it.provider == item.provider
+                        })
+                    ) WidgetStep.Rebind else step
+                }
+                val next = restoredBody(body, checked, bound, installedAppKeys())
                 // The restore's own change makes no `auto` and leaves the day's one free.
                 restoring = true
                 try {

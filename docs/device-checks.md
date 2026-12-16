@@ -722,3 +722,11 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Erlauben-Dialog oder Einrichtung abbrechen → das Feld `tap to restore` bleibt unverändert an seinem Platz.
 - [ ] `remove` nimmt das Feld weg.
 - [ ] Langer Druck auf die freie Fläche des Feldes (nicht auf die beiden Kästen) startet den Bearbeiten-Modus wie bei jedem Widget.
+
+### Datei zum Mitnehmen
+- [ ] Oben im Bereich stehen `[save now]   [export]   [import]` (bricht bei wenig Platz um, nichts scrollt seitlich).
+- [ ] `[export]` öffnet Androids „Speichern unter“ mit `rootd-backup-<heutiges datum>.json`; speichern → im Bereich `exported`; in der Dateien-App liegt die Datei.
+- [ ] Etwas ändern, `[import]` → diese Datei → die Einstellungen schließen sich, `restored`, alles wie beim Export, oben `before restore`.
+- [ ] `[import]` mit einem Foto → `not a rootd backup`, die Einstellungen bleiben offen.
+- [ ] Abbrechen in der Auswahl (bei `[export]` wie bei `[import]`) ändert nichts, keine Zeile.
+- [ ] Nach `:crash` (sicherer Start) gibt es `[export]`, aber kein `[import]`.
