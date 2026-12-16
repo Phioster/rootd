@@ -15,12 +15,12 @@ class RestorePlanTest {
     private val all: (String) -> Boolean = { true }
 
     @Test fun keepsWidgetStillOnHome() {
-        val state = layout(w(1, 7, page = 1, col = 2, sx = 2, sy = 2))
+        val state = layout(app(9, "a/.A"), w(1, 7, page = 1, col = 2, sx = 2, sy = 2))
         val current = layout(w(5, 7, page = 0))
         val plan = widgetRestorePlan(state, current, all)
         assertEquals(mapOf(1L to WidgetStep.Keep), plan)
         val body = restoredBody(StateBody(RootdSettings(), state), plan, emptyMap(), null)
-        val item = body.layout.items.single() as WidgetItem
+        val item = body.layout.items.filterIsInstance<WidgetItem>().single()
         assertEquals(7, item.widgetId)
         assertEquals(1, item.page); assertEquals(2, item.col); assertEquals(2, item.spanX); assertEquals(2, item.spanY)
     }
@@ -64,9 +64,9 @@ class RestorePlanTest {
     }
 
     @Test fun boundIdIsUsedAtTheStatesPlace() {
-        val state = layout(w(1, 7, page = 1, col = 1, sx = 3, sy = 2))
+        val state = layout(app(9, "a/.A"), w(1, 7, page = 1, col = 1, sx = 3, sy = 2))
         val body = restoredBody(StateBody(RootdSettings(), state), mapOf(1L to WidgetStep.Rebind), mapOf(1L to 31), null)
-        val item = body.layout.items.single() as WidgetItem
+        val item = body.layout.items.filterIsInstance<WidgetItem>().single()
         assertEquals(31, item.widgetId)
         assertEquals(1, item.page); assertEquals(1, item.col); assertEquals(3, item.spanX); assertEquals(2, item.spanY)
     }
