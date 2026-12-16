@@ -87,6 +87,22 @@ class GlennTest {
         assertEquals(GlennHandOver.Refused("name is too long"), glennNewProject("a".repeat(101), H))
     }
 
+    @Test fun onlyASentNewProjectKeepsItsFolder() {
+        val created = glennNewProject("Foo", H)
+        assertEquals("$H/foo", glennFolderToKeep(created, null))
+        for (line in listOf("glenn code not found", "glenn code too old", "glenn code did not open")) {
+            assertNull(line, glennFolderToKeep(created, line))
+        }
+        val refused = glennNewProject("!!!", H)
+        assertNull(glennFolderToKeep(refused, (refused as GlennHandOver.Refused).line))
+        assertNull(glennFolderToKeep(refused, null))
+        assertNull(glennFolderToKeep(GlennHandOver.New("$H/empty", "empty", false), null))
+        assertNull(glennFolderToKeep(GlennHandOver.Open(ID, "$H/alpha", "Alpha"), null))
+        // stored once: addClaudeFolder keeps no duplicate
+        val once = RootdSettings(claudeFolders = emptyList()).addClaudeFolder("$H/foo")
+        assertEquals(listOf("$H/foo"), once.addClaudeFolder(glennFolderToKeep(created, null)!!).claudeFolders)
+    }
+
     @Test fun launchAsksOnlyWhatItMust() {
         var resolved = 0
         var started = 0

@@ -16,8 +16,8 @@ data class ClaudeEntry(
     /** The active session waits for the owner (`wait` in the list; missing = false). */
     val waiting: Boolean = false,
     /**
-     * The other known name where it differs from [title] (`alias`; missing = ""): the live name the Claude app
-     * shows while the session runs, else the transcript's own title (`claude-titel`). Never the map's name: that
+     * The other known name where it differs from [title] (`alias`; missing = ""): the live name `claude agents`
+     * reports while the session runs, else the transcript's own title (`claude-titel`). Never the map's name: that
      * is the title whenever it is not blank.
      */
     val alias: String = "",

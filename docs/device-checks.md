@@ -768,3 +768,5 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Glenn Code deinstalliert → Tipp auf eine Zeile → unten rot `glenn code not found`, die Liste ist zu; weder die Claude-App noch Termux öffnet sich.
 - [ ] Glenn Code deinstalliert → `[+ new project]` mit gutem Namen → ebenso `glenn code not found`, keine andere App öffnet sich.
 - [ ] (Falls zur Hand) Glenn Code 0.1.x installiert → Tipp auf eine Zeile → unten rot `glenn code too old`, keine andere App öffnet sich.
+- [ ] `[+ new project]` mit einem guten Namen (etwa `Foo`), in Glenn Codes Box bestätigen, die Sitzung dort beenden (bzw. enden lassen) → das Projekt `foo` steht weiter in der Liste (kurze Liste bzw. `[all]`) und in `settings → claude` bei den Ordnern.
+- [ ] `[+ new project]` mit einem neuen Namen, Glenn Codes Box abbrechen (nichts bestätigen) → in der Liste erscheint keine Zeile für diesen Ordner.

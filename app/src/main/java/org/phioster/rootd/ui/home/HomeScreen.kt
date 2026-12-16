@@ -79,6 +79,8 @@ import org.phioster.rootd.crash.markTermuxPermissionDenied
 import org.phioster.rootd.crash.termuxPermissionDeniedBefore
 import org.phioster.rootd.core.ClaudePanelMode
 import org.phioster.rootd.core.claudeBackTarget
+import org.phioster.rootd.core.addClaudeFolder
+import org.phioster.rootd.core.glennFolderToKeep
 import org.phioster.rootd.core.glennNewProject
 import org.phioster.rootd.core.glennRowHandOver
 import org.phioster.rootd.core.TileId
@@ -754,8 +756,12 @@ fun HomeScreen(
                         }
                     },
                     // Glenn Code shows its "new session" box with the folder; its helper makes the folder.
+                    // Once sent, the folder joins the list's folders, so the project stays listed after its session.
                     onCreate = { name ->
-                        handOverToGlenn(context, glennNewProject(name, TermuxBridge.TERMUX_HOME))?.let { say(it) }
+                        val handOver = glennNewProject(name, TermuxBridge.TERMUX_HOME)
+                        val line = handOverToGlenn(context, handOver)
+                        line?.let { say(it) }
+                        glennFolderToKeep(handOver, line)?.let { dir -> store.update { it.addClaudeFolder(dir) } }
                         setClaudeOpen(false)
                     },
                     onBack = claudeBack,

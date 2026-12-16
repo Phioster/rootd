@@ -90,6 +90,14 @@ fun glennNewProject(name: String, home: String): GlennHandOver {
     return GlennHandOver.New("${home.trimEnd('/')}/${claudeSlug(name)}", glennTitle(name), create = true)
 }
 
+/**
+ * The folder `[+ new project]` keeps in the list's folders (`settings → claude`), so the project stays listed
+ * after its session ends: the [handOver]'s `cwd` when it was a `NEW_SESSION` with `create` and was sent ([line]
+ * null, as [glennLaunchLine] gives for [GlennLaunch.SENT]); null for a refusal, a failed launch or a project row.
+ */
+fun glennFolderToKeep(handOver: GlennHandOver, line: String?): String? =
+    if (line == null && handOver is GlennHandOver.New && handOver.create) handOver.cwd else null
+
 enum class GlennLaunch { SENT, NOT_INSTALLED, TOO_OLD, FAILED }
 
 /**
