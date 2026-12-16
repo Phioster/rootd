@@ -169,9 +169,9 @@ fun HomeScreen(
     LaunchedEffect(widgetAdd.failures) { if (widgetAdd.failures > 0) say("widget not added") }
 
     // The claude area (ClaudePanel.kt). The repository is touched only once the tile is on or the panel was
-    // opened (`:c`), then for the rest of this composition. Its messages (a start that failed seconds after
-    // the panel closed) wait in the repository and are shown in the prompt panel one after another once RootD
-    // is in front again; each goes only after it was on screen for its full time.
+    // opened (`:c`), then for the rest of this composition. Since 0.7.0 nothing posts a message to its note queue
+    // (a tap hands the row over to Glenn Code and refusals are said at once); the queue is still shown in the prompt
+    // panel once RootD is in front, each note for its full time.
     val setClaudeOpen by rememberUpdatedState(onClaudeOpenChange)
     var claudeUsed by remember { mutableStateOf(TileId.CLAUDE in settings.tiles) }
     LaunchedEffect(settings.tiles, claudeOpen) { if (TileId.CLAUDE in settings.tiles || claudeOpen) claudeUsed = true }
@@ -239,7 +239,10 @@ fun HomeScreen(
     val density = LocalDensity.current
     // Every row is handed over to Glenn Code (7.19); the panel closes, also after a refusal (the tap was the action).
     val claudeTap: (ClaudeEntry) -> Unit = { entry ->
-        handOverToGlenn(context, glennRowHandOver(entry, TermuxBridge.TERMUX_HOME))?.let { say(it) }
+        val line = handOverToGlenn(context, glennRowHandOver(entry, TermuxBridge.TERMUX_HOME))
+        line?.let { say(it) }
+        // Sent: the next return to the home screen lists again, even within 15 s (the tile must not stay stale).
+        if (line == null) app.claudeRepository.handedOver()
         setClaudeOpen(false)
     }
 
@@ -761,6 +764,7 @@ fun HomeScreen(
                         val handOver = glennNewProject(name, TermuxBridge.TERMUX_HOME)
                         val line = handOverToGlenn(context, handOver)
                         line?.let { say(it) }
+                        if (line == null) app.claudeRepository.handedOver()
                         glennFolderToKeep(handOver, line)?.let { dir -> store.update { it.addClaudeFolder(dir) } }
                         setClaudeOpen(false)
                     },

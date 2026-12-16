@@ -67,6 +67,8 @@ internal fun ColumnScope.NewForm(onCreate: (String) -> Unit, onList: () -> Unit)
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Done,
             ),
+            // The keyboard's Done does what `[create]` does (short ways: no second tap needed).
+            keyboardActions = KeyboardActions(onDone = { create() }),
         )
         nameLine?.let { FormNote(it) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

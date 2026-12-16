@@ -27,6 +27,30 @@ class ClaudeGateTest {
     @Test fun forcedRefreshWhileOneRunsIsQueued() =
         assertEquals(RefreshDecision.QUEUE, claudeRefreshDecision(nowMs = 1, lastRunMs = 0, force = true, inFlight = true))
 
+    // a hand-over to Glenn Code makes the next unforced refresh due at once (I2)
+    @Test fun afterAHandOverTheNextUnforcedRefreshRunsWithin15s() =
+        assertEquals(
+            RefreshDecision.RUN,
+            claudeRefreshDecision(nowMs = 1_000, lastRunMs = 0, force = false, inFlight = false, handedOver = true),
+        )
+
+    @Test fun withoutAHandOverThe15sRuleIsUnchanged() {
+        assertEquals(
+            RefreshDecision.SKIP,
+            claudeRefreshDecision(nowMs = 14_999, lastRunMs = 0, force = false, inFlight = false, handedOver = false),
+        )
+        assertEquals(
+            RefreshDecision.RUN,
+            claudeRefreshDecision(nowMs = 15_000, lastRunMs = 0, force = false, inFlight = false, handedOver = false),
+        )
+    }
+
+    @Test fun aHandOverDuringARunStillSkipsUnforcedRefreshesUntilItEnds() =
+        assertEquals(
+            RefreshDecision.SKIP,
+            claudeRefreshDecision(nowMs = 1_000, lastRunMs = 0, force = false, inFlight = true, handedOver = true),
+        )
+
     // result table
     @Test fun completeDeliversOnceToTheRegisteredCallback() {
         val t = ResultTable<String>()

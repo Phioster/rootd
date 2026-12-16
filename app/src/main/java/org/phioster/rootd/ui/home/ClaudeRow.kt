@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.phioster.rootd.core.ClaudeEntry
+import org.phioster.rootd.core.claudeRowTitle
 import org.phioster.rootd.ui.term.TerminalButton
 import org.phioster.rootd.ui.theme.Term
 
@@ -82,7 +83,7 @@ internal fun ClaudeRow(
     ) {
         Text("> ", color = Term.InkDim, style = MaterialTheme.typography.bodyLarge)
         Text(
-            entry.title.ifBlank { entry.dir.trimEnd('/').substringAfterLast('/') },
+            claudeRowTitle(entry),
             color = Term.Ink,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,

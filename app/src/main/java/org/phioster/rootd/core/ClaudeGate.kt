@@ -8,12 +8,19 @@ enum class RefreshDecision { RUN, SKIP, QUEUE }
 /**
  * One list call at a time: while one runs, a forced refresh is queued to run right after it (its answer may
  * predate what forced it), any other is skipped. Otherwise a forced one runs, and an unforced one only when
- * the last run started [CLAUDE_REFRESH_INTERVAL_MS] ago or more (or never). [nowMs] and [lastRunMs] come
- * from a monotonic clock.
+ * the last run started [CLAUDE_REFRESH_INTERVAL_MS] ago or more (or never), or a row was handed over to Glenn
+ * Code since the last run started ([handedOver]: the next unforced one is due at once, so the tile does not stay
+ * stale when the owner comes back within 15 s). [nowMs] and [lastRunMs] come from a monotonic clock.
  */
-fun claudeRefreshDecision(nowMs: Long, lastRunMs: Long?, force: Boolean, inFlight: Boolean): RefreshDecision = when {
+fun claudeRefreshDecision(
+    nowMs: Long,
+    lastRunMs: Long?,
+    force: Boolean,
+    inFlight: Boolean,
+    handedOver: Boolean = false,
+): RefreshDecision = when {
     inFlight -> if (force) RefreshDecision.QUEUE else RefreshDecision.SKIP
-    force || lastRunMs == null -> RefreshDecision.RUN
+    force || handedOver || lastRunMs == null -> RefreshDecision.RUN
     nowMs - lastRunMs >= CLAUDE_REFRESH_INTERVAL_MS -> RefreshDecision.RUN
     else -> RefreshDecision.SKIP
 }

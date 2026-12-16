@@ -198,8 +198,9 @@ cmd_list() {
   # transcript's own title, else the map's text. `alias`: the other known name where it differs from the title
   # shown, the live name first, else the transcript's title (so a filter still finds it by that name).
   # With Glenn's file ($g, read from stdin; null without it) the file's sessions take the place of claude agents:
-  # an item's entries are those with its session id, or for a project every one whose cwd is its folder; `running`
-  # any of them is working, waiting or idle; `wait` one is waiting; `idle` running and all running ones idle; `bg`
+  # an item's entry is the one with its own id (a project's too: the other sessions in its folder keep rows of
+  # their own, so one waiting session counts once); ids compared in lower case on both sides, the row's id printed
+  # as it is; `running` it is working, waiting or idle; `wait` it is waiting; `idle` it is idle; `bg`
   # and `term` false (RootD 0.6.0 then offers no [stop] and never brings Termux forward for them); the live name is
   # the file's title; `last` the newest of the transcript and the file. A project without a transcript takes the id
   # of its newest running session (so a tap opens that one). Running sessions no row has (by id) become rows of
@@ -224,7 +225,7 @@ cmd_list() {
                term: any($es[]; .kind == "interactive")}
         | . + {live: (if $i.kind == "session" then ($es[0].name? // "") else "" end)}
       else
-        [$g[] | select(if $i.kind == "session" then .id == $i.id else .cwd == $i.dir end)] as $fs
+        [$g[] | select(.id == ($i.id | ascii_downcase))] as $fs
         | [$fs[] | select(run)] as $rs
         | . + {running: ($rs | length > 0), wait: any($rs[]; .state == "waiting"), bg: false,
                idle: (($rs | length > 0) and all($rs[]; .state == "idle")), term: false,
@@ -242,7 +243,7 @@ cmd_list() {
         | if $al != null then . + {alias: $al} else . end
       end)
     + (if $g == null then [] else
-        reduce ($g[] | select(run)) as $e ({u: ($rows | map(select(.id != "") | {key: .id, value: true}) | from_entries), o: []};
+        reduce ($g[] | select(run)) as $e ({u: ($rows | map(select(.id != "") | {key: (.id | ascii_downcase), value: true}) | from_entries), o: []};
           if .u[$e.id] then . else .u[$e.id] = true
             | .o += [{key: ("s:" + $e.id), kind: "session", id: $e.id, title: $e.title, dir: $e.cwd, last: $e.last,
                       running: true, wait: ($e.state == "waiting"), bg: false, idle: ($e.state == "idle"), term: false}] end)

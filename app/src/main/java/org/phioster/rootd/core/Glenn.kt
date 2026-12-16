@@ -38,9 +38,11 @@ private val GLENN_SPACES = Regex("\\s+")
 fun isGlennSessionId(id: String): Boolean = GLENN_UUID.matches(id)
 
 /**
- * One line: control characters, the line and paragraph separators (U+2028, U+2029), format characters (bidi
- * overrides, zero-width ones) and unpaired surrogates become spaces, runs of whitespace one space, trimmed, at most
- * [GLENN_TITLE_MAX] code points (never a broken surrogate pair); null when nothing is left.
+ * One line: control characters, the line and paragraph separators (U+2028, U+2029), the bidi controls
+ * ([isBidiControl]) and unpaired surrogates become spaces; the zero-width joiner and non-joiner (U+200D, U+200C) stay
+ * (emoji sequences, scripts that need them); every other format character (zero-width space, soft hyphen, ...) goes
+ * without a trace; runs of whitespace one space, trimmed, at most [GLENN_TITLE_MAX] code points (never a broken
+ * surrogate pair); null when nothing is left.
  */
 fun glennTitle(text: String): String? {
     val line = glennOneLine(text).replace(GLENN_SPACES, " ").trim()
@@ -52,6 +54,10 @@ fun glennTitle(text: String): String? {
     return cut.ifEmpty { null }
 }
 
+/** The bidi controls (embeddings, overrides, isolates, marks): they could reorder what follows them. */
+private fun isBidiControl(cp: Int): Boolean =
+    cp in 0x202A..0x202E || cp in 0x2066..0x2069 || cp == 0x200E || cp == 0x200F || cp == 0x061C
+
 private fun glennOneLine(text: String): String {
     val out = StringBuilder(text.length)
     var i = 0
@@ -59,13 +65,18 @@ private fun glennOneLine(text: String): String {
         val c = text[i]
         if (Character.isHighSurrogate(c) && i + 1 < text.length && Character.isLowSurrogate(text[i + 1])) {
             val cp = Character.toCodePoint(c, text[i + 1])
-            if (Character.getType(cp) == Character.FORMAT.toInt()) out.append(' ') else out.append(c).append(text[i + 1])
+            // No bidi control lies outside the BMP; a supplementary format character (a tag) just goes.
+            if (Character.getType(cp) != Character.FORMAT.toInt()) out.append(c).append(text[i + 1])
             i += 2
             continue
         }
-        val blank = c.isISOControl() || c == '\u2028' || c == '\u2029' || Character.isSurrogate(c) ||
-            Character.getType(c) == Character.FORMAT.toInt()
-        out.append(if (blank) ' ' else c)
+        when {
+            c.isISOControl() || c == '\u2028' || c == '\u2029' || Character.isSurrogate(c) || isBidiControl(c.code) ->
+                out.append(' ')
+            c == '\u200D' || c == '\u200C' -> out.append(c)
+            Character.getType(c) == Character.FORMAT.toInt() -> Unit
+            else -> out.append(c)
+        }
         i++
     }
     return out.toString()

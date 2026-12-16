@@ -109,6 +109,10 @@ fun claudeFilter(entries: List<ClaudeEntry>, query: String): List<ClaudeEntry> {
     }
 }
 
+/** The text of a row after `> `: its title, else its folder's name, else the first 8 characters of its id. */
+fun claudeRowTitle(entry: ClaudeEntry): String =
+    entry.title.ifBlank { folderName(entry.dir) }.ifBlank { entry.id.take(8) }
+
 /** "waiting" | "idle" | "running" | "pinned" | "new" | relative time | "" */
 fun claudeTag(entry: ClaudeEntry, pins: List<String>, nowSeconds: Long): String = when {
     entry.waiting -> "waiting"

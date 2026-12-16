@@ -1,8 +1,10 @@
 # rootd-claude
 
-Kleines Termux-Skript, über das RootD die Claude-Sitzungen anzeigt, im Hintergrund startet
-und neue Projekte anlegt. RootD ruft es per `RUN_COMMAND` auf; es gibt immer genau ein
-JSON-Dokument aus (nur `term` nicht: es wird zu `claude` oder schreibt bei einem Fehler eine
+Kleines Termux-Skript, über das RootD die Claude-Sitzungen anzeigt. Seit RootD 0.7.0 ruft die App
+nur noch `list` (die Liste und den Zähler der Kachel `glenn`, mit dem Zustand aus Glenn Codes Statusdatei)
+und `folders` (die Auswahl hinter `[+ folder]`) auf; Starten, Öffnen und neue Projekte übernimmt Glenn Code.
+`start`, `term`, `new` und `stop` bleiben nur für RootD 0.6.0 und entfallen mit 0.8.0. RootD ruft es per
+`RUN_COMMAND` auf; es gibt immer genau ein JSON-Dokument aus (nur `term` nicht: es wird zu `claude` oder schreibt bei einem Fehler eine
 lesbare Zeile ins Termux-Fenster, Exit 1).
 
 ```
@@ -27,9 +29,11 @@ Mit der Datei: `working`, `waiting` und `idle` laufen (`wait` bei `waiting`, `id
 Zustand zählt wie `idle`), `done`, `stopped` und `failed` nicht; `claude agents` wird nicht gefragt, `agents` ist
 `true`, `bg` und `term` sind immer `false` (RootD 0.6.0 bietet dann kein `[stop]` und holt Termux nicht nach vorn).
 Der Titel ist der Name aus `~/.claude-sessions`, sonst der `title` der Datei, sonst der aus `claude-titel`; `last` ist
-das Neuere aus Transkript und Datei. Eine Projektzeile zählt alle Sitzungen mit diesem `cwd`; hat ihr Ordner kein
-Transkript, bekommt sie die Kennung der neuesten laufenden Sitzung dort. Laufende Sitzungen, die keine Zeile haben,
-werden eigene Zeilen (Titel darf leer sein); beendete fügen nie Zeilen hinzu. Die Datei ist feindlicher Text: ein
+das Neuere aus Transkript und Datei. Eine Projektzeile nimmt nur den Zustand der Sitzung mit ihrer eigenen
+Kennung (der neuesten im Ordner); hat ihr Ordner kein Transkript, bekommt sie die Kennung der neuesten laufenden
+Sitzung dort. Die anderen Sitzungen im Ordner haben eigene Zeilen, so zählt eine wartende Sitzung nur einmal.
+Kennungen werden auf beiden Seiten klein verglichen (ausgegeben wird die der Zeile, wie sie ist). Laufende
+Sitzungen, die keine Zeile haben, werden eigene Zeilen (Titel darf leer sein); beendete fügen nie Zeilen hinzu. Die Datei ist feindlicher Text: ein
 kaputter Eintrag fällt einzeln weg, Titel werden einzeilig und höchstens 200 Zeichen, ein `cwd`, das nicht absolut
 ist oder Steuerzeichen enthält, wird leer, gelesen werden höchstens die ersten 500 Einträge; nichts davon kommt nach
 stderr.

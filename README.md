@@ -26,7 +26,9 @@ Termux-Fenster offen) öffnet genau diese Sitzung in Glenn Code. Ein Projektordn
 Codes Box „Neue Sitzung“ mit diesem Ordner. `[+ new project]` fragt nur noch den Namen (geprüft wie bisher)
 und öffnet dieselbe Box mit `~/<name>`; den Ordner legt Glenns Helfer an, gestartet wird erst nach der
 Bestätigung dort. Ein so übergebenes Projekt kommt in die Ordner von `settings → glenn` und bleibt damit in der
-Liste, auch wenn seine Sitzung endet. Die Liste schließt sich nach jedem Tipp. Langer Druck zeigt nur `[pin]`.
+Liste, auch wenn seine Sitzung endet. Der in `[+ new project]` getippte Name wird nur zum Ordnernamen
+(`Mein Projekt` → Zeile `mein-projekt`), weil Glenn Code kein Titelfeld hat. Die Liste schließt sich nach
+jedem Tipp. Langer Druck zeigt nur `[pin]`.
 Fehlt Glenn Code: `glenn code not found`; zu alt (ohne die Aktion): `glenn code too old`; verweigert Android
 den Start: `glenn code did not open`; ein Ordner außerhalb des Termux-Home: `folder not in termux home`. Nie
 wird still auf eine andere App ausgewichen.
@@ -37,7 +39,11 @@ nur in Glenn Code.
 
 **Statusdatei und Rückfall:** Solange Glenns Helfer lebt, nimmt `rootd-claude list` den Zustand aus dessen
 Datei `~/.glenncode/status.json` (die Kachel zählt nur wartende Sitzungen: `1 wait`; läuft eine, aber keine
-wartet: `run`; sonst `idle`). Neue Zeilen legt die Datei nur für laufende Sitzungen an. Ist der Helfer aus,
+wartet: `run`; sonst `idle`). Eine Projektzeile zeigt nur den Zustand ihrer eigenen Sitzung; weitere
+Sitzungen im selben Ordner haben eigene Zeilen, so zählt eine wartende Sitzung nur einmal. Die Kachel
+aktualisiert sich, wenn die Liste geöffnet wird oder die Startseite wieder nach vorn kommt (nach einer
+Übergabe an Glenn Code sofort, sonst höchstens alle 15 s), nicht während sie vorn bleibt. Neue Zeilen legt
+die Datei nur für laufende Sitzungen an. Ist der Helfer aus,
 fehlt die Datei oder ist sie kaputt, antwortet das Skript genau wie in 0.6.0 aus `claude agents`; ein Tipp
 übergibt trotzdem an Glenn Code. `[all]` zeigt die Namensliste `~/.claude-sessions`, die Ordner aus
 `settings → glenn` und die laufenden Sitzungen, nicht alle Verläufe. Eine Sitzung, die in Glenn Code in einem
@@ -397,8 +403,7 @@ Aus 0.1.1 bleibt:
 - 0.7.0 (Kachel `glenn`, Übergabe an Glenn Code) wartet auf den Gerätetest des Besitzers
   (`docs/device-checks.md`, Abschnitt `0.7.0`); erst danach Tag und Release
 - Mit 0.8.0 entfallen `start`, `term`, `new` und `stop` in `rootd-claude` (0.7.0 behält sie nur für RootD 0.6.0)
-- 0.6.0 (Stände sichern und zurückholen) wartet auf den Gerätetest des Besitzers (`docs/device-checks.md`,
-  Abschnitt `0.6.0`); erst danach Tag und Release
+- 0.6.0 (Stände sichern und zurückholen) ist am 2026-12-16 erschienen (Tag `v0.6.0`)
 - Nicht in 0.6.0: Sicherung in eine Cloud, zeitgesteuerte Sicherung im Hintergrund, Stände benennen, nur
   einzelne Teile eines Stands zurückholen
 - Ordner für Apps (ursprünglich als 0.6.0 geplant) sind zurückgestellt: der einzige Anwendungsfall, die

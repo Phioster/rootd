@@ -199,4 +199,14 @@ class ClaudeListTest {
     @Test fun cachedListsNeverClaimTerm() {
         assertFalse(termDoc(termItem("s:a", true, false, false, true)).entries.asCached().single().terminal)
     }
+
+    @Test fun rowTitleFallsBackToTheFolderThenToTheIdsFirst8Characters() {
+        val id = "0123abcd-0000-4000-8000-000000000001"
+        fun row(title: String, dir: String) = ClaudeEntry("s:$id", ClaudeKind.SESSION, id, title, dir, 0, true)
+        assertEquals("fix it", claudeRowTitle(row("fix it", "/h/x")))
+        assertEquals("x", claudeRowTitle(row("", "/h/x/")))
+        assertEquals("x", claudeRowTitle(row("  ", "/h/x")))
+        assertEquals("0123abcd", claudeRowTitle(row("", "")))
+        assertEquals("0123abcd", claudeRowTitle(row(" ", "/")))
+    }
 }

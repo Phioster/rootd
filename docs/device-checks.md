@@ -760,7 +760,7 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] `:glenn`, `:g`, `:claude` und `:c` öffnen dieselbe Liste.
 - [ ] `:cl` (wie in 0.6.0) zeigt die Zeile `:glenn`; Enter öffnet dieselbe Liste.
 - [ ] `settings → glenn` (früher `claude`) zeigt angeheftete Einträge, `folders` und `[+ folder]` wie bisher.
-- [ ] Kachel: `1 wait`, sobald eine Sitzung in Glenn Code wartet, sonst `run`, solange eine läuft, sonst `idle`; eine `idle`-Sitzung steht blass als `idle` in der Liste.
+- [ ] Kachel: `1 wait`, wenn eine Sitzung in Glenn Code wartet, sonst `run`, solange eine läuft, sonst `idle`; eine `idle`-Sitzung steht blass als `idle` in der Liste. Die Kachel ändert sich, wenn die Startseite wieder nach vorn kommt oder die Liste geöffnet wird (nicht, während die Startseite vorn bleibt).
 - [ ] Tipp auf eine laufende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
 - [ ] Tipp auf eine wartende Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
 - [ ] Tipp auf eine gespeicherte (nicht laufende) Sitzung → Glenn Code öffnet genau diese Sitzung, die Liste ist zu, nichts startet von selbst.
@@ -770,11 +770,18 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] `!!!` eintragen, `[create]` → das Feld wird rot, darunter `name needs letters or digits`; Glenn Code öffnet sich nicht.
 - [ ] Ein guter Name (etwa `Mein Projekt`), `[create]` → Glenn Codes „Neue Sitzung“-Box zeigt nur den Ordner `~/<name>` (hier `~/mein-projekt`; die Box hat kein Namensfeld); die Liste ist zu.
 - [ ] `[+ new project]` mit einem guten Namen (etwa `Foo`), in Glenn Codes Box bestätigen, die Sitzung dort beenden (bzw. enden lassen) → das Projekt `foo` steht auch nach dem Ende seiner Sitzung weiter in RootDs Liste (kurze Liste bzw. `[all]`) und in `settings → glenn` bei den Ordnern.
-- [ ] `[+ new project]` mit einem neuen Namen, Glenn Codes Box abbrechen (nichts bestätigen) → in der Liste erscheint keine Zeile für diesen Ordner (das Skript überspringt Ordner, die es nicht gibt).
+- [ ] `[+ new project]` mit einem neuen Namen, Glenn Codes Box abbrechen (nichts bestätigen) → in der Liste erscheint keine Zeile für diesen Ordner (das Skript überspringt Ordner, die es nicht gibt); in `settings → glenn` steht der Ordner trotzdem; `[remove]` entfernt ihn.
 - [ ] Langer Druck auf eine Zeile → nur `[pin]` (bzw. `[unpin]`), kein `[terminal]`, kein `[stop]`.
-- [ ] Mit angehaltenem Helfer: den Helfer in Glenn Code beenden → die Liste zeigt die Sitzungen wie in 0.6.0 aus `claude agents`; ein Tipp übergibt trotzdem an Glenn Code. Helfer wieder an → nach spätestens 15 s bzw. beim Öffnen der Liste wieder dessen Stand.
-- [ ] Glenn Code deinstalliert → Tipp auf eine Zeile → unten rot `glenn code not found`, die Liste ist zu; weder die Claude-App noch Termux öffnet sich.
+- [ ] Mit angehaltenem Helfer: den Helfer in Glenn Code beenden → die Liste zeigt die Sitzungen wie in 0.6.0 aus `claude agents`; ein Tipp übergibt trotzdem an Glenn Code. Helfer wieder an → beim Öffnen der Liste oder beim nächsten Zurückkommen auf die Startseite wieder dessen Stand.
+- [ ] Wartende Sitzung antippen, in Glenn Code beantworten, sofort zurück zur Startseite → die Kachel zeigt nicht mehr `1 wait`.
+- [ ] Zwei Sitzungen im selben Ordner, eine wartet → Kachel `1 wait`, genau eine Zeile `waiting`.
+- [ ] In Glenn Code eine Sitzung in einem Ordner starten, der weder in der Namensliste noch in `settings → glenn` steht → eigene Zeile, solange sie läuft, danach nicht mehr.
+- [ ] Ordner ohne Verlauf, in dem gerade eine Sitzung läuft → Tipp öffnet diese Sitzung, keine „Neue Sitzung“-Box.
+- [ ] Ein Titel mit Emoji und Anführungszeichen steht einzeilig in der Liste.
+- [ ] Glenn Code aktualisieren, während RootD läuft → ein Tipp übergibt weiter.
+- [ ] Namen in `[+ new project]` tippen, Haken auf der Tastatur → Glenn Codes Box öffnet sich.
+- [ ] Ein Stand aus 0.6.0 (`settings → backup`) lässt sich zurückholen und die Kachel ist danach da.
+- [ ] Aus 0.6.0 unverändert: die Gesten der Startseite (Wischen zu den Seiten, Doppeltipp sperrt, langer Druck), das Dock, die Widgets (eins hinzufügen), `settings → backup` `[save now]` und `[restore]`; Pins und Ordner aus 0.6.0 sind noch da.
+- [ ] Glenn Code deinstalliert (Achtung: das Deinstallieren löscht Glenn Codes App-Daten) → Tipp auf eine Zeile → unten rot `glenn code not found`, die Liste ist zu; weder die Claude-App noch Termux öffnet sich.
 - [ ] Glenn Code deinstalliert → `[+ new project]` mit gutem Namen → ebenso `glenn code not found`, keine andere App öffnet sich.
 - [ ] (Falls zur Hand) Glenn Code 0.1.x installiert → Tipp auf eine Zeile → unten rot `glenn code too old`, keine andere App öffnet sich. Danach Glenn Code 0.2.0 wieder installieren.
-- [ ] Ein Stand aus 0.6.0 (`settings → backup`) lässt sich zurückholen und die Kachel ist danach da.
-- [ ] Aus 0.6.0 unverändert: die Gesten der Startseite (Wischen zu den Seiten, Doppeltipp sperrt, langer Druck), ein Widget hinzufügen, `settings → backup` `[save now]` und `[restore]`.

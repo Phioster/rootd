@@ -237,16 +237,19 @@ check "states: never saved, absent from the file: not running" "$GL" "$(it "$ID2
 check "states: done/stopped/failed never add rows" "$GL" --arg a "$F4" --arg b "$F5" --arg c "$F6" --arg d "$F9" \
   '[.items[] | select(.id == $a or .id == $b or .id == $c or .id == $d)] | length == 0'
 check "states: a done entry only marks its existing row" "$GL" --arg i "$ID3" '[.items[] | select(.id == $i)] | length == 1'
-# project rows: every entry with cwd == the folder; id stays the newest transcript
-check "project by cwd: runs and waits, id still the newest transcript" "$GL" --arg d "$HOME/proj" --arg i "$ID4" \
-  '.items[] | select(.key == "p:"+$d) | .running and .wait and (.idle | not) and .id == $i and .last == 1700000800'
-check "project by cwd: its entries also as their own rows" "$GL" --arg a "$E1" --arg b "$E2" --arg d "$HOME/proj" \
+# project rows: only the entry with the row's own id (the newest transcript); the folder's other sessions are rows
+# of their own, so one waiting session counts once
+check "project by own id: runs as its own entry, the folder's waiting one does not count" "$GL" --arg d "$HOME/proj" --arg i "$ID4" \
+  '.items[] | select(.key == "p:"+$d) | .running and (.wait | not) and (.idle | not) and .id == $i and .last == 1700000200'
+check "project by own id: the folder's other entries as their own rows" "$GL" --arg a "$E1" --arg b "$E2" --arg d "$HOME/proj" \
   '([.items[] | select(.key == "s:"+$a and .dir == $d and .running and .idle and .title == "Proj Idle")] | length == 1)
    and ([.items[] | select(.key == "s:"+$b and .dir == $d and .wait and .title == "Proj Wait")] | length == 1)'
-check "project by cwd: the entry with the project row's id only as the p: row" "$GL" --arg i "$ID4" \
+check "project by own id: the entry with the project row's id only as the p: row" "$GL" --arg i "$ID4" \
   '[.items[] | select(.id == $i)] | length == 1 and .[0].kind == "project"'
+check "project by own id: one waiting row in the folder, the session's own" "$GL" --arg d "$HOME/proj" --arg b "$E2" \
+  '[.items[] | select(.dir == $d and .wait)] | length == 1 and .[0].key == "s:"+$b'
 check "project without a transcript takes the newest running session's id" "$GL" --arg d "$HOME/empty" --arg i "$F8" \
-  '.items[] | select(.key == "p:"+$d) | .id == $i and .running and (.idle | not) and .last == 1700000990 and .title == "empty"'
+  '.items[] | select(.key == "p:"+$d) | .id == $i and .running and (.idle | not) and .last == 1700000960 and .title == "empty"'
 check "project without a transcript: the taken session has no row of its own" "$GL" --arg i "$F8" '[.items[] | select(.key == "s:"+$i)] | length == 0'
 check "project without a transcript: the other running one keeps its row (title may be empty)" "$GL" "$(it "$F7")"'.title == "" and .dir == env.HOME+"/empty" and .running and .idle and (has("alias") | not)'
 # titles: map name, else the file title (cleaned), else the transcript title
@@ -296,6 +299,22 @@ gfile "$LIVE" "$GU"; GL=$(glist)
 check "upper-case id: the map row waits" "$GL" "$(it "$ID8")"'.wait and .running'
 check "upper-case id: no row of its own" "$GL" --arg u "$U8" '[.items[] | select(.id == $u or .id == ($u | ascii_downcase))] | length == 1'
 check "title cut to 200 at a space: no trailing space" "$GL" --arg x "$X199" "$(it "$F1")"'.title == $x'
+
+# an upper-case id in the map (the script's own rows) meets the file's lower-case one; the row keeps its own spelling
+UM=ABCDEF01-0000-4000-8000-00000000000A; cp "$HOME/.claude-sessions" "$T/map.upper"
+printf '\nUpper Map|%s|%s\n' "$UM" "$HOME/alpha" >> "$HOME/.claude-sessions"
+gfile "$LIVE" "$(jq -cn --arg u "$UM" '[{id:($u | ascii_downcase),title:"Upper File",state:"waiting"}]')"; GL=$(glist)
+check "upper-case map id: the row waits, its id printed as it is" "$GL" --arg u "$UM" "$(it "$UM")"'.wait and .running and .id == $u and .title == "Upper Map"'
+check "upper-case map id: no second row" "$GL" --arg u "$UM" '[.items[] | select((.id | ascii_downcase) == ($u | ascii_downcase))] | length == 1'
+mv "$T/map.upper" "$HOME/.claude-sessions"
+
+# one waiting session in a project folder whose newest transcript runs: counted once, on its own row (I1)
+gfile "$LIVE" "$(jq -cn --arg a "$ID4" --arg b "$E2" --arg d "$HOME/proj" \
+  '[{id:$a,cwd:$d,title:"Proj Four",state:"working"},{id:$b,cwd:$d,title:"Proj Wait",state:"waiting"}]')"; GL=$(glist)
+check "two sessions in a project folder, one waits: exactly one row waits, its own" "$GL" --arg b "$E2" \
+  '[.items[] | select(.wait)] | length == 1 and .[0].key == "s:"+$b'
+check "two sessions in a project folder, one waits: the project row runs, does not wait" "$GL" --arg d "$HOME/proj" --arg a "$ID4" \
+  '.items[] | select(.key == "p:"+$d) | .id == $a and .running and (.wait | not)'
 
 GP=0; for w in "File One" "File Title" 'Say "hi"' "Proj Idle" "Proj Wait" "Proj Four" "Glenn Done" "Gone " "Empty Work" \
   "Glenn Good" glenn-secret glenn-good rel/dir "$E1" "$F1" "$F8" "$B3"; do grep -qF -- "$w" "$T/stderr" && { GP=1; bad "privacy: $w in stderr"; }; done

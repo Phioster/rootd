@@ -44,12 +44,25 @@ class GlennTest {
     @Test fun titlesLoseSeparatorsFormatCharactersAndLoneSurrogates() {
         assertEquals("a b c", glennTitle("a\u2028b\u2029c"))
         assertEquals("evil txt", glennTitle("evil\u202Etxt"))
-        assertEquals("a b", glennTitle("a\u200Bb\u2066"))
+        assertEquals("ab", glennTitle("a\u200Bb\u2066"))
         assertEquals("a b", glennTitle("a\uD83Db"))
         assertEquals("a", glennTitle("a\uDC00"))
         assertEquals("a", glennTitle("a\uDB40\uDC01"))
         assertNull(glennTitle("\u202E\u2028"))
         assertEquals("a 🦊", glennTitle("a 🦊"))
+    }
+
+    @Test fun titlesKeepJoinersTurnOnlyBidiControlsIntoSpacesAndDropOtherFormatCharacters() {
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
+        assertEquals(family, glennTitle(family))
+        assertEquals("our $family trip", glennTitle("our $family trip"))
+        assertEquals("a\u200Cb", glennTitle("a\u200Cb"))
+        assertEquals("a b", glennTitle("a\u202Eb"))
+        for (bidi in listOf('\u202A', '\u202D', '\u2066', '\u2069', '\u200E', '\u200F', '\u061C')) {
+            assertEquals("a b", glennTitle("a${bidi}b"))
+        }
+        assertEquals("Silbentrennung", glennTitle("Silben\u00ADtrennung"))
+        assertEquals("ab", glennTitle("a\uFEFF\u2060b"))
     }
 
     @Test fun cwdMustBeTheHomeOrBelow() {

@@ -1057,7 +1057,7 @@ Zahlen 7 / 3 / 20 / 1 MB, „keine Rückfrage“, „immer erst `before restore`
 
 ### 7.19 Die Kachel `glenn` statt `claude` (2026-12-16)
 
-Festlegungen im Bauplan: Kachel `run` ohne Zahl, `glenn code did not open`, `folder not in termux home`, Projektformular nur mit Namen; `:cl` bis `:claud` schlagen `:glenn` vor; ein über `[+ new project]` übergebenes Projekt wird in die Ordner aus `settings → glenn` eingetragen; die Statusdatei legt neue Zeilen nur für laufende Sitzungen an; `[all]` zeigt die Namensliste, die Ordner und laufende Sitzungen (nicht alle Verläufe).
+Festlegungen im Bauplan: Kachel `run` ohne Zahl, `glenn code did not open`, `folder not in termux home`, Projektformular nur mit Namen; `:cl` bis `:claud` schlagen `:glenn` vor; ein über `[+ new project]` übergebenes Projekt wird in die Ordner aus `settings → glenn` eingetragen; die Statusdatei legt neue Zeilen nur für laufende Sitzungen an; `[all]` zeigt die Namensliste, die Ordner und laufende Sitzungen (nicht alle Verläufe); der in `[+ new project]` getippte Name wird nur zum Ordnernamen (`Mein Projekt` → Zeile `mein-projekt`), weil Glenn Code kein Titelfeld hat; die Kachel aktualisiert sich, wenn die Liste geöffnet wird oder die Startseite wieder nach vorn kommt (nach einer Übergabe sofort, sonst höchstens alle 15 s), nicht während sie vorn bleibt; eine Projektzeile nimmt nur den Zustand ihrer eigenen Sitzung, die anderen Sitzungen im Ordner haben eigene Zeilen (eine wartende Sitzung zählt einmal).
 
 **Wozu.** Philip baut mit Glenn Code (`org.phioster.glenncode`) seine eigene Oberfläche für Claude-Sitzungen.
 Seine Vorgabe vom 2026-12-16: „Es sollen am Ende alle Sitzungen über Glenn Code laufen.“ RootD zeigt dann nur
@@ -1103,7 +1103,7 @@ Ersetzt die betroffenen Teile von 7.14.
 - Lebt der Helfer nicht (`pid` tot) oder fehlt die Datei oder ist sie kaputt, nimmt das Skript die heutige
   Erkennung (`claude agents --json` und die Verläufe); ein Tipp übergibt trotzdem an Glenn Code.
 - Namen kommen weiter zuerst aus `~/.claude-sessions`, dann aus `title` der Datei, dann wie bisher. `[all]`,
-  `[pin]`, die Ordner aus `settings → claude` und die Sortierung (nach `last`) bleiben.
+  `[pin]`, die Ordner aus `settings → glenn` und die Sortierung (nach `last`) bleiben.
 - Titel und Ordner aus der Datei sind feindlicher Text: gesäubert, einzeilig, nie im Protokoll; ein kaputter
   Eintrag fällt einzeln weg; höchstens die ersten 500 Einträge.
 

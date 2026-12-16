@@ -78,11 +78,14 @@ class ClaudeRepository(
     private var lastAnswerMs: Long? = null
     private var inFlight = false
     private var queued = false
+    /** A hand-over happened since the last run started ([handedOver]). */
+    private var handedOverSinceRun = false
     private val writeLock = Mutex()
     @Volatile private var latestRaw = ""
 
     /**
-     * Throttled to one call per 15 s unless forced; one at a time (a forced one during a run follows it).
+     * Throttled to one call per 15 s unless forced or a row was [handedOver] since; one at a time (a forced one
+     * during a run follows it).
      * Without Termux or its permission nothing runs, but [ClaudeState.problem] says what is missing.
      */
     fun refresh(force: Boolean = false) {
@@ -100,7 +103,7 @@ class ClaudeRepository(
             }
             return
         }
-        when (claudeRefreshDecision(SystemClock.elapsedRealtime(), lastRunMs, force, inFlight)) {
+        when (claudeRefreshDecision(SystemClock.elapsedRealtime(), lastRunMs, force, inFlight, handedOverSinceRun)) {
             RefreshDecision.SKIP -> Unit
             RefreshDecision.QUEUE -> queued = true
             RefreshDecision.RUN -> runList()
@@ -115,8 +118,18 @@ class ClaudeRepository(
         refresh(force = claudePanelOpenForces(SystemClock.elapsedRealtime(), inFlight, lastAnswerMs))
     }
 
+    /**
+     * A row was handed over to Glenn Code: the throttle stamp no longer holds the next refresh back, so coming
+     * back to the home screen lists again even within 15 s. Set during a run, it outlives that run (whose answer
+     * may predate the hand-over).
+     */
+    fun handedOver() {
+        handedOverSinceRun = true
+    }
+
     private fun runList() {
         inFlight = true
+        handedOverSinceRun = false
         val before = lastRunMs
         val startedMs = SystemClock.elapsedRealtime()
         lastRunMs = startedMs
