@@ -80,3 +80,35 @@ fun HomeLayout.boundAt(itemId: Long, widgetId: Int): HomeLayout? {
     if (!item.awaitingRestore) return null
     return copy(items = items.map { if (it.id == itemId) item.copy(widgetId = widgetId) else it })
 }
+
+/**
+ * What a tap on `tap to restore` adds: the provider of placeholder [item], or null (`widget not added`, the cell
+ * stays for `remove`) when [item] is a real widget, its provider is malformed, or no longer [offered] (its app
+ * is gone or does not offer that widget any more).
+ */
+fun restoreTarget(item: WidgetItem, offered: (provider: String) -> Boolean): String? {
+    if (!item.awaitingRestore || providerPackage(item.provider) == null) return null
+    return item.provider.takeIf(offered)
+}
+
+/** A `tap to restore` flow's widget in place: the layout with it, and the page it is on. */
+class RestoredAt(val layout: HomeLayout, val page: Int)
+
+/**
+ * [boundAt] with the item's page; null (the flow fails and gives its id back) when [boundAt] refuses or the
+ * item's provider is not the flow's ([sameProvider] false: the layout was replaced meanwhile, item ids of
+ * another layout mean other widgets).
+ */
+fun HomeLayout.restoredAt(itemId: Long, widgetId: Int, sameProvider: (provider: String) -> Boolean = { true }): RestoredAt? {
+    val item = items.firstOrNull { it.id == itemId } as? WidgetItem ?: return null
+    if (!sameProvider(item.provider)) return null
+    val next = boundAt(itemId, widgetId) ?: return null
+    return RestoredAt(next, next.items.first { it.id == itemId }.page)
+}
+
+/** The name a `tap to restore` cell shows until (or when never) the provider's own label is known: the package's last segment. */
+fun restoreFallbackLabel(provider: String): String =
+    cleanLabel(provider.substringBefore('/').substringAfterLast('.'), MAX_PROVIDER_LABEL)
+
+/** Longest widget name a `tap to restore` cell shows (code points). */
+const val MAX_PROVIDER_LABEL = 60

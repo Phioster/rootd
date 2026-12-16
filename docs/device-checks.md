@@ -715,3 +715,10 @@ Eine Liste in der Reihenfolge zum Durchgehen, etwa 25–30 Minuten.
 - [ ] Das Widget zeigt wieder seinen Inhalt (oder `tap to restore`, falls es eine Einrichtung braucht).
 - [ ] Oben im Bereich steht jetzt `before restore`; dessen `[restore]` holt den Stand von eben zurück.
 - [ ] Nach `:crash` bietet eine aufgeklappte Zeile nur `[delete]`.
+
+### tap to restore
+- [ ] Ein Widget mit Einrichtung (etwa ein Sanctumd-Widget) auf die Startseite, `[save now]`, das Widget entfernen, die Zeile zurückholen → an seinem Platz `tap to restore`, darunter klein sein Name.
+- [ ] `tap to restore` antippen → Androids Erlauben-Dialog bzw. die Einrichtung, danach sitzt das Widget genau dort (gleicher Platz, gleiche Größe).
+- [ ] Erlauben-Dialog oder Einrichtung abbrechen → das Feld `tap to restore` bleibt unverändert an seinem Platz.
+- [ ] `remove` nimmt das Feld weg.
+- [ ] Langer Druck auf die freie Fläche des Feldes (nicht auf die beiden Kästen) startet den Bearbeiten-Modus wie bei jedem Widget.

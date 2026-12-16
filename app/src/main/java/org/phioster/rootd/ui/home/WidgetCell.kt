@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -45,9 +47,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.hypot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.phioster.rootd.core.WidgetDrag
 import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.WidgetTouchGate
+import org.phioster.rootd.core.awaitingRestore
+import org.phioster.rootd.core.restoreFallbackLabel
 import org.phioster.rootd.core.spanDp
 import org.phioster.rootd.core.widgetDragStep
 import org.phioster.rootd.data.RootdWidgetHostView
@@ -109,7 +115,8 @@ fun rememberWidgetViews(host: WidgetHost): WidgetViews {
  * (see [WidgetFrame]). In the edit mode ([editMode]) it gets no touch at all. A widget whose provider is
  * gone or that throws shows `widget unavailable` with `remove` ([onRemove]) instead. A [paused] widget (safe
  * start after a crash) gets no view at all, not even a frame: `widget paused` with `remove`, until the
- * owner loads the widgets again.
+ * owner loads the widgets again. A `tap to restore` cell ([awaitingRestore], decided before anything asks the
+ * widget service about its id) shows that box with [restoreLabel] under it: a tap runs [onRestore].
  */
 @Composable
 fun WidgetCell(
@@ -121,7 +128,14 @@ fun WidgetCell(
     onLongPress: () -> Unit,
     onRemove: () -> Unit,
     hiddenFromAccessibility: Boolean = false,
+    restoreLabel: String = "",
+    onRestore: () -> Unit = {},
 ) {
+    // First: a placeholder's negative id never reaches the widget service (no frame, no view, no size).
+    if (item.awaitingRestore) {
+        RestorePlaceholder(restoreLabel, onRestore, onRemove)
+        return
+    }
     if (paused) {
         WidgetPlaceholder("widget paused", onRemove)
         return
@@ -162,6 +176,53 @@ fun WidgetCell(
  */
 @Composable
 private fun WidgetPlaceholder(label: String, onRemove: () -> Unit) {
+    PlaceholderPanel {
+        Text(
+            label,
+            color = Term.InkDim,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        RemoveBox(onRemove)
+    }
+}
+
+/**
+ * A widget waiting to be restored: the panel of `widget unavailable` with a bordered `tap to restore` box
+ * (at least 48 dp high, [onRestore]), the widget's [name] small and dim under it, then `remove`. Only the two
+ * boxes take taps: a long press on the free panel still reaches the home grid (edit mode).
+ */
+@Composable
+private fun RestorePlaceholder(name: String, onRestore: () -> Unit, onRemove: () -> Unit) {
+    PlaceholderPanel {
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .border(1.dp, Term.Ink, RectangleShape)
+                .clickable(onClick = onRestore)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("tap to restore", color = Term.Ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+        if (name.isNotEmpty()) {
+            Text(
+                name,
+                color = Term.InkDim,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        RemoveBox(onRemove)
+    }
+}
+
+@Composable
+private fun PlaceholderPanel(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -171,23 +232,34 @@ private fun WidgetPlaceholder(label: String, onRemove: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            label,
-            color = Term.InkDim,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Box(
-            Modifier
-                .border(1.dp, Term.Ink, RectangleShape)
-                .clickable(onClick = onRemove)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Text("remove", color = Term.Ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
+        content()
     }
+}
+
+/** `remove` (one tap, also outside the edit mode). */
+@Composable
+private fun RemoveBox(onRemove: () -> Unit) {
+    Box(
+        Modifier
+            .border(1.dp, Term.Ink, RectangleShape)
+            .clickable(onClick = onRemove)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Text("remove", color = Term.Ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/**
+ * The name a `tap to restore` cell shows for [provider]: the provider's own label, looked up off the main
+ * thread ([WidgetHost.providerLabel]); until then, and when there is none, the package's last segment.
+ */
+@Composable
+internal fun rememberProviderLabel(host: WidgetHost, provider: String): String {
+    val label by produceState(restoreFallbackLabel(provider), host, provider) {
+        value = restoreFallbackLabel(provider)
+        withContext(Dispatchers.IO) { host.providerLabel(provider) }?.let { value = it }
+    }
+    return label
 }
 
 /**

@@ -21,6 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.phioster.rootd.core.MAX_PROVIDER_LABEL
+import org.phioster.rootd.core.cleanLabel
 import org.phioster.rootd.core.orphanWidgetIds
 
 /**
@@ -98,6 +100,19 @@ class WidgetHost(context: Context) {
     /** The installed widget providers of this user. */
     fun providers(): List<AppWidgetProviderInfo> =
         call("list providers") { manager?.getInstalledProvidersForProfile(Process.myUserHandle()) }.orEmpty()
+
+    /**
+     * The installed provider's own name ([AppWidgetProviderInfo.loadLabel]), cleaned and cut ([cleanLabel],
+     * [MAX_PROVIDER_LABEL]); null when [provider] is malformed, not offered (its app is gone) or the service
+     * fails. Reads the provider list: off the main thread.
+     */
+    fun providerLabel(provider: String): String? {
+        val component = runCatching { ComponentName.unflattenFromString(provider) }.getOrNull() ?: return null
+        val info = providers().firstOrNull { it.provider == component } ?: return null
+        return call("read a provider's label") {
+            cleanLabel(info.loadLabel(appContext.packageManager), MAX_PROVIDER_LABEL)
+        }?.ifEmpty { null }
+    }
 
     /** Binds without asking only where the user once allowed RootD to; false otherwise (then [bindIntent]). */
     fun bindIfAllowed(widgetId: Int, provider: ComponentName): Boolean =

@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import org.phioster.rootd.core.GRID_COLUMNS
 import org.phioster.rootd.core.ResizeEdge
 import org.phioster.rootd.core.WidgetItem
+import org.phioster.rootd.core.awaitingRestore
 import org.phioster.rootd.core.spanRange
 import org.phioster.rootd.data.WidgetHost
 import org.phioster.rootd.ui.theme.Term
@@ -60,7 +61,8 @@ internal fun widgetResizeSpec(
 @Composable
 internal fun rememberResizeSpec(host: WidgetHost, item: WidgetItem?, metrics: GridMetrics): State<WidgetResizeSpec?> {
     val density = LocalDensity.current.density
-    val widgetId = item?.widgetId
+    // A `tap to restore` cell has no widget behind it: no handles, and its negative id never reaches the service.
+    val widgetId = item?.takeIf { !it.awaitingRestore }?.widgetId
     val rows = item?.let { metrics.rows(it.page) } ?: 0
     val cellWidthDp = (metrics.cellWidthPx / density).roundToInt()
     val cellHeightDp = item?.let { (metrics.cellHeightPx(it.page) / density).roundToInt() } ?: 0

@@ -52,11 +52,18 @@ class RestoreCellTest {
         assertNull(l.restoredAt(4, -5))
     }
 
+    @Test fun restoredAtRefusesACellOfAnotherProvider() {
+        // A backup restore replaced the layout while the flow ran: the same item id is another widget now.
+        val l = layout(w(4, -1, provider = "x.y/.Other"))
+        assertNull(l.restoredAt(4, 61) { it == "a.b/.W" })
+        assertEquals(61, (l.restoredAt(4, 61) { it == "x.y/.Other" }!!.layout.items.single() as WidgetItem).widgetId)
+    }
+
     @Test fun fallbackLabelIsThePackagesLastSegment() {
         assertEquals("clock", restoreFallbackLabel("com.example.clock/.Widget"))
         assertEquals("clock", restoreFallbackLabel("clock/.Widget"))
         assertEquals("clock", restoreFallbackLabel("com.example.clock"))
         assertEquals("", restoreFallbackLabel(""))
-        assertEquals("ab", restoreFallbackLabel("x.a‮b/.W"))
+        assertEquals("ab", restoreFallbackLabel("x.a\u202Eb/.W"))
     }
 }

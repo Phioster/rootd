@@ -65,6 +65,7 @@ import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.homeDragClaimed
 import org.phioster.rootd.core.homeDragOwner
 import org.phioster.rootd.core.widgetIds
+import org.phioster.rootd.core.awaitingRestore
 import org.phioster.rootd.core.PromptAction
 import org.phioster.rootd.core.moveDockTo
 import org.phioster.rootd.core.pageCount
@@ -400,6 +401,9 @@ fun HomeScreen(
             hiddenFromAccessibility = newsControl.fullyOpen,
             onLongPress = { if (!edit.active) onItemLongPress(item) },
             onRemove = { pages.edit { it.remove(item.id) } },
+            // A `tap to restore` cell (backup): its widget's name, and the add flow for exactly its place.
+            restoreLabel = if (item.awaitingRestore) rememberProviderLabel(app.widgetHost, item.provider) else "",
+            onRestore = { widgetAdd.restoreAt(item) },
         )
     }
     // The paused widgets still on the home screen; the line above the dock shows while there are any.

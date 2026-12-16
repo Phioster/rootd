@@ -14,9 +14,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.phioster.rootd.core.Rows
+import org.phioster.rootd.core.WidgetItem
 import org.phioster.rootd.core.WidgetResult
 import org.phioster.rootd.core.configureFlowOf
 import org.phioster.rootd.core.configureRequestCode
+import org.phioster.rootd.core.boundAt
+import org.phioster.rootd.core.restoreTarget
+import org.phioster.rootd.core.restoredAt
 import org.phioster.rootd.core.sameConfigureFlow
 import org.phioster.rootd.core.widgetResult
 import org.phioster.rootd.core.addWidget
@@ -61,7 +65,10 @@ class WidgetAddFlow(
 ) {
     enum class Stage { Bind, Configure, Place }
 
-    /** The add under way: what [start] was given, its number, and what it waits for. */
+    /**
+     * The add under way: what [start] was given, its number, and what it waits for. With [replace] it is the
+     * add for a `tap to restore` cell ([restoreAt]): its widget goes into that item's place, not a free one.
+     */
     data class Pending(
         val flow: Int,
         val widgetId: Int,
@@ -71,6 +78,7 @@ class WidgetAddFlow(
         val fromPage: Int,
         val select: Boolean,
         val stage: Stage,
+        val replace: Long? = null,
     )
 
     private var pending: Pending? = null
@@ -108,7 +116,29 @@ class WidgetAddFlow(
      * in the edit mode. Ignored only while another flow is about to place its widget; one still waiting for
      * a bind or configure screen (or left over from a process that died) is abandoned first.
      */
-    fun start(provider: ComponentName, spanX: Int, spanY: Int, fromPage: Int, select: Boolean) {
+    fun start(provider: ComponentName, spanX: Int, spanY: Int, fromPage: Int, select: Boolean) =
+        begin(provider, spanX, spanY, fromPage, select, replace = null)
+
+    /**
+     * The normal add flow (bind, consent dialog, configure screen) for the place of `tap to restore` cell
+     * [item]: on success the item keeps its place and span and gets the new widget id; a cancel or a failure
+     * leaves the cell as it was and gives the id back. A provider that is malformed or no longer offered counts
+     * as a failure (`widget not added`) without a flow.
+     */
+    fun restoreAt(item: WidgetItem) {
+        val provider = restoreTarget(item) { flat ->
+            val component = runCatching { ComponentName.unflattenFromString(flat) }.getOrNull()
+            component != null && host.providers().any { it.provider == component }
+        }?.let { runCatching { ComponentName.unflattenFromString(it) }.getOrNull() }
+        if (provider == null) {
+            Log.i(TAG, "no provider to restore item ${item.id}")
+            failures++
+            return
+        }
+        begin(provider, item.spanX, item.spanY, item.page, select = false, replace = item.id)
+    }
+
+    private fun begin(provider: ComponentName, spanX: Int, spanY: Int, fromPage: Int, select: Boolean, replace: Long?) {
         val old = pending
         if (old != null) {
             if (old.stage == Stage.Place && old.widgetId in host.pendingIds) return
@@ -120,7 +150,7 @@ class WidgetAddFlow(
             if (select) outcome = WidgetAddOutcome(fromPage, null, editMode = true) else failures++
             return
         }
-        val p = Pending(nextFlow++, id, provider, spanX, spanY, fromPage, select, Stage.Bind)
+        val p = Pending(nextFlow++, id, provider, spanX, spanY, fromPage, select, Stage.Bind, replace)
         pending = p
         if (host.bindIfAllowed(id, provider)) {
             afterBind(p)
@@ -219,8 +249,15 @@ class WidgetAddFlow(
         return ok
     }
 
-    /** Into the layout from the page the flow started on, then settled; waits for the rows if they are not known. */
+    /**
+     * Into the layout from the page the flow started on, then settled; waits for the rows if they are not known.
+     * A flow for a `tap to restore` cell needs no rows: [placeReplacing].
+     */
     private fun place(p: Pending) {
+        if (p.replace != null) {
+            placeReplacing(p, p.replace)
+            return
+        }
         val r = rows
         if (r == null) {
             pending = p.copy(stage = Stage.Place)
@@ -254,6 +291,37 @@ class WidgetAddFlow(
     }
 
     /**
+     * The widget of a `tap to restore` flow into its cell ([restoredAt]): same place and span, the new id, the
+     * pager on its page, no edit mode. The cell removed meanwhile, or restored by another flow: [fail].
+     */
+    private fun placeReplacing(p: Pending, itemId: Long) {
+        host.keepListening = false
+        if (p.widgetId in widgetIds(store.layout.value)) {
+            // A restored flow that had placed it already, before its process died.
+            pending = null
+            host.settle(p.widgetId)
+            return
+        }
+        if (!bound(p)) {
+            fail(p)
+            return
+        }
+        val at = store.layout.value.restoredAt(itemId, p.widgetId) { provider ->
+            runCatching { ComponentName.unflattenFromString(provider) }.getOrNull() == p.provider
+        }
+        if (at == null) {
+            Log.i(TAG, "item $itemId is no longer waiting for widget ${p.widgetId}")
+            fail(p)
+            return
+        }
+        pending = null
+        // Main thread, right after the check above: nothing changes the layout in between.
+        store.update { it.boundAt(itemId, p.widgetId) ?: it }
+        host.settle(p.widgetId)
+        outcome = WidgetAddOutcome(at.page, null, editMode = false)
+    }
+
+    /**
      * Ends [p] with nothing added (its id given back). Started in the edit mode, the home screen goes back to
      * it on the flow's page ([report]; not when a new add replaces this one). Started from the home menu, a
      * failure the owner did not choose ([cancelled] false: his Back on the bind dialog or the configure
@@ -284,6 +352,7 @@ class WidgetAddFlow(
         putInt("page", p.fromPage)
         putBoolean("select", p.select)
         putString("stage", p.stage.name)
+        p.replace?.let { putLong("replace", it) }
     }
 
     private fun restore(b: Bundle) {
@@ -293,7 +362,7 @@ class WidgetAddFlow(
         val stage = Stage.entries.firstOrNull { it.name == b.getString("stage") } ?: return
         pending = Pending(
             b.getInt("flow"), b.getInt("id"), provider, b.getInt("sx", 1), b.getInt("sy", 1), b.getInt("page"),
-            b.getBoolean("select"), stage,
+            b.getBoolean("select"), stage, if (b.containsKey("replace")) b.getLong("replace") else null,
         )
     }
 
