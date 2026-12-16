@@ -3,7 +3,7 @@
 Kleines Termux-Skript, über das RootD die Claude-Sitzungen anzeigt. Es liest nur: `list` liefert die Liste und
 den Zähler der Kachel `glenn` (mit dem Zustand aus Glenn Codes Statusdatei), `folders` die Auswahl hinter
 `[+ folder]`. Gestartet, geöffnet und beendet werden Sitzungen in Glenn Code; RootD übergibt jeden Tipp dorthin.
-RootD ruft das Skript per `RUN_COMMAND` auf; es gibt immer genau ein JSON-Dokument aus.
+RootD ruft das Skript per `RUN_COMMAND` auf; es gibt immer genau ein JSON-Dokument aus (außer `term`, siehe unten).
 
 ```
 rootd-claude list [<projektordner>…]   # die Ordner aus RootDs Einstellungen (glenn → folders)
