@@ -423,8 +423,8 @@ Aus 0.1.1 bleibt:
 
 ## Was folgt
 
-- 0.8.0 (Aufräumen: Start- und Stopp-Befehle aus dem Termux-Skript entfernt) wartet auf den Gerätetest des
-  Besitzers (`docs/device-checks.md`, Abschnitt `0.8.0`); erst danach Tag und Release
+- 0.8.0 (Aufräumen: Start- und Stopp-Befehle aus dem Termux-Skript entfernt; Kachel `glenn` mit ausgeschriebenen
+  Worten) ist am 2026-12-16 erschienen (Tag `v0.8.0`)
 - 0.7.0 (Kachel `glenn`, Übergabe an Glenn Code) ist am 2026-12-16 erschienen (Tag `v0.7.0`)
 - 0.6.0 (Stände sichern und zurückholen) ist am 2026-12-16 erschienen (Tag `v0.6.0`)
 - Nicht in 0.6.0: Sicherung in eine Cloud, zeitgesteuerte Sicherung im Hintergrund, Stände benennen, nur
